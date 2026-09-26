@@ -1,0 +1,159 @@
+/**
+ * Centralized Backend Configuration & Validation Schema
+ * 
+ * Responsibilities:
+ * 1. Loads .env from backend and root directories without leaking secrets
+ * 2. Validates schema and presence of multi-key pools (Gemini & Groq)
+ * 3. Configures production scaling settings (concurrency, queue, cache, rate limits)
+ * 4. Provides safe diagnostic helpers without leaking secret values
+ */
+
+const path = require('path');
+const dotenv = require('dotenv');
+
+// Load environment variables with explicit priority
+dotenv.config({ path: path.join(__dirname, '.env'), override: true });
+dotenv.config({ path: path.join(__dirname, '..', '.env'), override: true });
+dotenv.config({ override: true });
+
+function extractKeyPool(prefix, singleKeyName) {
+    const keys = [];
+    const seen = new Set();
+
+    const addKey = (id, raw) => {
+        if (!raw || typeof raw !== 'string') return;
+        const candidates = raw.includes(',') ? raw.split(',') : [raw];
+        for (const item of candidates) {
+            const trimmed = item.trim();
+            if (trimmed.length > 0 && !trimmed.includes('your_') && !seen.has(trimmed)) {
+                seen.add(trimmed);
+                keys.push({ id: id || `${prefix.toLowerCase()}_${keys.length + 1}`, key: trimmed });
+            }
+        }
+    };
+
+    // 1. Primary/single key (e.g. GEMINI_API_KEY)
+    if (process.env[singleKeyName]) {
+        addKey(`${prefix.toLowerCase()}_1`, process.env[singleKeyName]);
+    }
+
+    // 2. Numbered keys 1 through 50 (e.g. GEMINI_API_KEY_1, GEMINI_API_KEY_2, etc.)
+    for (let i = 1; i <= 50; i++) {
+        const val = process.env[`${prefix}_${i}`];
+        if (val) {
+            addKey(`${prefix.toLowerCase()}_${i}`, val);
+        }
+    }
+
+    // 3. Any additional environment variables starting with prefix (e.g. GEMINI_API_KEY_BACKUP, GEMINI_API_KEYS)
+    const regex = new RegExp(`^${prefix}(_.*)?$`, 'i');
+    for (const [envKey, envVal] of Object.entries(process.env)) {
+        if (regex.test(envKey) && envVal && typeof envVal === 'string') {
+            addKey(`${envKey.toLowerCase()}`, envVal);
+        }
+    }
+
+    return keys;
+}
+
+const geminiKeys = extractKeyPool('GEMINI_API_KEY', 'GEMINI_API_KEY');
+const groqKeys = extractKeyPool('GROQ_API_KEY', 'GROQ_API_KEY');
+const aqKeys = extractKeyPool('AQ_API_KEY', 'AQ_API_KEY');
+
+const config = {
+    port: parseInt(process.env.PORT, 10) || 3000,
+    host: process.env.HOST || '0.0.0.0',
+    nodeEnv: process.env.NODE_ENV || 'development',
+
+    // AI Provider Configuration
+    geminiModel: process.env.GEMINI_MODEL || 'gemini-2.5-flash',
+    geminiFallbackModels: ['gemini-flash-latest', 'gemini-2.5-pro', 'gemini-pro-latest'],
+    groqModel: process.env.GROQ_MODEL || 'openai/gpt-oss-20b',
+    groqFallbackModels: ['qwen/qwen3.8-27b', 'openai/gpt-oss-120b', 'llama-3.3-70b-versatile'],
+    geminiKeys,
+    groqKeys,
+    aqKeys,
+    // Primary key reference for backward compatibility
+    geminiApiKey: geminiKeys.length > 0 ? geminiKeys[0].key : '',
+    groqApiKey: groqKeys.length > 0 ? groqKeys[0].key : '',
+
+    // Production Scalability & AI Guardrails
+    aiMaxConcurrentRequests: parseInt(process.env.AI_MAX_CONCURRENT_REQUESTS, 10) || 10,
+    aiQueueMaxSize: parseInt(process.env.AI_QUEUE_MAX_SIZE, 10) || 500,
+    aiQueueTimeoutMs: parseInt(process.env.AI_QUEUE_TIMEOUT_MS, 10) || 30000,
+    aiRequestTimeoutMs: parseInt(process.env.AI_REQUEST_TIMEOUT_MS, 10) || 25000,
+    aiRpmLimit: parseInt(process.env.AI_RPM_LIMIT, 10) || 60,
+    aiDailyLimit: parseInt(process.env.AI_DAILY_LIMIT, 10) || 200,
+    aiCacheTtlMs: parseInt(process.env.AI_CACHE_TTL_MS, 10) || 3600000, // 1 hour
+
+    // Security & Firebase Integration
+    requireAppCheck: process.env.REQUIRE_APP_CHECK === 'true',
+    requireAuth: process.env.REQUIRE_AUTH === 'true',
+    firebaseProjectId: process.env.FIREBASE_PROJECT_ID || '',
+    allowedOrigins: (process.env.ALLOWED_ORIGINS || '')
+        .split(',')
+        .map(s => s.trim())
+        .filter(Boolean)
+};
+
+/**
+ * Validate configuration schema
+ */
+function validateConfig() {
+    const errors = [];
+
+    if (config.geminiKeys.length === 0 && config.groqKeys.length === 0) {
+        errors.push('No AI provider keys configured. Add GEMINI_API_KEY in backend/.env');
+    }
+
+    if (isNaN(config.port) || config.port <= 0 || config.port > 65535) {
+        errors.push(`PORT must be a valid port number between 1 and 65535 (received: ${process.env.PORT})`);
+    }
+
+    return {
+        isValid: errors.length === 0,
+        errors,
+        config: {
+            port: config.port,
+            nodeEnv: config.nodeEnv,
+            geminiModel: config.geminiModel,
+            groqModel: config.groqModel,
+            geminiKeyCount: config.geminiKeys.length,
+            groqKeyCount: config.groqKeys.length,
+            isGeminiConfigured: config.geminiKeys.length > 0,
+            isGroqConfigured: config.groqKeys.length > 0,
+            aiMaxConcurrentRequests: config.aiMaxConcurrentRequests,
+            aiRpmLimit: config.aiRpmLimit,
+            requireAppCheck: config.requireAppCheck,
+            requireAuth: config.requireAuth
+        }
+    };
+}
+
+/**
+ * Safe diagnostic status (NEVER exposes API keys or key values)
+ */
+function getDiagnostics() {
+    return {
+        geminiConfigured: config.geminiKeys.length > 0,
+        geminiKeyCount: config.geminiKeys.length,
+        groqConfigured: config.groqKeys.length > 0,
+        groqKeyCount: config.groqKeys.length,
+        aqConfigured: config.aqKeys.length > 0,
+        aqKeyCount: config.aqKeys.length,
+        geminiModel: config.geminiModel,
+        groqModel: config.groqModel,
+        port: config.port,
+        nodeEnv: config.nodeEnv,
+        aiMaxConcurrentRequests: config.aiMaxConcurrentRequests,
+        aiRpmLimit: config.aiRpmLimit,
+        requireAppCheck: config.requireAppCheck,
+        requireAuth: config.requireAuth
+    };
+}
+
+module.exports = {
+    config,
+    validateConfig,
+    getDiagnostics
+};

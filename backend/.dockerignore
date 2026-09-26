@@ -1,0 +1,19 @@
+# Secrets & Configuration - NEVER bake into images
+.env
+.env.*
+*.env
+service-account*.json
+
+# Dependencies
+node_modules/
+npm-debug.log*
+
+# Git & IDE
+.git
+.gitignore
+.idea/
+.vscode/
+
+# Logs & temp
+*.log
+scratch/

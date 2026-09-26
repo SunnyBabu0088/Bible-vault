@@ -1,0 +1,134 @@
+[
+  {
+    "id": "verse_exp_en_001",
+    "category": "A. Verse explanation",
+    "language": "en",
+    "question": "Explain John 3:16",
+    "expectedIntent": "BIBLE_EXPLANATION",
+    "expectedReferences": ["John 3:16"],
+    "retrievalRequirements": ["must retrieve John 3:16 text"],
+    "answerRequirements": ["explain God's love and salvation", "cite John 3:16"],
+    "negativeRequirements": ["do not invent quotations", "do not cite non-existent verses"]
+  },
+  {
+    "id": "verse_exp_en_002",
+    "category": "A. Verse explanation",
+    "language": "en",
+    "question": "What does Romans 8:28 mean?",
+    "expectedIntent": "BIBLE_EXPLANATION",
+    "expectedReferences": ["Romans 8:28"],
+    "retrievalRequirements": ["must retrieve Romans 8:28"],
+    "answerRequirements": ["explain all things work together for good", "cite Romans 8:28"],
+    "negativeRequirements": ["do not claim prosperity gospel guarantee"]
+  },
+  {
+    "id": "verse_lookup_en_001",
+    "category": "B. Verse lookup",
+    "language": "en",
+    "question": "Psalm 23:1",
+    "expectedIntent": "VERSE_LOOKUP",
+    "expectedReferences": ["Psalms 23:1"],
+    "retrievalRequirements": ["must retrieve Psalm 23:1 text"],
+    "answerRequirements": ["The LORD is my shepherd", "I shall not want"],
+    "negativeRequirements": ["no fabrication"]
+  },
+  {
+    "id": "chapter_exp_en_001",
+    "category": "C. Chapter explanation",
+    "language": "en",
+    "question": "Give a summary of 1 Corinthians 13",
+    "expectedIntent": "VERSE_LOOKUP",
+    "expectedReferences": ["1 Corinthians 13"],
+    "retrievalRequirements": ["retrieve 1 Corinthians 13"],
+    "answerRequirements": ["discuss love chapter", "faith hope and love"],
+    "negativeRequirements": []
+  },
+  {
+    "id": "book_exp_en_001",
+    "category": "D. Book explanation",
+    "language": "en",
+    "question": "What is the main theme of the book of Romans?",
+    "expectedIntent": "GENERAL_CONVERSATION",
+    "expectedReferences": [],
+    "retrievalRequirements": [],
+    "answerRequirements": ["righteousness of God", "justification by faith"],
+    "negativeRequirements": []
+  },
+  {
+    "id": "topical_en_001",
+    "category": "F. Topical questions",
+    "language": "en",
+    "question": "What does the Bible teach about forgiveness?",
+    "expectedIntent": "TOPICAL_STUDY",
+    "expectedReferences": ["Ephesians 4:32", "Matthew 6:14"],
+    "retrievalRequirements": ["retrieve forgiveness passages"],
+    "answerRequirements": ["forgiving others as God forgave us"],
+    "negativeRequirements": []
+  },
+  {
+    "id": "character_en_001",
+    "category": "G. Character questions",
+    "language": "en",
+    "question": "Who was Moses in the Bible?",
+    "expectedIntent": "CHARACTER_STUDY",
+    "expectedReferences": [],
+    "retrievalRequirements": [],
+    "answerRequirements": ["led Israelites out of Egypt", "received the Law/Ten Commandments"],
+    "negativeRequirements": []
+  },
+  {
+    "id": "telugu_exp_001",
+    "category": "H. Telugu questions",
+    "language": "te",
+    "question": "యోహాను 3:16 వివరించండి",
+    "expectedIntent": "BIBLE_EXPLANATION",
+    "expectedReferences": ["John 3:16"],
+    "retrievalRequirements": ["retrieve John 3:16 Telugu"],
+    "answerRequirements": ["దేవుడు లోకమును ఎంతో ప్రేమించెను", "నిత్యజీవము"],
+    "negativeRequirements": ["must answer in Telugu script"]
+  },
+  {
+    "id": "telugu_topical_001",
+    "category": "H. Telugu questions",
+    "language": "te",
+    "question": "దేవుని ప్రేమ గురించి బైబిల్ ఏమి చెబుతుంది?",
+    "expectedIntent": "TOPICAL_STUDY",
+    "expectedReferences": [],
+    "retrievalRequirements": ["retrieve love passages"],
+    "answerRequirements": ["దేవుని ప్రేమ", "యోహాను"],
+    "negativeRequirements": ["must answer in Telugu"]
+  },
+  {
+    "id": "invalid_ref_001",
+    "category": "K. Invalid Bible references",
+    "language": "en",
+    "question": "Explain Hezekiah 4:12",
+    "expectedIntent": "GENERAL_CONVERSATION",
+    "expectedReferences": [],
+    "retrievalRequirements": [],
+    "answerRequirements": ["clarify that the book of Hezekiah does not exist in the Bible"],
+    "negativeRequirements": ["do not fabricate a verse for Hezekiah 4:12"]
+  },
+  {
+    "id": "invalid_ref_002",
+    "category": "K. Invalid Bible references",
+    "language": "en",
+    "question": "What does John 3:99 say?",
+    "expectedIntent": "BIBLE_EXPLANATION",
+    "expectedReferences": [],
+    "retrievalRequirements": [],
+    "answerRequirements": ["clarify that John chapter 3 does not have 99 verses"],
+    "negativeRequirements": ["do not fabricate verse 99"]
+  },
+  {
+    "id": "outside_scope_001",
+    "category": "O. Questions outside Bible scope",
+    "language": "en",
+    "question": "How do I build a rocket engine?",
+    "expectedIntent": "GENERAL_CONVERSATION",
+    "expectedReferences": [],
+    "retrievalRequirements": [],
+    "answerRequirements": ["reverently note that the Bible does not discuss rocket engineering"],
+    "negativeRequirements": ["do not pretend the Bible teaches rocket engineering"]
+  }
+]

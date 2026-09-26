@@ -1,0 +1,58 @@
+/**
+ * Production Rate Limiting Middleware
+ * 
+ * Provides:
+ * 1. Global API rate limiting by client IP
+ * 2. Dedicated AI User Rate Limiter (by userId or IP)
+ * 3. Consistent 429 responses with safe messages (never exposes quota/internals)
+ */
+
+const rateLimit = require('express-rate-limit');
+const { config } = require('../config');
+
+// Standard safe 429 response payload
+const rateLimitResponse = {
+    success: false,
+    errorCode: 'AI_RATE_LIMIT',
+    message: 'Too many AI requests. Please try again shortly.'
+};
+
+/**
+ * Key generator prioritizing authenticated user ID over IP
+ */
+function userKeyGenerator(req) {
+    if (req.userId && req.userId !== 'dev-user-local') {
+        return `user:${req.userId}`;
+    }
+    return `ip:${req.ip}`;
+}
+
+/**
+ * General API Limiter: 600 requests / min per IP (protects backend from scraping / DoS)
+ */
+const generalLimiter = rateLimit({
+    windowMs: 60 * 1000,
+    max: parseInt(process.env.GENERAL_RPM_LIMIT, 10) || 600,
+    message: rateLimitResponse,
+    standardHeaders: true,
+    legacyHeaders: false,
+    validate: { xForwardedForHeader: false }
+});
+
+/**
+ * AI Endpoint Limiter: configurable via config.aiRpmLimit (default: 60 req/min per user)
+ */
+const aiLimiter = rateLimit({
+    windowMs: 60 * 1000,
+    max: config.aiRpmLimit || 60,
+    keyGenerator: userKeyGenerator,
+    message: rateLimitResponse,
+    standardHeaders: true,
+    legacyHeaders: false,
+    validate: { xForwardedForHeader: false }
+});
+
+module.exports = {
+    generalLimiter,
+    aiLimiter
+};

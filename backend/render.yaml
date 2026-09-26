@@ -1,0 +1,37 @@
+services:
+  - type: web
+    name: biblevault-backend
+    env: node
+    plan: free
+    buildCommand: npm install
+    startCommand: node server.js
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 3000
+      - key: GEMINI_MODEL
+        value: gemini-2.5-flash
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GROQ_API_KEY_1
+        sync: false
+      - key: GROQ_API_KEY_2
+        sync: false
+      - key: GROQ_API_KEY_3
+        sync: false
+      - key: GROQ_API_KEY_4
+        sync: false
+      - key: GROQ_API_KEY_5
+        sync: false
+      - key: GROQ_MODEL
+        value: openai/gpt-oss-20b
+      - key: AI_MAX_CONCURRENT_REQUESTS
+        value: "10"
+      - key: AI_RPM_LIMIT
+        value: "60"
+      - key: REQUIRE_APP_CHECK
+        value: "false"
+      - key: REQUIRE_AUTH
+        value: "false"
