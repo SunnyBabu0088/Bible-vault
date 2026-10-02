@@ -57,6 +57,7 @@ function extractKeyPool(prefix, singleKeyName) {
 }
 
 const geminiKeys = extractKeyPool('GEMINI_API_KEY', 'GEMINI_API_KEY');
+const deepseekKeys = extractKeyPool('DEEPSEEK_API_KEY', 'DEEPSEEK_API_KEY');
 const groqKeys = extractKeyPool('GROQ_API_KEY', 'GROQ_API_KEY');
 const aqKeys = extractKeyPool('AQ_API_KEY', 'AQ_API_KEY');
 
@@ -65,17 +66,26 @@ const config = {
     host: process.env.HOST || '0.0.0.0',
     nodeEnv: process.env.NODE_ENV || 'development',
 
-    // AI Provider Configuration
+    // AI Provider Configuration (Primary: DeepSeek, Fallback: Gemini)
+    primaryProvider: process.env.AI_PRIMARY_PROVIDER || 'deepseek',
+    fallbackProvider: process.env.AI_FALLBACK_PROVIDER || 'gemini',
+
+    deepseekModel: process.env.DEEPSEEK_MODEL || 'deepseek-chat',
+    deepseekFallbackModels: ['deepseek-reasoner'],
+    deepseekKeys,
+    deepseekApiKey: deepseekKeys.length > 0 ? deepseekKeys[0].key : '',
+
     geminiModel: process.env.GEMINI_MODEL || 'gemini-2.5-flash',
     geminiFallbackModels: ['gemini-flash-latest', 'gemini-2.5-pro', 'gemini-pro-latest'],
+    geminiKeys,
+    geminiApiKey: geminiKeys.length > 0 ? geminiKeys[0].key : '',
+
     groqModel: process.env.GROQ_MODEL || 'openai/gpt-oss-20b',
     groqFallbackModels: ['qwen/qwen3.8-27b', 'openai/gpt-oss-120b', 'llama-3.3-70b-versatile'],
-    geminiKeys,
     groqKeys,
-    aqKeys,
-    // Primary key reference for backward compatibility
-    geminiApiKey: geminiKeys.length > 0 ? geminiKeys[0].key : '',
     groqApiKey: groqKeys.length > 0 ? groqKeys[0].key : '',
+
+    aqKeys,
 
     // Production Scalability & AI Guardrails
     aiMaxConcurrentRequests: parseInt(process.env.AI_MAX_CONCURRENT_REQUESTS, 10) || 10,
@@ -102,8 +112,8 @@ const config = {
 function validateConfig() {
     const errors = [];
 
-    if (config.geminiKeys.length === 0 && config.groqKeys.length === 0) {
-        errors.push('No AI provider keys configured. Add GEMINI_API_KEY in backend/.env');
+    if (config.deepseekKeys.length === 0 && config.geminiKeys.length === 0 && config.groqKeys.length === 0) {
+        errors.push('No AI provider keys configured. Add DEEPSEEK_API_KEY or GEMINI_API_KEY in backend/.env');
     }
 
     if (isNaN(config.port) || config.port <= 0 || config.port > 65535) {
@@ -116,10 +126,15 @@ function validateConfig() {
         config: {
             port: config.port,
             nodeEnv: config.nodeEnv,
+            primaryProvider: config.primaryProvider,
+            fallbackProvider: config.fallbackProvider,
+            deepseekModel: config.deepseekModel,
             geminiModel: config.geminiModel,
             groqModel: config.groqModel,
+            deepseekKeyCount: config.deepseekKeys.length,
             geminiKeyCount: config.geminiKeys.length,
             groqKeyCount: config.groqKeys.length,
+            isDeepseekConfigured: config.deepseekKeys.length > 0,
             isGeminiConfigured: config.geminiKeys.length > 0,
             isGroqConfigured: config.groqKeys.length > 0,
             aiMaxConcurrentRequests: config.aiMaxConcurrentRequests,
@@ -135,14 +150,19 @@ function validateConfig() {
  */
 function getDiagnostics() {
     return {
+        deepseekConfigured: config.deepseekKeys.length > 0,
+        deepseekKeyCount: config.deepseekKeys.length,
+        deepseekModel: config.deepseekModel,
         geminiConfigured: config.geminiKeys.length > 0,
         geminiKeyCount: config.geminiKeys.length,
+        geminiModel: config.geminiModel,
+        primaryProvider: config.primaryProvider,
+        fallbackProvider: config.fallbackProvider,
         groqConfigured: config.groqKeys.length > 0,
         groqKeyCount: config.groqKeys.length,
+        groqModel: config.groqModel,
         aqConfigured: config.aqKeys.length > 0,
         aqKeyCount: config.aqKeys.length,
-        geminiModel: config.geminiModel,
-        groqModel: config.groqModel,
         port: config.port,
         nodeEnv: config.nodeEnv,
         aiMaxConcurrentRequests: config.aiMaxConcurrentRequests,

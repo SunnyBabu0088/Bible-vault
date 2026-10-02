@@ -438,41 +438,282 @@ class GroqProvider extends BaseAIProvider {
     }
 }
 
+class DeepSeekProvider extends BaseAIProvider {
+    constructor(keyPool, modelName = 'deepseek-chat', fallbackModels = ['deepseek-reasoner']) {
+        super('deepseek');
+        this.keyPool = keyPool;
+        this.modelName = modelName;
+        this.fallbackModels = fallbackModels;
+        this.apiUrl = 'https://api.deepseek.com/chat/completions';
+    }
+
+    isConfigured() {
+        return this.keyPool.hasKeys();
+    }
+
+    async generate({ prompt, messages, timeoutMs = 25000, requestId = '' }) {
+        if (!this.circuitBreaker.canExecute()) {
+            return {
+                success: false,
+                reply: null,
+                httpStatus: 503,
+                errorCode: 'AI_PROVIDER_BUSY',
+                errorStatus: 'UNAVAILABLE',
+                errorMessage: 'DeepSeek AI is temporarily busy. Please try again shortly.',
+                isTransient: true,
+                keyId: null,
+                provider: 'deepseek'
+            };
+        }
+
+        const keyInfo = this.keyPool.acquireKey();
+        if (!keyInfo) {
+            return {
+                success: false,
+                reply: null,
+                httpStatus: 503,
+                errorCode: 'AI_PROVIDER_ERROR',
+                errorStatus: 'UNAVAILABLE',
+                errorMessage: 'All DeepSeek API keys are currently in cooldown or unconfigured.',
+                isTransient: true,
+                keyId: null,
+                provider: 'deepseek'
+            };
+        }
+
+        const { keyId, keyValue } = keyInfo;
+        const start = Date.now();
+        const modelsToTry = [this.modelName, ...this.fallbackModels];
+
+        let lastError = null;
+
+        const chatMessages = [
+            { role: 'system', content: SYSTEM_PROMPT }
+        ];
+
+        if (messages && Array.isArray(messages)) {
+            for (const m of messages) {
+                chatMessages.push({
+                    role: m.role === 'assistant' || m.role === 'model' ? 'assistant' : 'user',
+                    content: m.content || ''
+                });
+            }
+        } else if (prompt) {
+            chatMessages.push({ role: 'user', content: prompt });
+        }
+
+        for (const currentModel of modelsToTry) {
+            const controller = new AbortController();
+            const timer = setTimeout(() => controller.abort(), timeoutMs);
+
+            try {
+                const response = await fetch(this.apiUrl, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${keyValue}`
+                    },
+                    body: JSON.stringify({
+                        model: currentModel,
+                        messages: chatMessages,
+                        temperature: 0.3,
+                        max_tokens: 2048,
+                        stream: false
+                    }),
+                    signal: controller.signal
+                });
+
+                clearTimeout(timer);
+
+                if (!response.ok) {
+                    const errData = await response.json().catch(() => ({}));
+                    const errMsg = errData.error?.message || response.statusText;
+                    const errCode = response.status;
+                    throw new Error(`DeepSeek API HTTP ${errCode}: ${errMsg}`);
+                }
+
+                const data = await response.json();
+                const text = data.choices?.[0]?.message?.content?.trim();
+
+                if (!text) {
+                    throw new Error('Empty response received from DeepSeek');
+                }
+
+                this.keyPool.recordSuccess(keyId);
+                this.circuitBreaker.recordSuccess();
+                const durationMs = Date.now() - start;
+                console.log(`[AIProviderRouter] [${requestId}] DeepSeek SUCCESS (keyId: ${keyId}, model: ${currentModel}, ${durationMs}ms)`);
+
+                return {
+                    success: true,
+                    reply: text,
+                    httpStatus: 200,
+                    errorCode: null,
+                    errorStatus: null,
+                    errorMessage: null,
+                    isTransient: false,
+                    provider: 'deepseek',
+                    model: currentModel,
+                    keyId,
+                    durationMs
+                };
+            } catch (err) {
+                clearTimeout(timer);
+                const mapped = this.mapError(err);
+                lastError = mapped;
+
+                if (mapped.errorCode === 'MODEL_ERROR') {
+                    console.warn(`[AIProviderRouter] [${requestId}] Model ${currentModel} not found on DeepSeek, trying fallback...`);
+                    continue;
+                }
+
+                this.keyPool.recordFailure(keyId, mapped.isTransient);
+                this.circuitBreaker.recordFailure(mapped.isTransient);
+                console.warn(`[AIProviderRouter] [${requestId}] DeepSeek failure with ${keyId} (${mapped.errorCode}): ${mapped.errorMessage}`);
+                break;
+            }
+        }
+
+        return {
+            success: false,
+            reply: null,
+            httpStatus: lastError ? lastError.httpStatus : 503,
+            errorCode: lastError ? lastError.errorCode : 'AI_PROVIDER_ERROR',
+            errorStatus: lastError ? lastError.errorStatus : 'UNAVAILABLE',
+            errorMessage: lastError ? lastError.errorMessage : 'DeepSeek provider failed.',
+            isTransient: lastError ? lastError.isTransient : true,
+            provider: 'deepseek',
+            keyId
+        };
+    }
+
+    mapError(e) {
+        const msg = (e && e.message) ? e.message : '';
+
+        if (msg.includes('401') || msg.includes('Authentication Fails') || msg.includes('invalid_request_error') || msg.includes('unauthenticated')) {
+            return {
+                httpStatus: 401,
+                errorCode: 'AI_AUTH_ERROR',
+                errorStatus: 'UNAUTHENTICATED',
+                isTransient: true, // Mark transient so failover triggers Gemini
+                errorMessage: 'DeepSeek AI authentication failed. Invalid or unconfigured API key.'
+            };
+        }
+
+        if (msg.includes('402') || msg.includes('Insufficient Balance') || msg.includes('payment_required')) {
+            return {
+                httpStatus: 402,
+                errorCode: 'INSUFFICIENT_BALANCE',
+                errorStatus: 'PAYMENT_REQUIRED',
+                isTransient: true,
+                errorMessage: 'DeepSeek account balance exhausted.'
+            };
+        }
+
+        if (msg.includes('403')) {
+            return {
+                httpStatus: 403,
+                errorCode: 'PERMISSION_ERROR',
+                errorStatus: 'PERMISSION_DENIED',
+                isTransient: true,
+                errorMessage: 'DeepSeek AI access denied.'
+            };
+        }
+
+        if (msg.includes('404') || msg.includes('model_not_found')) {
+            return {
+                httpStatus: 404,
+                errorCode: 'MODEL_ERROR',
+                errorStatus: 'NOT_FOUND',
+                isTransient: false,
+                errorMessage: 'Configured DeepSeek model is unavailable.'
+            };
+        }
+
+        if (msg.includes('429') || msg.includes('rate_limit_exceeded')) {
+            return {
+                httpStatus: 429,
+                errorCode: 'AI_RATE_LIMIT',
+                errorStatus: 'RESOURCE_EXHAUSTED',
+                isTransient: true,
+                errorMessage: 'DeepSeek AI rate limit reached. Please wait a moment.'
+            };
+        }
+
+        if (msg.includes('AbortError') || msg.includes('ETIMEDOUT') || msg.includes('timeout')) {
+            return {
+                httpStatus: 504,
+                errorCode: 'BACKEND_TIMEOUT',
+                errorStatus: 'DEADLINE_EXCEEDED',
+                isTransient: true,
+                errorMessage: 'DeepSeek AI request timed out.'
+            };
+        }
+
+        return {
+            httpStatus: 503,
+            errorCode: 'AI_PROVIDER_ERROR',
+            errorStatus: 'UNAVAILABLE',
+            isTransient: true,
+            errorMessage: 'DeepSeek AI service is temporarily unavailable.'
+        };
+    }
+}
+
 class AIProviderRouter {
     constructor() {
+        this.deepseekPool = new ProviderKeyPool('DeepSeek', config.deepseekKeys);
         this.geminiPool = new ProviderKeyPool('Gemini', config.geminiKeys);
         this.groqPool = new ProviderKeyPool('Groq', config.groqKeys);
 
+        this.deepseek = new DeepSeekProvider(this.deepseekPool, config.deepseekModel, config.deepseekFallbackModels);
         this.gemini = new GeminiProvider(this.geminiPool, config.geminiModel, config.geminiFallbackModels);
         this.groq = new GroqProvider(this.groqPool, config.groqModel, config.groqFallbackModels);
     }
 
     getDiagnostics() {
         return {
+            primaryProvider: config.primaryProvider,
+            fallbackProvider: config.fallbackProvider,
+            deepseekConfigured: this.deepseek.isConfigured(),
+            deepseekKeyCount: this.deepseekPool.getKeyCount(),
             geminiConfigured: this.gemini.isConfigured(),
             geminiKeyCount: this.geminiPool.getKeyCount(),
             groqConfigured: this.groq.isConfigured(),
             groqKeyCount: this.groqPool.getKeyCount(),
+            deepseekCircuit: this.deepseek.circuitBreaker.getStatus(),
             geminiCircuit: this.gemini.circuitBreaker.getStatus(),
             groqCircuit: this.groq.circuitBreaker.getStatus(),
+            deepseekStatus: this.deepseekPool.getSafeStatus(),
             geminiStatus: this.geminiPool.getSafeStatus(),
             groqStatus: this.groqPool.getSafeStatus()
         };
     }
 
     /**
-     * Direct test for Gemini: Expects "BIBLEVAULT_GEMINI_OK"
+     * Direct test for DeepSeek: Expects exact phrase
+     */
+    async testDeepSeekDirect() {
+        return this.deepseek.generate({
+            prompt: 'Reply with exactly: BibleVault AI connection OK',
+            timeoutMs: 15000,
+            requestId: 'DIRECT-DEEPSEEK-TEST'
+        });
+    }
+
+    /**
+     * Direct test for Gemini: Expects exact phrase
      */
     async testGeminiDirect() {
         return this.gemini.generate({
-            prompt: 'Reply exactly: BIBLEVAULT_GEMINI_OK',
+            prompt: 'Reply with exactly: BibleVault Gemini connection OK',
             timeoutMs: 15000,
             requestId: 'DIRECT-GEMINI-TEST'
         });
     }
 
     /**
-     * Direct test for Groq: Expects "BIBLEVAULT_GROQ_OK"
+     * Direct test for Groq
      */
     async testGroqDirect() {
         return this.groq.generate({
@@ -483,11 +724,10 @@ class AIProviderRouter {
     }
 
     /**
-     * Execute chat generation with sequential multi-key & provider failover
-     * Includes jittered exponential backoff for transient retries.
+     * Execute chat generation with sequential primary -> fallback routing.
+     * Flow: DeepSeek (Primary) -> Gemini (Fallback) -> Groq (Secondary Fallback)
      */
     async routeChat({ userMessage, bibleContext, conversationHistory, requestId, timeoutMs = 30000 }) {
-        // Mock provider check (for load testing without quota depletion)
         if (process.env.MOCK_AI === 'true') {
             await new Promise(r => setTimeout(r, 40 + Math.random() * 60));
             return {
@@ -500,83 +740,131 @@ class AIProviderRouter {
             };
         }
 
-        // Format prompt & history for Gemini
-        const geminiContents = [];
         const recent = (conversationHistory || []).slice(-8);
+
+        let enrichedMessage = userMessage;
+        if (bibleContext && bibleContext.trim().length > 0) {
+            enrichedMessage = `The following verified Scripture passages are authoritative context for this question:\n\n${bibleContext}\n\n---\nQuestion: ${userMessage}`;
+        }
+
+        // Gemini contents format
+        const geminiContents = [];
         for (const msg of recent) {
             geminiContents.push({
                 role: msg.role === 'assistant' ? 'model' : 'user',
                 parts: [{ text: msg.content }]
             });
         }
-
-        let enrichedMessage = userMessage;
-        if (bibleContext && bibleContext.trim().length > 0) {
-            enrichedMessage = `The following verified Scripture passages are authoritative context for this question:\n\n${bibleContext}\n\n---\nQuestion: ${userMessage}`;
-        }
         geminiContents.push({
             role: 'user',
             parts: [{ text: enrichedMessage }]
         });
 
-        // Format prompt & history for Groq
-        const groqMessages = recent.map(msg => ({
+        // Chat completion messages format (DeepSeek / Groq)
+        const standardMessages = recent.map(msg => ({
             role: msg.role === 'assistant' ? 'assistant' : 'user',
             content: msg.content
         }));
-        groqMessages.push({ role: 'user', content: enrichedMessage });
+        standardMessages.push({ role: 'user', content: enrichedMessage });
 
-        const maxTotalAttempts = 3;
+        const primary = config.primaryProvider || 'deepseek';
+        const fallback = config.fallbackProvider || 'gemini';
+
+        // Build prioritized provider sequence
+        const providerOrder = [];
+        if (primary === 'deepseek') {
+            providerOrder.push('deepseek');
+            if (fallback === 'gemini') providerOrder.push('gemini');
+        } else {
+            providerOrder.push('gemini');
+            if (fallback === 'deepseek') providerOrder.push('deepseek');
+        }
+
+        // Add Groq as final failover if available
+        if (!providerOrder.includes('groq') && this.groq.isConfigured()) {
+            providerOrder.push('groq');
+        }
+
+        const effectiveTimeout = Math.min(timeoutMs, config.aiRequestTimeoutMs || 25000);
         let lastResult = null;
+        let fallbackUsed = false;
 
-        for (let attempt = 1; attempt <= maxTotalAttempts; attempt++) {
-            if (attempt > 1) {
-                // Jittered exponential backoff: attempt 2 (~500ms-700ms), attempt 3 (~1000ms-1300ms)
-                const backoffDelay = Math.pow(2, attempt - 1) * 250 + Math.floor(Math.random() * 200);
+        for (let i = 0; i < providerOrder.length; i++) {
+            const providerName = providerOrder[i];
+            const isFallbackAttempt = i > 0;
+
+            if (isFallbackAttempt) {
+                fallbackUsed = true;
+                // Jittered backoff before fallback attempt
+                const backoffDelay = 250 + Math.floor(Math.random() * 200);
                 await new Promise(resolve => setTimeout(resolve, backoffDelay));
             }
 
-            // Determine provider: Try Gemini first; if unavailable/exhausted and Groq configured, try Groq
-            const tryGemini = this.gemini.isConfigured() && (!lastResult || (lastResult.provider === 'gemini' && attempt < 3));
-            const tryGroq = (!tryGemini || (lastResult && lastResult.isTransient)) && this.groq.isConfigured();
+            if (providerName === 'deepseek') {
+                if (!this.deepseek.isConfigured()) {
+                    console.log(`[AIProviderRouter] [${requestId}] DeepSeek not configured, advancing to fallback...`);
+                    continue;
+                }
 
-            if (tryGemini) {
-                console.log(`[AIProviderRouter] [${requestId}] Attempt ${attempt}: Routing to Gemini (${config.geminiModel})...`);
+                console.log(`[AIProviderRouter] [${requestId}] Routing to DeepSeek (${config.deepseekModel})${isFallbackAttempt ? ' [FALLBACK]' : ''}...`);
+                const result = await this.deepseek.generate({
+                    messages: standardMessages,
+                    timeoutMs: effectiveTimeout,
+                    requestId
+                });
+
+                if (result.success) {
+                    console.log(`[AI] Production API host: ${config.host} | Endpoint: /api/ai/chat | Request ID: ${requestId} | HTTP status: 200 | Provider: deepseek | Fallback used: ${fallbackUsed}`);
+                    return result;
+                }
+
+                lastResult = result;
+                // If safety policy violation by user prompt, do not retry other providers
+                if (result.errorCode === 'SAFETY_BLOCKED') {
+                    return result;
+                }
+                console.warn(`[AIProviderRouter] [${requestId}] DeepSeek failed (${result.errorCode}), falling back to next provider...`);
+            } else if (providerName === 'gemini') {
+                if (!this.gemini.isConfigured()) {
+                    console.log(`[AIProviderRouter] [${requestId}] Gemini not configured, advancing to fallback...`);
+                    continue;
+                }
+
+                console.log(`[AIProviderRouter] [${requestId}] Routing to Gemini (${config.geminiModel})${isFallbackAttempt ? ' [FALLBACK]' : ''}...`);
                 const result = await this.gemini.generate({
                     contents: geminiContents,
-                    timeoutMs: Math.min(timeoutMs, config.aiRequestTimeoutMs || 25000),
+                    timeoutMs: effectiveTimeout,
                     requestId
                 });
 
                 if (result.success) {
+                    console.log(`[AI] Production API host: ${config.host} | Endpoint: /api/ai/chat | Request ID: ${requestId} | HTTP status: 200 | Provider: gemini | Fallback used: ${fallbackUsed}`);
                     return result;
                 }
 
                 lastResult = result;
-
-                // Non-transient failure (safety blocked, bad request, auth) -> do NOT retry
-                if (!result.isTransient) {
+                if (result.errorCode === 'SAFETY_BLOCKED') {
                     return result;
                 }
-            } else if (tryGroq) {
-                console.log(`[AIProviderRouter] [${requestId}] Attempt ${attempt}: Failing over to Groq...`);
+                console.warn(`[AIProviderRouter] [${requestId}] Gemini failed (${result.errorCode}), falling back to next provider...`);
+            } else if (providerName === 'groq') {
+                if (!this.groq.isConfigured()) {
+                    continue;
+                }
+
+                console.log(`[AIProviderRouter] [${requestId}] Routing to Groq (${config.groqModel}) [FAILOVER]...`);
                 const result = await this.groq.generate({
-                    messages: groqMessages,
-                    timeoutMs: Math.min(timeoutMs, config.aiRequestTimeoutMs || 25000),
+                    messages: standardMessages,
+                    timeoutMs: effectiveTimeout,
                     requestId
                 });
 
                 if (result.success) {
+                    console.log(`[AI] Production API host: ${config.host} | Endpoint: /api/ai/chat | Request ID: ${requestId} | HTTP status: 200 | Provider: groq | Fallback used: true`);
                     return result;
                 }
 
                 lastResult = result;
-
-                if (!result.isTransient) {
-                    return result;
-                }
-            } else {
-                break;
             }
         }
 
@@ -584,15 +872,17 @@ class AIProviderRouter {
             success: false,
             reply: null,
             httpStatus: 503,
-            errorCode: 'AI_PROVIDER_ERROR',
+            errorCode: 'AI_PROVIDER_UNAVAILABLE',
             errorStatus: 'UNAVAILABLE',
-            errorMessage: 'All configured AI providers failed to respond.'
+            errorMessage: 'BibleVault AI is temporarily unavailable. Please try again.',
+            provider: primary
         };
     }
 }
 
 module.exports = {
     AIProviderRouter,
+    DeepSeekProvider,
     GeminiProvider,
     GroqProvider,
     SYSTEM_PROMPT

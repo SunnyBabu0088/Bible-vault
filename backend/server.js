@@ -92,7 +92,8 @@ const corsOptions = {
 app.use(helmet());
 app.use(cors(corsOptions));
 app.options('*', cors(corsOptions));
-app.use(express.json({ limit: '10kb' }));
+app.use(express.json({ limit: '10mb' }));
+app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
 // Safe Request Tracing Middleware
 app.use((req, res, next) => {
@@ -124,7 +125,10 @@ const aiQueue = new AIQueue({
 
 async function initializeServices() {
     const diag = aiRouter.getDiagnostics();
-    console.log(`[Diagnostic] Gemini keys: ${diag.geminiKeyCount}, Groq keys: ${diag.groqKeyCount}`);
+    console.log(`[Diagnostic] Primary: ${diag.primaryProvider} | Fallback: ${diag.fallbackProvider}`);
+    console.log(`[Diagnostic] DeepSeek keys: ${diag.deepseekKeyCount} (configured: ${diag.deepseekConfigured})`);
+    console.log(`[Diagnostic] Gemini keys: ${diag.geminiKeyCount} (configured: ${diag.geminiConfigured})`);
+    console.log(`[Diagnostic] Groq keys: ${diag.groqKeyCount} (configured: ${diag.groqConfigured})`);
 
     const localAssetsPath = path.join(__dirname, 'assets');
     const fallbackAssetsPath = path.join(__dirname, '..', 'app', 'src', 'main', 'assets');
@@ -136,30 +140,28 @@ async function initializeServices() {
 
 // ── Health & Readiness Endpoints (MUST NOT call Gemini) ──────────────────────────
 
-// GET /health — Lightweight liveness probe
-app.get('/health', (req, res) => {
+// GET /health & GET /api/health — Lightweight liveness probes
+app.get(['/health', '/api/health'], (req, res) => {
     res.json({
         status: 'ok',
-        service: 'biblevault-backend'
-    });
-});
-
-app.get('/api/health', (req, res) => {
-    res.json({
-        status: 'ok',
-        service: 'biblevault-backend'
+        service: 'BibleVault API'
     });
 });
 
 // GET /ready — Readiness probe verifying subsystems without exposing secrets
 app.get('/ready', (req, res) => {
     const diag = aiRouter.getDiagnostics();
-    const isReady = diag.geminiConfigured || diag.groqConfigured;
+    const isReady = diag.deepseekConfigured || diag.geminiConfigured || diag.groqConfigured;
 
     res.status(isReady ? 200 : 503).json({
         status: isReady ? 'ready' : 'not_ready',
         backend: true,
+        service: 'BibleVault API',
         aiConfigured: isReady,
+        primaryProvider: diag.primaryProvider,
+        fallbackProvider: diag.fallbackProvider,
+        deepseekConfigured: diag.deepseekConfigured,
+        geminiConfigured: diag.geminiConfigured,
         database: bibleSearchService.loaded,
         cache: true,
         queue: !aiQueue.isShuttingDown,
@@ -170,14 +172,26 @@ app.get('/ready', (req, res) => {
 // GET /health/ai & GET /api/ai/health — Deep AI readiness check
 async function handleAiHealth(req, res) {
     const diag = aiRouter.getDiagnostics();
+    const deepseekConfigured = diag.deepseekConfigured;
     const geminiConfigured = diag.geminiConfigured;
     const groqConfigured = diag.groqConfigured;
 
     let providersReachable = false;
+    let deepseekReachable = false;
+    let geminiReachable = false;
+
+    if (deepseekConfigured) {
+        const test = await aiRouter.testDeepSeekDirect();
+        if (test.success) {
+            deepseekReachable = true;
+            providersReachable = true;
+        }
+    }
 
     if (geminiConfigured) {
-        const geminiTest = await aiRouter.testGeminiDirect();
-        if (geminiTest.success) {
+        const test = await aiRouter.testGeminiDirect();
+        if (test.success) {
+            geminiReachable = true;
             providersReachable = true;
         }
     }
@@ -189,12 +203,18 @@ async function handleAiHealth(req, res) {
         }
     }
 
-    const isHealthy = (geminiConfigured || groqConfigured) && providersReachable;
+    const isHealthy = providersReachable;
 
     res.status(isHealthy ? 200 : 503).json({
+        status: isHealthy ? 'ok' : 'degraded',
         backend: 'ok',
+        service: 'BibleVault API',
+        primaryProvider: diag.primaryProvider,
+        fallbackProvider: diag.fallbackProvider,
+        deepseekConfigured,
         geminiConfigured,
-        groqConfigured,
+        deepseekReachable,
+        geminiReachable,
         providersReachable
     });
 }
@@ -222,6 +242,7 @@ app.get('/api/metrics', (req, res) => {
         queueStats: aiQueue.getStats(),
         cacheStats: aiCache.getStats(),
         circuitBreakerStatus: {
+            deepseek: aiRouter.deepseek.circuitBreaker.getStatus(),
             gemini: aiRouter.gemini.circuitBreaker.getStatus(),
             groq: aiRouter.groq.circuitBreaker.getStatus()
         }
@@ -321,8 +342,11 @@ app.post(['/api/v1/chat', '/api/ai/chat'],
             const responsePayload = {
                 id: result.body.id,
                 reply: result.body.reply,
+                message: result.body.reply,
                 references: result.body.references,
                 provider: result.body.provider,
+                success: true,
+                requestId: req.requestId,
                 cacheHit: result.body.cacheHit || false
             };
 
@@ -433,18 +457,60 @@ app.use((req, res) => {
     });
 });
 
-// 500 Global Error Handler (Never returns stack traces or secrets)
+// Global Error Handler
 app.use((err, req, res, next) => {
-    console.error(`[Server] Uncaught error:`, err.message);
-    res.status(500).json({
+    console.error(`[Server] Error on ${req.method} ${req.path}:`, err.message);
+    const statusCode = err.status || err.statusCode || 500;
+    const errorCode = (err.type === 'entity.too.large' || statusCode === 413) 
+        ? 'PAYLOAD_TOO_LARGE' 
+        : 'INTERNAL_SERVER_ERROR';
+    res.status(statusCode).json({
         success: false,
-        errorCode: 'INTERNAL_SERVER_ERROR',
-        message: 'Internal server error.'
+        errorCode,
+        message: err.message || 'Internal server error.'
     });
+});
+
+// Process-Level Crash Protection
+process.on('unhandledRejection', (reason) => {
+    console.error('[Process] Unhandled Rejection:', reason);
+});
+
+process.on('uncaughtException', (err) => {
+    console.error('[Process] Uncaught Exception:', err);
 });
 
 // ── Server Lifecycle & Graceful Shutdown ───────────────────────────────────────
 let server = null;
+let keepAliveInterval = null;
+
+/**
+ * Keep-alive self-ping for Render.com free-tier deployments.
+ * Render free tier spins down services after ~15 min of inactivity.
+ * Pinging /health every 14 min keeps the process alive without cost.
+ * Only active in production (NODE_ENV=production) with a configured public URL.
+ */
+function startKeepAlive(port) {
+    if (config.nodeEnv !== 'production') return;
+
+    // Render sets RENDER_EXTERNAL_URL; fall back to the service name
+    const selfUrl = process.env.RENDER_EXTERNAL_URL
+        ? `${process.env.RENDER_EXTERNAL_URL}/health`
+        : `http://localhost:${port}/health`;
+
+    const INTERVAL_MS = 14 * 60 * 1000; // 14 minutes
+
+    keepAliveInterval = setInterval(async () => {
+        try {
+            const r = await fetch(selfUrl);
+            console.log(`[KeepAlive] Self-ping ${selfUrl} → ${r.status}`);
+        } catch (e) {
+            console.warn(`[KeepAlive] Self-ping failed: ${e.message}`);
+        }
+    }, INTERVAL_MS);
+
+    console.log(`[KeepAlive] Self-ping active every 14min → ${selfUrl}`);
+}
 
 async function startServer() {
     await initializeServices();
@@ -455,11 +521,13 @@ async function startServer() {
         console.log(`[Server] Readiness: GET http://localhost:${PORT}/ready`);
         console.log(`[Server] Metrics: GET http://localhost:${PORT}/api/metrics`);
         console.log(`[Server] Android Chat: POST http://localhost:${PORT}/api/v1/chat`);
+        startKeepAlive(PORT);
     });
 
     // Graceful Shutdown Handlers
     const shutdown = async (signal) => {
         console.log(`[Server] Received ${signal}. Starting graceful shutdown...`);
+        if (keepAliveInterval) clearInterval(keepAliveInterval);
         if (server) {
             server.close(() => {
                 console.log('[Server] HTTP listener closed.');
