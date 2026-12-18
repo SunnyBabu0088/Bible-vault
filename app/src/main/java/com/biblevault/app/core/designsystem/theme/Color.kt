@@ -338,3 +338,8 @@ val VerseHighlightYellowLight = Color(0x66FFF176) // Soft yellow glow behind ver
 val VerseHighlightYellowDark = Color(0x38FFD700)  // Luminous warm amber-yellow behind verse
 val VerseHighlightPulse = Color(0x80FFE57F)       // Temporary animated selection / navigation pulse
 val VerseSelectedTint = Color(0x30D4AF37)         // Subtle gold focus when contextual menu is active
+
+// High-contrast gold/amber colors for Highlights icons across themes
+val HighlightGoldLight = Color(0xFFB45309) // High-contrast amber/gold for light mode (WCAG AA compliant contrast > 5.5:1 against light surface)
+val HighlightGoldDark = Color(0xFFFFD54F)  // Vibrant bright radiant gold for dark mode (WCAG AA compliant contrast > 10:1 against dark surface)
+

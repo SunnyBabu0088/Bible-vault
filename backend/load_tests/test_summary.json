@@ -1,0 +1,343 @@
+{
+    "root_group": {
+        "name": "",
+        "path": "",
+        "id": "d41d8cd98f00b204e9800998ecf8427e",
+        "groups": {},
+        "checks": {
+                "auth status 200": {
+                    "name": "auth status 200",
+                    "path": "::auth status 200",
+                    "id": "044cbba30fdd41d762abaae52362312b",
+                    "passes": 0,
+                    "fails": 34
+                },
+                "auth valid": {
+                    "name": "auth valid",
+                    "path": "::auth valid",
+                    "id": "6c4426dc75c18547fc1f32a69f173a60",
+                    "passes": 0,
+                    "fails": 34
+                },
+                "english chapter status 200": {
+                    "name": "english chapter status 200",
+                    "path": "::english chapter status 200",
+                    "id": "38c21dc9cf232cd8078b715a55561a12",
+                    "passes": 0,
+                    "fails": 34
+                },
+                "english chapter has verses": {
+                    "path": "::english chapter has verses",
+                    "id": "c79af8429b0c40401700a27377f33604",
+                    "passes": 0,
+                    "fails": 34,
+                    "name": "english chapter has verses"
+                },
+                "telugu chapter status 200": {
+                    "path": "::telugu chapter status 200",
+                    "id": "0982a61618bffda2e9db02a54e7af075",
+                    "passes": 0,
+                    "fails": 34,
+                    "name": "telugu chapter status 200"
+                },
+                "telugu chapter has verses": {
+                    "name": "telugu chapter has verses",
+                    "path": "::telugu chapter has verses",
+                    "id": "9d5a959a767c05e12e1d92dd41c2bcf4",
+                    "passes": 0,
+                    "fails": 34
+                },
+                "english search status 200": {
+                    "path": "::english search status 200",
+                    "id": "0cc5ec2daf5272d31c83f704e994f11c",
+                    "passes": 0,
+                    "fails": 34,
+                    "name": "english search status 200"
+                },
+                "english search results array": {
+                    "id": "48125d2f231bd2bd50e3203ad15e504c",
+                    "passes": 0,
+                    "fails": 34,
+                    "name": "english search results array",
+                    "path": "::english search results array"
+                },
+                "telugu search status 200": {
+                    "id": "ceec1fcb049ee86b4d62f33e85ecf5e7",
+                    "passes": 0,
+                    "fails": 34,
+                    "name": "telugu search status 200",
+                    "path": "::telugu search status 200"
+                },
+                "telugu search results array": {
+                    "fails": 34,
+                    "name": "telugu search results array",
+                    "path": "::telugu search results array",
+                    "id": "0e12a3482f609639d43f3b0283b702e0",
+                    "passes": 0
+                },
+                "parallel reading status 200": {
+                    "id": "2eb7b705e92a177f96a89d7c5e4a3926",
+                    "passes": 0,
+                    "fails": 34,
+                    "name": "parallel reading status 200",
+                    "path": "::parallel reading status 200"
+                },
+                "parallel verses returned": {
+                    "name": "parallel verses returned",
+                    "path": "::parallel verses returned",
+                    "id": "cba699d6edaf6020ed857f4c01548c24",
+                    "passes": 0,
+                    "fails": 34
+                },
+                "vault sync status 200": {
+                    "name": "vault sync status 200",
+                    "path": "::vault sync status 200",
+                    "id": "c8cea4f6bcc7a0741f292c7169d4ede5",
+                    "passes": 0,
+                    "fails": 34
+                },
+                "billing verify status 200": {
+                    "passes": 0,
+                    "fails": 34,
+                    "name": "billing verify status 200",
+                    "path": "::billing verify status 200",
+                    "id": "94827035085e665aef39d421a346f230"
+                },
+                "billing verified is true": {
+                    "path": "::billing verified is true",
+                    "id": "93fe4f29c2f07042808f845cd382c74c",
+                    "passes": 0,
+                    "fails": 34,
+                    "name": "billing verified is true"
+                },
+                "backup export status 200": {
+                    "name": "backup export status 200",
+                    "path": "::backup export status 200",
+                    "id": "03b16857918c139f51c4fc0f931fd879",
+                    "passes": 0,
+                    "fails": 34
+                },
+                "ai status is 200 or gracefully queued (429/504)": {
+                    "fails": 18,
+                    "name": "ai status is 200 or gracefully queued (429/504)",
+                    "path": "::ai status is 200 or gracefully queued (429/504)",
+                    "id": "8b78703e2f6a58a10bba3aec6710d468",
+                    "passes": 0
+                },
+                "ai never returns 500 error": {
+                    "name": "ai never returns 500 error",
+                    "path": "::ai never returns 500 error",
+                    "id": "609bc45c662adbfe643b661a33e0d2cf",
+                    "passes": 18,
+                    "fails": 0
+                }
+            }
+    },
+    "metrics": {
+        "latency_telugu_search_ms": {
+            "min": 0,
+            "med": 0,
+            "max": 0,
+            "p(90)": 0,
+            "p(95)": 0,
+            "avg": 0
+        },
+        "latency_ai_chat_ms": {
+            "max": 0,
+            "p(90)": 0,
+            "p(95)": 0,
+            "avg": 0,
+            "min": 0,
+            "med": 0
+        },
+        "http_reqs": {
+            "count": 426,
+            "rate": 82.3554223013032
+        },
+        "checks": {
+            "passes": 18,
+            "fails": 562,
+            "value": 0.03103448275862069
+        },
+        "iteration_duration": {
+            "avg": 304.2158735294117,
+            "min": 302.3277,
+            "med": 303.8818,
+            "max": 308.5627,
+            "p(90)": 305.79905,
+            "p(95)": 307.0911
+        },
+        "iterations": {
+            "count": 34,
+            "rate": 6.5729679770993155
+        },
+        "latency_chapter_load_ms": {
+            "min": 0,
+            "med": 0,
+            "max": 0,
+            "p(90)": 0,
+            "p(95)": 0,
+            "avg": 0,
+            "thresholds": {
+                "p(95)<350": false
+            }
+        },
+        "http_req_connecting": {
+            "p(90)": 0,
+            "p(95)": 0,
+            "avg": 0,
+            "min": 0,
+            "med": 0,
+            "max": 0
+        },
+        "latency_backup_restore_ms": {
+            "avg": 0,
+            "min": 0,
+            "med": 0,
+            "max": 0,
+            "p(90)": 0,
+            "p(95)": 0
+        },
+        "vus": {
+            "value": 2,
+            "min": 2,
+            "max": 2
+        },
+        "latency_parallel_reading_ms": {
+            "avg": 0,
+            "min": 0,
+            "med": 0,
+            "max": 0,
+            "p(90)": 0,
+            "p(95)": 0
+        },
+        "billing_verify_success_rate": {
+            "passes": 0,
+            "fails": 34,
+            "thresholds": {
+                "rate>0.99": true
+            },
+            "value": 0
+        },
+        "latency_vault_sync_ms": {
+            "avg": 0,
+            "min": 0,
+            "med": 0,
+            "max": 0,
+            "p(90)": 0,
+            "p(95)": 0
+        },
+        "http_req_blocked": {
+            "p(90)": 0,
+            "p(95)": 0,
+            "avg": 0,
+            "min": 0,
+            "med": 0,
+            "max": 0
+        },
+        "http_req_sending": {
+            "avg": 0,
+            "min": 0,
+            "med": 0,
+            "max": 0,
+            "p(90)": 0,
+            "p(95)": 0
+        },
+        "vus_max": {
+            "value": 2,
+            "min": 2,
+            "max": 2
+        },
+        "http_req_receiving": {
+            "max": 0,
+            "p(90)": 0,
+            "p(95)": 0,
+            "avg": 0,
+            "min": 0,
+            "med": 0
+        },
+        "latency_english_search_ms": {
+            "avg": 0,
+            "min": 0,
+            "med": 0,
+            "max": 0,
+            "p(90)": 0,
+            "p(95)": 0
+        },
+        "http_req_failed": {
+            "passes": 426,
+            "fails": 0,
+            "thresholds": {
+                "rate<0.02": true
+            },
+            "value": 1
+        },
+        "latency_billing_verify_ms": {
+            "avg": 0,
+            "min": 0,
+            "med": 0,
+            "max": 0,
+            "p(90)": 0,
+            "p(95)": 0,
+            "thresholds": {
+                "p(95)<300": false
+            }
+        },
+        "http_req_tls_handshaking": {
+            "min": 0,
+            "med": 0,
+            "max": 0,
+            "p(90)": 0,
+            "p(95)": 0,
+            "avg": 0
+        },
+        "http_req_waiting": {
+            "avg": 0,
+            "min": 0,
+            "med": 0,
+            "max": 0,
+            "p(90)": 0,
+            "p(95)": 0
+        },
+        "latency_auth_ms": {
+            "max": 0,
+            "p(90)": 0,
+            "p(95)": 0,
+            "avg": 0,
+            "min": 0,
+            "med": 0
+        },
+        "total_workflow_requests": {
+            "count": 426,
+            "rate": 82.3554223013032
+        },
+        "data_sent": {
+            "count": 0,
+            "rate": 0
+        },
+        "data_received": {
+            "count": 0,
+            "rate": 0
+        },
+        "custom_error_rate": {
+            "passes": 324,
+            "fails": 0,
+            "thresholds": {
+                "rate<0.02": true
+            },
+            "value": 1
+        },
+        "http_req_duration": {
+            "min": 0,
+            "med": 0,
+            "max": 0,
+            "p(90)": 0,
+            "p(95)": 0,
+            "avg": 0,
+            "thresholds": {
+                "p(95)<1500": false,
+                "p(99)<3000": false
+            }
+        }
+    }
+}

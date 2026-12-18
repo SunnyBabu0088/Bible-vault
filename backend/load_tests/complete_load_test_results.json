@@ -1,0 +1,363 @@
+{
+    "metrics": {
+        "latency_backup_restore_ms": {
+            "p(95)": 74.1742,
+            "avg": 22.735257488547028,
+            "min": 0,
+            "med": 14.9602,
+            "max": 293.2373,
+            "p(90)": 51.9458
+        },
+        "custom_error_rate": {
+            "passes": 0,
+            "fails": 153234,
+            "thresholds": {
+                "rate<0.02": false
+            },
+            "value": 0
+        },
+        "http_req_sending": {
+            "min": 0,
+            "med": 0,
+            "max": 11.7949,
+            "p(90)": 0,
+            "p(95)": 0,
+            "avg": 0.006243058680935635
+        },
+        "total_workflow_requests": {
+            "count": 212863,
+            "rate": 1611.3820635154327
+        },
+        "billing_verify_success_rate": {
+            "passes": 17026,
+            "fails": 0,
+            "thresholds": {
+                "rate>0.99": false
+            },
+            "value": 1
+        },
+        "http_req_connecting": {
+            "avg": 0.000323471434678643,
+            "min": 0,
+            "med": 0,
+            "max": 1.8518,
+            "p(90)": 0,
+            "p(95)": 0
+        },
+        "latency_parallel_reading_ms": {
+            "min": 0,
+            "med": 18.21315,
+            "max": 258.6822,
+            "p(90)": 79.7964,
+            "p(95)": 99.9778,
+            "avg": 30.669895706566496
+        },
+        "http_req_duration{expected_response:true}": {
+            "min": 0,
+            "med": 8.96,
+            "max": 5062.4615,
+            "p(90)": 48.178,
+            "p(95)": 73.2445,
+            "avg": 18.120124318457783
+        },
+        "latency_ai_chat_ms": {
+            "p(95)": 27.1036,
+            "avg": 12.577092644135192,
+            "min": 0,
+            "med": 5.7971,
+            "max": 5062.4615,
+            "p(90)": 18.3104
+        },
+        "vus_max": {
+            "value": 150,
+            "min": 150,
+            "max": 150
+        },
+        "ai_success_rate": {
+            "passes": 8551,
+            "fails": 0,
+            "value": 1
+        },
+        "iteration_duration": {
+            "avg": 528.3398644778601,
+            "min": 300.2917,
+            "med": 521.1168,
+            "max": 5371.2561,
+            "p(90)": 777.4011,
+            "p(95)": 814.966575
+        },
+        "latency_telugu_search_ms": {
+            "p(90)": 95.08675,
+            "p(95)": 119.33295000000001,
+            "avg": 37.9905400916246,
+            "min": 0,
+            "med": 23.5638,
+            "max": 259.2542
+        },
+        "http_req_duration": {
+            "min": 0,
+            "med": 8.96,
+            "max": 5062.4615,
+            "p(90)": 48.178,
+            "p(95)": 73.2445,
+            "avg": 18.120124318457783,
+            "thresholds": {
+                "p(95)<1500": false,
+                "p(99)<3000": false
+            }
+        },
+        "data_received": {
+            "count": 328205811,
+            "rate": 2484532.102746537
+        },
+        "http_req_receiving": {
+            "p(90)": 0,
+            "p(95)": 0,
+            "avg": 0.037616652494797516,
+            "min": 0,
+            "med": 0,
+            "max": 6.7429
+        },
+        "latency_chapter_load_ms": {
+            "avg": 14.566982470926813,
+            "min": 0,
+            "med": 8.1237,
+            "max": 254.8989,
+            "p(90)": 39.1048,
+            "p(95)": 54.12549,
+            "thresholds": {
+                "p(95)<350": false
+            }
+        },
+        "latency_auth_ms": {
+            "avg": 14.352282479736845,
+            "min": 0,
+            "med": 6.6659,
+            "max": 214.2749,
+            "p(90)": 38.9132,
+            "p(95)": 59.94725
+        },
+        "http_req_failed": {
+            "passes": 0,
+            "fails": 212863,
+            "thresholds": {
+                "rate<0.02": false
+            },
+            "value": 0
+        },
+        "latency_vault_sync_ms": {
+            "med": 32.3395,
+            "max": 320.2012,
+            "p(90)": 116.35255000000001,
+            "p(95)": 153.79907500000002,
+            "avg": 46.902297967814086,
+            "min": 0
+        },
+        "latency_billing_verify_ms": {
+            "max": 236.4603,
+            "p(90)": 40.685249999999996,
+            "p(95)": 62.549,
+            "avg": 16.088950129214126,
+            "min": 0,
+            "med": 8.4067,
+            "thresholds": {
+                "p(95)<300": false
+            }
+        },
+        "http_reqs": {
+            "count": 212863,
+            "rate": 1611.3820635154327
+        },
+        "vus": {
+            "value": 5,
+            "min": 2,
+            "max": 150
+        },
+        "http_req_blocked": {
+            "med": 0,
+            "max": 5.0532,
+            "p(90)": 0,
+            "p(95)": 0,
+            "avg": 0.0015181647350643373,
+            "min": 0
+        },
+        "iterations": {
+            "count": 17026,
+            "rate": 128.8875521505088
+        },
+        "data_sent": {
+            "count": 63602795,
+            "rate": 481475.89319162583
+        },
+        "latency_english_search_ms": {
+            "avg": 22.352190238458835,
+            "min": 0,
+            "med": 12.92895,
+            "max": 259.7353,
+            "p(90)": 58.524550000000005,
+            "p(95)": 79.0417
+        },
+        "http_req_waiting": {
+            "avg": 18.076264607282077,
+            "min": 0,
+            "med": 8.933,
+            "max": 5062.4615,
+            "p(90)": 48.12908000000004,
+            "p(95)": 73.16112999999999
+        },
+        "http_req_tls_handshaking": {
+            "p(90)": 0,
+            "p(95)": 0,
+            "avg": 0,
+            "min": 0,
+            "med": 0,
+            "max": 0
+        },
+        "checks": {
+            "passes": 306544,
+            "fails": 0,
+            "value": 1
+        }
+    },
+    "root_group": {
+        "groups": {},
+        "checks": {
+                "auth status 200": {
+                    "name": "auth status 200",
+                    "path": "::auth status 200",
+                    "id": "044cbba30fdd41d762abaae52362312b",
+                    "passes": 17026,
+                    "fails": 0
+                },
+                "auth valid": {
+                    "name": "auth valid",
+                    "path": "::auth valid",
+                    "id": "6c4426dc75c18547fc1f32a69f173a60",
+                    "passes": 17026,
+                    "fails": 0
+                },
+                "english chapter status 200": {
+                    "fails": 0,
+                    "name": "english chapter status 200",
+                    "path": "::english chapter status 200",
+                    "id": "38c21dc9cf232cd8078b715a55561a12",
+                    "passes": 17026
+                },
+                "english chapter has verses": {
+                    "id": "c79af8429b0c40401700a27377f33604",
+                    "passes": 17026,
+                    "fails": 0,
+                    "name": "english chapter has verses",
+                    "path": "::english chapter has verses"
+                },
+                "telugu chapter status 200": {
+                    "name": "telugu chapter status 200",
+                    "path": "::telugu chapter status 200",
+                    "id": "0982a61618bffda2e9db02a54e7af075",
+                    "passes": 17026,
+                    "fails": 0
+                },
+                "telugu chapter has verses": {
+                    "name": "telugu chapter has verses",
+                    "path": "::telugu chapter has verses",
+                    "id": "9d5a959a767c05e12e1d92dd41c2bcf4",
+                    "passes": 17026,
+                    "fails": 0
+                },
+                "english search status 200": {
+                    "passes": 17026,
+                    "fails": 0,
+                    "name": "english search status 200",
+                    "path": "::english search status 200",
+                    "id": "0cc5ec2daf5272d31c83f704e994f11c"
+                },
+                "english search results array": {
+                    "passes": 17026,
+                    "fails": 0,
+                    "name": "english search results array",
+                    "path": "::english search results array",
+                    "id": "48125d2f231bd2bd50e3203ad15e504c"
+                },
+                "telugu search status 200": {
+                    "name": "telugu search status 200",
+                    "path": "::telugu search status 200",
+                    "id": "ceec1fcb049ee86b4d62f33e85ecf5e7",
+                    "passes": 17026,
+                    "fails": 0
+                },
+                "telugu search results array": {
+                    "id": "0e12a3482f609639d43f3b0283b702e0",
+                    "passes": 17026,
+                    "fails": 0,
+                    "name": "telugu search results array",
+                    "path": "::telugu search results array"
+                },
+                "parallel reading status 200": {
+                    "name": "parallel reading status 200",
+                    "path": "::parallel reading status 200",
+                    "id": "2eb7b705e92a177f96a89d7c5e4a3926",
+                    "passes": 17026,
+                    "fails": 0
+                },
+                "parallel verses returned": {
+                    "passes": 17026,
+                    "fails": 0,
+                    "name": "parallel verses returned",
+                    "path": "::parallel verses returned",
+                    "id": "cba699d6edaf6020ed857f4c01548c24"
+                },
+                "vault sync status 200": {
+                    "name": "vault sync status 200",
+                    "path": "::vault sync status 200",
+                    "id": "c8cea4f6bcc7a0741f292c7169d4ede5",
+                    "passes": 17026,
+                    "fails": 0
+                },
+                "billing verify status 200": {
+                    "id": "94827035085e665aef39d421a346f230",
+                    "passes": 17026,
+                    "fails": 0,
+                    "name": "billing verify status 200",
+                    "path": "::billing verify status 200"
+                },
+                "billing verified is true": {
+                    "fails": 0,
+                    "name": "billing verified is true",
+                    "path": "::billing verified is true",
+                    "id": "93fe4f29c2f07042808f845cd382c74c",
+                    "passes": 17026
+                },
+                "backup export status 200": {
+                    "name": "backup export status 200",
+                    "path": "::backup export status 200",
+                    "id": "03b16857918c139f51c4fc0f931fd879",
+                    "passes": 17026,
+                    "fails": 0
+                },
+                "backup restore status 200": {
+                    "id": "b12860db6afc294d343411d7ebf4daad",
+                    "passes": 17026,
+                    "fails": 0,
+                    "name": "backup restore status 200",
+                    "path": "::backup restore status 200"
+                },
+                "ai status is 200 or gracefully queued (429/504)": {
+                    "passes": 8551,
+                    "fails": 0,
+                    "name": "ai status is 200 or gracefully queued (429/504)",
+                    "path": "::ai status is 200 or gracefully queued (429/504)",
+                    "id": "8b78703e2f6a58a10bba3aec6710d468"
+                },
+                "ai never returns 500 error": {
+                    "id": "609bc45c662adbfe643b661a33e0d2cf",
+                    "passes": 8551,
+                    "fails": 0,
+                    "name": "ai never returns 500 error",
+                    "path": "::ai never returns 500 error"
+                }
+            },
+        "name": "",
+        "path": "",
+        "id": "d41d8cd98f00b204e9800998ecf8427e"
+    }
+}

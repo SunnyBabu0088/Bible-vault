@@ -1,0 +1,707 @@
+{
+  "timestamp": "2026-10-25T03:21:05.558Z",
+  "coreTestExitCode": 0,
+  "aiTestExitCode": 99,
+  "telemetry": {
+    "baseline": {
+      "service": "biblevault-backend",
+      "uptimeSeconds": 0,
+      "totalRequests": 0,
+      "successfulRequests": 0,
+      "failedRequests": 0,
+      "rateLimitErrors": 0,
+      "timeoutErrors": 0,
+      "statusCounts": {},
+      "endpointCounts": {},
+      "modelCounts": {},
+      "latencyMs": {
+        "p50": 0,
+        "p95": 0,
+        "p99": 0,
+        "avg": 0
+      },
+      "queue": {
+        "activeCount": 0,
+        "queueLength": 0,
+        "maxConcurrent": 10,
+        "maxQueueSize": 500,
+        "totalEnqueued": 0,
+        "totalProcessed": 0,
+        "totalRejectedQueueFull": 0,
+        "totalQueueTimeouts": 0,
+        "totalDeduplicated": 0,
+        "avgWaitTimeMs": 0,
+        "inFlightCount": 0,
+        "isShuttingDown": false
+      },
+      "cache": {
+        "size": 0,
+        "maxSize": 1000,
+        "hits": 0,
+        "misses": 0,
+        "evictions": 0,
+        "hitRate": "0%"
+      },
+      "circuitBreaker": {
+        "deepseek": {
+          "state": "CLOSED",
+          "failureCount": 0,
+          "failureThreshold": 5,
+          "cooldownRemainingMs": 0
+        },
+        "gemini": {
+          "state": "CLOSED",
+          "failureCount": 0,
+          "failureThreshold": 5,
+          "cooldownRemainingMs": 0
+        },
+        "groq": {
+          "state": "CLOSED",
+          "failureCount": 0,
+          "failureThreshold": 5,
+          "cooldownRemainingMs": 0
+        }
+      }
+    },
+    "midTest": {
+      "service": "biblevault-backend",
+      "uptimeSeconds": 211,
+      "totalRequests": 0,
+      "successfulRequests": 0,
+      "failedRequests": 0,
+      "rateLimitErrors": 0,
+      "timeoutErrors": 0,
+      "statusCounts": {},
+      "endpointCounts": {},
+      "modelCounts": {},
+      "latencyMs": {
+        "p50": 0,
+        "p95": 0,
+        "p99": 0,
+        "avg": 0
+      },
+      "queue": {
+        "activeCount": 0,
+        "queueLength": 0,
+        "maxConcurrent": 10,
+        "maxQueueSize": 500,
+        "totalEnqueued": 0,
+        "totalProcessed": 0,
+        "totalRejectedQueueFull": 0,
+        "totalQueueTimeouts": 0,
+        "totalDeduplicated": 0,
+        "avgWaitTimeMs": 0,
+        "inFlightCount": 0,
+        "isShuttingDown": false
+      },
+      "cache": {
+        "size": 0,
+        "maxSize": 1000,
+        "hits": 0,
+        "misses": 0,
+        "evictions": 0,
+        "hitRate": "0%"
+      },
+      "circuitBreaker": {
+        "deepseek": {
+          "state": "CLOSED",
+          "failureCount": 0,
+          "failureThreshold": 5,
+          "cooldownRemainingMs": 0
+        },
+        "gemini": {
+          "state": "CLOSED",
+          "failureCount": 0,
+          "failureThreshold": 5,
+          "cooldownRemainingMs": 0
+        },
+        "groq": {
+          "state": "CLOSED",
+          "failureCount": 0,
+          "failureThreshold": 5,
+          "cooldownRemainingMs": 0
+        }
+      }
+    },
+    "final": {
+      "service": "biblevault-backend",
+      "uptimeSeconds": 366,
+      "totalRequests": 3102,
+      "successfulRequests": 2141,
+      "failedRequests": 961,
+      "rateLimitErrors": 161,
+      "timeoutErrors": 0,
+      "statusCounts": {
+        "200": 2141,
+        "429": 161,
+        "503": 800
+      },
+      "endpointCounts": {
+        "/api/v1/chat": 3102
+      },
+      "modelCounts": {
+        "gemini-2.5-flash": 2974,
+        "openai/gpt-oss-20b": 128
+      },
+      "latencyMs": {
+        "p50": 0,
+        "p95": 1911,
+        "p99": 9955,
+        "avg": 472
+      },
+      "queue": {
+        "activeCount": 0,
+        "queueLength": 0,
+        "maxConcurrent": 10,
+        "maxQueueSize": 500,
+        "totalEnqueued": 3102,
+        "totalProcessed": 3102,
+        "totalRejectedQueueFull": 0,
+        "totalQueueTimeouts": 0,
+        "totalDeduplicated": 0,
+        "avgWaitTimeMs": 910,
+        "inFlightCount": 0,
+        "isShuttingDown": false
+      },
+      "cache": {
+        "size": 205,
+        "maxSize": 1000,
+        "hits": 1933,
+        "misses": 1169,
+        "evictions": 0,
+        "hitRate": "62.3%"
+      },
+      "circuitBreaker": {
+        "deepseek": {
+          "state": "CLOSED",
+          "failureCount": 0,
+          "failureThreshold": 5,
+          "cooldownRemainingMs": 0
+        },
+        "gemini": {
+          "state": "CLOSED",
+          "failureCount": 0,
+          "failureThreshold": 5,
+          "cooldownRemainingMs": 0
+        },
+        "groq": {
+          "state": "CLOSED",
+          "failureCount": 0,
+          "failureThreshold": 5,
+          "cooldownRemainingMs": 0
+        }
+      }
+    }
+  },
+  "serverMetrics": {
+    "service": "biblevault-backend",
+    "uptimeSeconds": 366,
+    "totalRequests": 3102,
+    "successfulRequests": 2141,
+    "failedRequests": 961,
+    "rateLimitErrors": 161,
+    "timeoutErrors": 0,
+    "statusCounts": {
+      "200": 2141,
+      "429": 161,
+      "503": 800
+    },
+    "endpointCounts": {
+      "/api/v1/chat": 3102
+    },
+    "modelCounts": {
+      "gemini-2.5-flash": 2974,
+      "openai/gpt-oss-20b": 128
+    },
+    "latencyMs": {
+      "p50": 0,
+      "p95": 1911,
+      "p99": 9955,
+      "avg": 472
+    },
+    "queue": {
+      "activeCount": 0,
+      "queueLength": 0,
+      "maxConcurrent": 10,
+      "maxQueueSize": 500,
+      "totalEnqueued": 3102,
+      "totalProcessed": 3102,
+      "totalRejectedQueueFull": 0,
+      "totalQueueTimeouts": 0,
+      "totalDeduplicated": 0,
+      "avgWaitTimeMs": 910,
+      "inFlightCount": 0,
+      "isShuttingDown": false
+    },
+    "cache": {
+      "size": 205,
+      "maxSize": 1000,
+      "hits": 1933,
+      "misses": 1169,
+      "evictions": 0,
+      "hitRate": "62.3%"
+    },
+    "circuitBreaker": {
+      "deepseek": {
+        "state": "CLOSED",
+        "failureCount": 0,
+        "failureThreshold": 5,
+        "cooldownRemainingMs": 0
+      },
+      "gemini": {
+        "state": "CLOSED",
+        "failureCount": 0,
+        "failureThreshold": 5,
+        "cooldownRemainingMs": 0
+      },
+      "groq": {
+        "state": "CLOSED",
+        "failureCount": 0,
+        "failureThreshold": 5,
+        "cooldownRemainingMs": 0
+      }
+    }
+  },
+  "reports": {
+    "coreWorkflows": {
+      "root_group": {
+        "name": "",
+        "path": "",
+        "id": "d41d8cd98f00b204e9800998ecf8427e",
+        "groups": {},
+        "checks": {
+          "ready status is 200": {
+            "name": "ready status is 200",
+            "path": "::ready status is 200",
+            "id": "a4b41e79646c147b00e3c744e2b1d4ee",
+            "passes": 124196,
+            "fails": 0
+          },
+          "ready backend true": {
+            "name": "ready backend true",
+            "path": "::ready backend true",
+            "id": "35f80cd492279dd1020bade2f2cde187",
+            "passes": 124196,
+            "fails": 0
+          },
+          "auth status is 200": {
+            "name": "auth status is 200",
+            "path": "::auth status is 200",
+            "id": "5e85dc41b14b53ce6dd5192eb86a5dfe",
+            "passes": 124196,
+            "fails": 0
+          },
+          "auth authenticated": {
+            "passes": 124196,
+            "fails": 0,
+            "name": "auth authenticated",
+            "path": "::auth authenticated",
+            "id": "759835b70d7172d80de290600d03b1b5"
+          },
+          "profile status is 200": {
+            "name": "profile status is 200",
+            "path": "::profile status is 200",
+            "id": "b1635ccaac1af7596c92e3adfecf4584",
+            "passes": 124196,
+            "fails": 0
+          },
+          "profile returns userId": {
+            "name": "profile returns userId",
+            "path": "::profile returns userId",
+            "id": "3197fa4263ceb9085c93a2c922040c33",
+            "passes": 124196,
+            "fails": 0
+          },
+          "vault status is 200": {
+            "name": "vault status is 200",
+            "path": "::vault status is 200",
+            "id": "8068375fa9126244dd5e30e5cea75e92",
+            "passes": 124196,
+            "fails": 0
+          },
+          "vault success is true": {
+            "passes": 124196,
+            "fails": 0,
+            "name": "vault success is true",
+            "path": "::vault success is true",
+            "id": "2392076d0cf251ad957a0c42462997da"
+          },
+          "read status is 200": {
+            "passes": 124196,
+            "fails": 0,
+            "name": "read status is 200",
+            "path": "::read status is 200",
+            "id": "30e618622b67ff6ebde6cb3c197f8eef"
+          },
+          "read returns verses": {
+            "name": "read returns verses",
+            "path": "::read returns verses",
+            "id": "acd7161cf399c89f06f858e8ea68432a",
+            "passes": 124196,
+            "fails": 0
+          },
+          "search status is 200": {
+            "fails": 0,
+            "name": "search status is 200",
+            "path": "::search status is 200",
+            "id": "8846297fcce9a908fddeccf71806615b",
+            "passes": 124196
+          },
+          "search returns results": {
+            "name": "search returns results",
+            "path": "::search returns results",
+            "id": "f723ae9b9ebf10079814764438c36f10",
+            "passes": 124196,
+            "fails": 0
+          }
+        }
+      },
+      "metrics": {
+        "profile_latency_ms": {
+          "max": 242.2902,
+          "p(90)": 135.79545000000002,
+          "p(95)": 154.403625,
+          "avg": 59.987414487584395,
+          "min": 0,
+          "med": 32.75315
+        },
+        "total_workflow_requests": {
+          "count": 745176,
+          "rate": 3543.4950551159336
+        },
+        "http_req_duration{expected_response:true}": {
+          "avg": 60.273733832678396,
+          "min": 0,
+          "med": 33.264,
+          "max": 265.2044,
+          "p(90)": 136.4422,
+          "p(95)": 155.0203
+        },
+        "http_req_waiting": {
+          "avg": 60.242334051686285,
+          "min": 0,
+          "med": 33.2361,
+          "max": 265.2044,
+          "p(90)": 136.40625,
+          "p(95)": 154.99475
+        },
+        "http_req_receiving": {
+          "max": 23.1309,
+          "p(90)": 0,
+          "p(95)": 0.3263,
+          "avg": 0.03017344801764931,
+          "min": 0,
+          "med": 0
+        },
+        "data_received": {
+          "count": 1034155528,
+          "rate": 4917663.746133541
+        },
+        "checks": {
+          "passes": 1490352,
+          "fails": 0,
+          "value": 1
+        },
+        "iteration_duration": {
+          "max": 1646.1921,
+          "p(90)": 1141.6021,
+          "p(95)": 1240.90355,
+          "avg": 714.9635968573963,
+          "min": 351.5033,
+          "med": 545.5142000000001
+        },
+        "vus": {
+          "max": 1000,
+          "value": 21,
+          "min": 5
+        },
+        "http_req_failed": {
+          "passes": 0,
+          "fails": 745176,
+          "thresholds": {
+            "rate<0.01": false
+          },
+          "value": 0
+        },
+        "bible_lookup_latency_ms": {
+          "p(95)": 155.50580000000002,
+          "avg": 60.63330012077673,
+          "min": 0,
+          "med": 33.8794,
+          "max": 242.2396,
+          "p(90)": 136.9004
+        },
+        "data_sent": {
+          "count": 190643922,
+          "rate": 906558.7121631772
+        },
+        "vus_max": {
+          "value": 1000,
+          "min": 1000,
+          "max": 1000
+        },
+        "auth_latency_ms": {
+          "avg": 60.1929437510076,
+          "min": 0,
+          "med": 33.278800000000004,
+          "max": 242.2196,
+          "p(90)": 136.52585,
+          "p(95)": 155.10465,
+          "thresholds": {
+            "p(95)<300": false
+          }
+        },
+        "http_req_duration": {
+          "p(90)": 136.4422,
+          "p(95)": 155.0203,
+          "avg": 60.273733832678396,
+          "min": 0,
+          "med": 33.264,
+          "max": 265.2044,
+          "thresholds": {
+            "p(95)<500": false,
+            "p(99)<1000": false
+          }
+        },
+        "read_latency_ms": {
+          "med": 33.424800000000005,
+          "max": 265.2044,
+          "p(90)": 136.77963999999997,
+          "p(95)": 155.62176999999988,
+          "avg": 60.42794598416916,
+          "min": 0,
+          "thresholds": {
+            "p(95)<300": false
+          }
+        },
+        "http_reqs": {
+          "count": 745176,
+          "rate": 3543.4950551159336
+        },
+        "http_req_sending": {
+          "p(90)": 0,
+          "p(95)": 0,
+          "avg": 0.001226332973686752,
+          "min": 0,
+          "med": 0,
+          "max": 4.2048
+        },
+        "custom_error_rate": {
+          "passes": 0,
+          "fails": 745176,
+          "thresholds": {
+            "rate<0.01": false
+          },
+          "value": 0
+        },
+        "vault_latency_ms": {
+          "p(90)": 135.7004,
+          "p(95)": 154.08122500000002,
+          "avg": 59.97285266836342,
+          "min": 0,
+          "med": 32.6935,
+          "max": 242.3037,
+          "thresholds": {
+            "p(95)<300": false
+          }
+        },
+        "http_req_connecting": {
+          "avg": 0.0006980485147133026,
+          "min": 0,
+          "med": 0,
+          "max": 26.1147,
+          "p(90)": 0,
+          "p(95)": 0
+        },
+        "iterations": {
+          "count": 124196,
+          "rate": 590.5825091859889
+        },
+        "http_req_blocked": {
+          "avg": 0.0010949519308190282,
+          "min": 0,
+          "med": 0,
+          "max": 26.1147,
+          "p(90)": 0,
+          "p(95)": 0
+        },
+        "http_req_tls_handshaking": {
+          "med": 0,
+          "max": 0,
+          "p(90)": 0,
+          "p(95)": 0,
+          "avg": 0,
+          "min": 0
+        }
+      }
+    },
+    "aiConcurrency": {
+      "metrics": {
+        "http_req_sending": {
+          "med": 0,
+          "max": 2.0308,
+          "p(90)": 0,
+          "p(95)": 0,
+          "avg": 0.012424339136041263,
+          "min": 0
+        },
+        "http_req_waiting": {
+          "med": 324.6269,
+          "max": 24202.6912,
+          "p(90)": 3358.165770000015,
+          "p(95)": 10168.5747,
+          "avg": 1271.5356863958734,
+          "min": 0
+        },
+        "http_req_failed": {
+          "fails": 2141,
+          "passes": 961,
+          "value": 0.3098001289490651
+        },
+        "ai_cache_hit_rate": {
+          "passes": 1933,
+          "fails": 208,
+          "value": 0.9028491359177955
+        },
+        "http_req_blocked": {
+          "max": 2.9111,
+          "p(90)": 0,
+          "p(95)": 0,
+          "avg": 0.027724629271437786,
+          "min": 0,
+          "med": 0
+        },
+        "ai_chat_latency_ms": {
+          "avg": 1271.930171115409,
+          "min": 0,
+          "med": 325.2268,
+          "max": 24208.9893,
+          "p(90)": 3360.892890000015,
+          "p(95)": 10169.19543,
+          "thresholds": {
+            "p(95)<15000": false
+          }
+        },
+        "iteration_duration": {
+          "max": 25209.5985,
+          "p(90)": 4363.395370000015,
+          "p(95)": 11170.44082,
+          "avg": 2272.8472912637017,
+          "min": 1000.4315,
+          "med": 1326.25485
+        },
+        "iterations": {
+          "count": 3102,
+          "rate": 20.133107358782492
+        },
+        "vus_max": {
+          "value": 100,
+          "min": 100,
+          "max": 100
+        },
+        "http_req_connecting": {
+          "p(90)": 0,
+          "p(95)": 0,
+          "avg": 0.025061798839458416,
+          "min": 0,
+          "med": 0,
+          "max": 2.9111
+        },
+        "checks": {
+          "passes": 5404,
+          "fails": 800,
+          "value": 0.8710509348807222
+        },
+        "data_sent": {
+          "count": 1261470,
+          "rate": 8187.398755603917
+        },
+        "http_req_duration{expected_response:true}": {
+          "p(95)": 10265,
+          "avg": 1374.9987530126111,
+          "min": 0,
+          "med": 77.6976,
+          "max": 24208.9893,
+          "p(90)": 6451.1494
+        },
+        "data_received": {
+          "count": 8456914,
+          "rate": 54888.44535331744
+        },
+        "http_req_duration": {
+          "p(90)": 3360.892890000015,
+          "p(95)": 10169.19543,
+          "avg": 1271.930171115409,
+          "min": 0,
+          "med": 325.2268,
+          "max": 24208.9893
+        },
+        "ai_queue_timeout_rate": {
+          "passes": 0,
+          "fails": 3102,
+          "value": 0
+        },
+        "http_reqs": {
+          "count": 3102,
+          "rate": 20.133107358782492
+        },
+        "http_req_tls_handshaking": {
+          "max": 0,
+          "p(90)": 0,
+          "p(95)": 0,
+          "avg": 0,
+          "min": 0,
+          "med": 0
+        },
+        "ai_rate_limited_rate": {
+          "fails": 2941,
+          "passes": 161,
+          "value": 0.05190199871050935
+        },
+        "ai_success_rate": {
+          "passes": 2141,
+          "fails": 961,
+          "thresholds": {
+            "rate>0.70": true
+          },
+          "value": 0.6901998710509348
+        },
+        "vus": {
+          "min": 1,
+          "max": 100,
+          "value": 1
+        },
+        "http_req_receiving": {
+          "p(95)": 1.9179799999999987,
+          "avg": 0.3820603803997419,
+          "min": 0,
+          "med": 0,
+          "max": 13.8848,
+          "p(90)": 0.8858200000000002
+        }
+      },
+      "root_group": {
+        "path": "",
+        "id": "d41d8cd98f00b204e9800998ecf8427e",
+        "groups": {},
+        "checks": {
+          "response is 200 or 429/504 handled": {
+            "name": "response is 200 or 429/504 handled",
+            "path": "::response is 200 or 429/504 handled",
+            "id": "6152543108eb448f1effe351a57dd435",
+            "passes": 2302,
+            "fails": 800
+          },
+          "server never crashes (not 500)": {
+            "id": "92b34a7bfdc705505de711941a5369af",
+            "passes": 3102,
+            "fails": 0,
+            "name": "server never crashes (not 500)",
+            "path": "::server never crashes (not 500)"
+          }
+        },
+        "name": ""
+      }
+    }
+  }
+}

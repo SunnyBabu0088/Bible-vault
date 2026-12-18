@@ -13,6 +13,12 @@ interface NoteDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertNote(note: NoteEntity)
 
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertNotes(notes: List<NoteEntity>)
+
+    @Query("SELECT * FROM notes")
+    suspend fun getAllNotesList(): List<NoteEntity>
+
     @Update
     suspend fun updateNote(note: NoteEntity)
 

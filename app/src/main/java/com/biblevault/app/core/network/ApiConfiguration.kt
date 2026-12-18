@@ -32,6 +32,19 @@ class ApiConfiguration @Inject constructor() {
         socketUrl = resolved.socketUrl
         isConfigured = resolved.isValid
         host = resolved.host
+
+        if (BuildConfig.DEBUG) {
+            val protocol = if (baseUrl.startsWith("https://")) "HTTPS" else "HTTP"
+            android.util.Log.d("BibleVaultDiag", "========================================")
+            android.util.Log.d("BibleVaultDiag", "Environment: DEBUG")
+            android.util.Log.d("BibleVaultDiag", "API URL configured: ${if (isConfigured) "YES" else "NO"}")
+            android.util.Log.d("BibleVaultDiag", "API protocol: $protocol")
+            android.util.Log.d("BibleVaultDiag", "API Host: $host")
+            android.util.Log.d("BibleVaultDiag", "Authentication: NO_AUTH_REQUIRED")
+            android.util.Log.d("BibleVaultDiag", "========================================")
+        } else {
+            android.util.Log.d("BibleVaultDiag", "API_BASE_URL_CONFIGURED=$isConfigured")
+        }
     }
 
     private data class ResolutionResult(

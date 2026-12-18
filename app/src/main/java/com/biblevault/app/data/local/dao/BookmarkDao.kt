@@ -12,6 +12,12 @@ interface BookmarkDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertBookmark(bookmark: BookmarkEntity)
 
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertBookmarks(bookmarks: List<BookmarkEntity>)
+
+    @Query("SELECT * FROM bookmarks")
+    suspend fun getAllBookmarksList(): List<BookmarkEntity>
+
     @Query("DELETE FROM bookmarks WHERE bookId = :bookId AND chapterNumber = :chapterNumber AND verseNumber = :verseNumber AND translationId = :translationId")
     suspend fun deleteBookmark(bookId: String, chapterNumber: Int, verseNumber: Int, translationId: String)
 

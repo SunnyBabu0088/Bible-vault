@@ -1,0 +1,1091 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BibleNova AI - Christmas Full-Screen Experience (48s)</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700;800;900&family=Plus+Jakarta+Sans:ital,wght@0,300;0,400;0,500;0,600;0,700;0,800;1,400&display=swap');
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    body {
+      background-color: #020307;
+      color: #f8fafc;
+      font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      padding: 16px;
+    }
+
+    /* Device Container */
+    .app-viewport {
+      position: relative;
+      width: 100vw;
+      max-width: 412px;
+      height: 100vh;
+      max-height: 892px;
+      background: #02040b;
+      overflow: hidden;
+      box-shadow: 0 30px 100px rgba(0, 0, 0, 0.95), 0 0 0 1px rgba(255, 215, 0, 0.18);
+      border-radius: 40px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    @media (max-width: 600px) {
+      body {
+        padding: 0;
+      }
+      .app-viewport {
+        max-width: 100vw;
+        max-height: 100vh;
+        border-radius: 0;
+        box-shadow: none;
+      }
+    }
+
+    /* Full-Screen Edge-to-Edge Canvas (No black bars, no margins) */
+    canvas#cinematicCanvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      z-index: 1;
+    }
+
+    /* Simulated Status Bar (Transparent & subtle, edge-to-edge) */
+    .status-bar-sim {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 38px;
+      padding: 10px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+      font-weight: 600;
+      color: rgba(255, 255, 255, 0.7);
+      z-index: 10;
+      pointer-events: none;
+    }
+
+    /* Bottom Final Action: Small Elegant 'Explore Events →' Button */
+    .explore-btn-container {
+      position: absolute;
+      bottom: 42px;
+      left: 0;
+      right: 0;
+      display: flex;
+      justify-content: center;
+      z-index: 25;
+      pointer-events: none;
+      opacity: 0;
+      transform: translateY(12px);
+      transition: opacity 1.2s cubic-bezier(0.2, 0.8, 0.2, 1), transform 1.2s cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+
+    .explore-btn-container.visible {
+      opacity: 1;
+      transform: translateY(0);
+      pointer-events: auto;
+    }
+
+    .explore-pill-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 22px;
+      border-radius: 9999px;
+      background: rgba(14, 21, 38, 0.85);
+      border: 1px solid rgba(255, 215, 0, 0.65);
+      color: #ffd700;
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+      cursor: pointer;
+      box-shadow: 0 8px 30px rgba(0, 0, 0, 0.6), 0 0 20px rgba(255, 215, 0, 0.25);
+      backdrop-filter: blur(12px);
+      transition: all 0.25s ease;
+      text-decoration: none;
+    }
+
+    .explore-pill-btn:hover {
+      background: rgba(255, 215, 0, 0.2);
+      border-color: #ffe666;
+      box-shadow: 0 8px 35px rgba(255, 215, 0, 0.45);
+      transform: scale(1.04);
+    }
+
+    .explore-pill-btn svg {
+      width: 16px;
+      height: 16px;
+      fill: currentColor;
+      transition: transform 0.2s ease;
+    }
+
+    .explore-pill-btn:hover svg {
+      transform: translateX(3px);
+    }
+
+    /* Replay Christmas Events Modal Simulation */
+    .events-sheet {
+      position: absolute;
+      inset: 0;
+      background: #060a17;
+      z-index: 50;
+      display: flex;
+      flex-direction: column;
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(100%);
+      transition: all 0.45s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .events-sheet.open {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translateY(0);
+    }
+
+    .events-sheet-header {
+      padding: 48px 20px 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .events-sheet-body {
+      flex: 1;
+      padding: 24px 20px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .watch-reveal-btn {
+      width: 100%;
+      padding: 14px 20px;
+      border-radius: 14px;
+      background: linear-gradient(135deg, #ffd700, #f59e0b);
+      color: #04060e;
+      font-size: 15px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      border: none;
+      cursor: pointer;
+      box-shadow: 0 8px 24px rgba(245, 158, 11, 0.35);
+      transition: transform 0.2s ease;
+    }
+
+    .watch-reveal-btn:hover {
+      transform: scale(1.02);
+    }
+
+    /* Desktop Outer Controls (For reviewing and scrubbing the 48s timeline) */
+    .outer-controls {
+      margin-top: 18px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      background: rgba(14, 21, 38, 0.9);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      padding: 10px 20px;
+      border-radius: 20px;
+      backdrop-filter: blur(10px);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+    }
+
+    .outer-btn {
+      background: none;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      color: #fff;
+      padding: 6px 14px;
+      border-radius: 10px;
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 600;
+      transition: all 0.2s ease;
+    }
+    .outer-btn:hover {
+      background: rgba(255, 255, 255, 0.1);
+      border-color: #ffd700;
+      color: #ffd700;
+    }
+
+    .timeline-slider {
+      width: 220px;
+      accent-color: #ffd700;
+      cursor: pointer;
+    }
+
+    .timeline-display {
+      font-variant-numeric: tabular-nums;
+      font-size: 13px;
+      color: #ffd700;
+      min-width: 70px;
+      text-align: right;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Full-Screen Edge-to-Edge Android Device Frame -->
+  <div class="app-viewport" id="viewport">
+    
+    <!-- Transparent Status Bar -->
+    <div class="status-bar-sim">
+      <span>12:00</span>
+      <div style="display:flex; gap:6px; align-items:center;">
+        <span>5G</span>
+        <span>100%</span>
+      </div>
+    </div>
+
+    <!-- 100% Edge-to-Edge Skia-Style Canvas -->
+    <canvas id="cinematicCanvas"></canvas>
+
+    <!-- Bottom Action Pill Button: Only Appears After Merry Christmas Animation (~39.5s+) -->
+    <div class="explore-btn-container" id="exploreBtnContainer">
+      <button class="explore-pill-btn" id="exploreBtn" onclick="openEventsSheet()">
+        Explore Events
+        <svg viewBox="0 0 24 24">
+          <path d="M5 12h14M12 5l7 7-7 7" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </button>
+    </div>
+
+    <!-- Christmas Events Sheet (Opens from Explore Events, allows Replaying Reveal) -->
+    <div class="events-sheet" id="eventsSheet">
+      <div class="events-sheet-header">
+        <div>
+          <h2 style="font-size: 18px; font-weight: 800; color: #ffd700;">Christmas Events</h2>
+          <p style="font-size: 12px; color: rgba(255,255,255,0.6);">The Nativity of Our Lord</p>
+        </div>
+        <button class="outer-btn" onclick="closeEventsSheet()">✕</button>
+      </div>
+
+      <div class="events-sheet-body">
+        <button class="watch-reveal-btn" onclick="replayFromSheet()">
+          <svg style="width:18px; height:18px;" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M8 5v14l11-7z"/>
+          </svg>
+          Watch Reveal (Replay)
+        </button>
+
+        <div style="background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08); border-radius: 16px; padding: 16px;">
+          <h3 style="font-size: 14px; font-weight: 700; color: #ffe666; margin-bottom: 6px;">Scripture Readings</h3>
+          <p style="font-size: 13px; color: rgba(255,255,255,0.8); line-height: 1.5;">
+            Luke 2:1-20 · The Birth of Jesus<br/>
+            Matthew 1:18-25 · The Fulfillment of Prophecy<br/>
+            John 1:1-14 · The Word Became Flesh
+          </p>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Outer Scrubbing / Inspection Controls for User Evaluation -->
+  <div class="outer-controls">
+    <button class="outer-btn" id="playPauseBtn" onclick="togglePlayPause()">Pause</button>
+    <button class="outer-btn" onclick="resetToBeginning()">Replay</button>
+    <input type="range" class="timeline-slider" id="scrubber" min="0" max="48" step="0.05" value="0" oninput="onScrub(this.value)" />
+    <span class="timeline-display" id="timeDisplay">00:00 / 00:48</span>
+  </div>
+
+  <script>
+    const TOTAL_DURATION = 48.0;
+    const canvas = document.getElementById('cinematicCanvas');
+    const ctx = canvas.getContext('2d');
+    const viewport = document.getElementById('viewport');
+    const exploreContainer = document.getElementById('exploreBtnContainer');
+    const eventsSheet = document.getElementById('eventsSheet');
+    const scrubber = document.getElementById('scrubber');
+    const timeDisplay = document.getElementById('timeDisplay');
+    const playPauseBtn = document.getElementById('playPauseBtn');
+
+    let currentTime = 0.0;
+    let isPlaying = true;
+    let lastTimestamp = performance.now();
+
+    // Canvas size
+    let width = 0;
+    let height = 0;
+
+    function resizeCanvas() {
+      const rect = viewport.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      width = rect.width;
+      height = rect.height;
+      canvas.width = Math.round(width * dpr);
+      canvas.height = Math.round(height * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+
+    // Procedural Particle Sets
+    const SNOWFLAKES = [];
+    for (let i = 0; i < 44; i++) {
+      SNOWFLAKES.push({
+        initialXRatio: Math.random(),
+        speed: 0.05 + Math.random() * 0.09,
+        size: 1.0 + Math.random() * 2.8,
+        baseAlpha: 0.25 + Math.random() * 0.65,
+        driftFreq: 1.2 + Math.random() * 2.2,
+        driftAmp: 10 + Math.random() * 22,
+        isGold: (i % 6 === 0)
+      });
+    }
+
+    const BURST_SPARKLES = [];
+    for (let i = 0; i < 42; i++) {
+      const angle = (i / 42) * Math.PI * 2 + (Math.random() * 0.2);
+      BURST_SPARKLES.push({
+        angle: angle,
+        speed: 0.6 + Math.random() * 0.9,
+        size: 1.2 + Math.random() * 2.5,
+        isWhite: (i % 3 === 0)
+      });
+    }
+
+    const FAIRY_LIGHTS = [];
+    const lightColors = ['#ffd700', '#ff4d4d', '#38bdf8', '#34d399', '#f59e0b', '#ec4899'];
+    for (let tier = 1; tier <= 3; tier++) {
+      const count = tier === 1 ? 12 : (tier === 2 ? 8 : 5);
+      for (let j = 0; j < count; j++) {
+        const spread = (tier === 1 ? 0.38 : (tier === 2 ? 0.26 : 0.15));
+        const relX = -spread + (2 * spread) * (j / Math.max(1, count - 1));
+        const relY = (tier - 1) * 0.32 + Math.sin(j * 0.9) * 0.05;
+        FAIRY_LIGHTS.push({
+          tier: tier,
+          relX: relX,
+          relY: relY,
+          color: lightColors[(j + tier) % lightColors.length],
+          phase: (j * 1.3) + tier
+        });
+      }
+    }
+
+    const GREETING_SPARKLES = [];
+    for (let i = 0; i < 28; i++) {
+      GREETING_SPARKLES.push({
+        relX: -0.42 + Math.random() * 0.84,
+        relY: -0.18 + Math.random() * 0.36,
+        speed: 0.8 + Math.random() * 1.6,
+        size: 1.5 + Math.random() * 3.0,
+        phase: Math.random() * Math.PI * 2
+      });
+    }
+
+    // Main Draw Function
+    function renderFrame(t) {
+      ctx.clearRect(0, 0, width, height);
+
+      // ── Act Progress Calculations ──────────────────────────
+      // Act 1: 0 - 4.5s  (Midnight stillness & snowfall)
+      // Act 2: 4.5 - 9.5s (Star of Bethlehem with volumetric rays)
+      // Act 3: 9.5 - 18.0s (Nativity stable, Mary, crib, Joseph & scripture)
+      // Act 4: 18.0 - 26.5s (Star super-burst & Santa flying in sleigh)
+      // Act 5: 26.5 - 36.0s (Christmas tree, illuminating fairy lights, opening gift boxes & children)
+      // Act 6: 36.0 - 48.0s (Glowing golden MERRY CHRISTMAS with animated sparkles)
+
+      const skyDarken = Math.min(1.0, t / 3.0);
+      const starAlpha = t < 4.5 ? 0.0 : (t < 7.0 ? (t - 4.5) / 2.5 : (t < 20.0 ? 1.0 : Math.max(0.0, 1.0 - (t - 20.0) / 2.0)));
+      const raysAlpha = t < 5.5 ? 0.0 : (t < 8.0 ? (t - 5.5) / 2.5 : (t < 18.5 ? 1.0 : Math.max(0.0, 1.0 - (t - 18.5) / 1.5)));
+      const nativityAlpha = t < 9.5 ? 0.0 : (t < 12.0 ? (t - 9.5) / 2.5 : (t < 18.0 ? 1.0 : Math.max(0.0, 1.0 - (t - 18.0) / 1.5)));
+
+      // Act 4: Starburst & Santa
+      const burstAlpha = (t >= 18.0 && t <= 22.5) ? (t < 19.5 ? (t - 18.0) / 1.5 : Math.max(0.0, 1.0 - (t - 19.5) / 3.0)) : 0.0;
+      const santaAlpha = (t >= 19.5 && t <= 27.5) ? (t < 21.0 ? (t - 19.5) / 1.5 : (t < 25.5 ? 1.0 : Math.max(0.0, 1.0 - (t - 25.5) / 2.0))) : 0.0;
+
+      // Act 5: Christmas Tree, Lights, Gifts, Children
+      const celebrationAlpha = (t >= 26.5 && t <= 37.5) ? (t < 28.5 ? (t - 26.5) / 2.0 : (t < 35.5 ? 1.0 : Math.max(0.0, 1.0 - (t - 35.5) / 2.0))) : 0.0;
+
+      // Act 6: Grand Finale MERRY CHRISTMAS
+      const finaleAlpha = t < 36.0 ? 0.0 : Math.min(1.0, (t - 36.0) / 2.5);
+
+      // ── 1. Deep Midnight Blue Edge-to-Edge Sky Gradient ────
+      const skyGrad = ctx.createLinearGradient(0, 0, 0, height);
+      skyGrad.addColorStop(0.0, '#030611');
+      skyGrad.addColorStop(0.4, '#070f26');
+      skyGrad.addColorStop(0.75, '#0b1638');
+      skyGrad.addColorStop(1.0, '#040714');
+      ctx.fillStyle = skyGrad;
+      ctx.fillRect(0, 0, width, height);
+
+      // Subtle celestial stars in sky
+      const baseStarsRand = [
+        [0.12, 0.15], [0.25, 0.08], [0.82, 0.12], [0.75, 0.22],
+        [0.45, 0.18], [0.62, 0.09], [0.90, 0.32], [0.18, 0.35],
+        [0.34, 0.28], [0.55, 0.24], [0.88, 0.18], [0.08, 0.22]
+      ];
+      baseStarsRand.forEach(([rx, ry], idx) => {
+        const twinkle = 0.4 + 0.6 * Math.abs(Math.sin(t * 1.5 + idx * 1.1));
+        ctx.fillStyle = `rgba(240, 244, 255, ${twinkle * 0.75})`;
+        ctx.beginPath();
+        ctx.arc(rx * width, ry * height, 1.2, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      // ── 2. Star of Bethlehem (Acts 2 & 3) ───────────────────
+      const starX = width * 0.5;
+      const starY = height * 0.24;
+
+      if (raysAlpha > 0.01) {
+        // Volumetric God Rays
+        ctx.save();
+        ctx.globalAlpha = raysAlpha * 0.7;
+        const beamAngles = [-0.18, -0.09, 0.0, 0.09, 0.18];
+        beamAngles.forEach(ang => {
+          const rayGrad = ctx.createRadialGradient(starX, starY, 10, starX, starY, height * 0.85);
+          rayGrad.addColorStop(0.0, 'rgba(255, 220, 100, 0.45)');
+          rayGrad.addColorStop(0.4, 'rgba(255, 200, 80, 0.18)');
+          rayGrad.addColorStop(1.0, 'rgba(255, 180, 50, 0.0)');
+
+          ctx.fillStyle = rayGrad;
+          ctx.beginPath();
+          ctx.moveTo(starX, starY);
+          const rayLen = height * 0.85;
+          const rayWidth = width * 0.14;
+          const targetX = starX + Math.sin(ang) * rayLen;
+          const targetY = starY + Math.cos(ang) * rayLen;
+          ctx.lineTo(targetX - rayWidth, targetY);
+          ctx.lineTo(targetX + rayWidth, targetY);
+          ctx.closePath();
+          ctx.fill();
+        });
+        ctx.restore();
+      }
+
+      if (starAlpha > 0.01) {
+        ctx.save();
+        ctx.globalAlpha = starAlpha;
+
+        // Outer radial golden aura
+        const starAura = ctx.createRadialGradient(starX, starY, 0, starX, starY, 140);
+        starAura.addColorStop(0.0, 'rgba(255, 255, 255, 0.95)');
+        starAura.addColorStop(0.2, 'rgba(255, 225, 120, 0.65)');
+        starAura.addColorStop(0.5, 'rgba(255, 190, 60, 0.25)');
+        starAura.addColorStop(1.0, 'rgba(255, 170, 40, 0.0)');
+        ctx.fillStyle = starAura;
+        ctx.beginPath();
+        ctx.arc(starX, starY, 140, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Anamorphic horizontal flare
+        const flareGrad = ctx.createLinearGradient(starX - 160, starY, starX + 160, starY);
+        flareGrad.addColorStop(0.0, 'rgba(255, 220, 100, 0.0)');
+        flareGrad.addColorStop(0.5, 'rgba(255, 255, 255, 0.9)');
+        flareGrad.addColorStop(1.0, 'rgba(255, 220, 100, 0.0)');
+        ctx.fillStyle = flareGrad;
+        ctx.fillRect(starX - 160, starY - 1.5, 320, 3);
+
+        // Multi-point Cross Star
+        const pulse = 1.0 + 0.08 * Math.sin(t * 3.0);
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 2.5;
+        // Vertical beam
+        ctx.beginPath();
+        ctx.moveTo(starX, starY - 55 * pulse);
+        ctx.lineTo(starX, starY + 70 * pulse);
+        ctx.stroke();
+        // Horizontal beam
+        ctx.beginPath();
+        ctx.moveTo(starX - 42 * pulse, starY);
+        ctx.lineTo(starX + 42 * pulse, starY);
+        ctx.stroke();
+
+        // Brilliant core
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(starX, starY, 6, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.restore();
+      }
+
+      // ── 3. Nativity Scene & Scripture (Act 3) ──────────────
+      if (nativityAlpha > 0.01) {
+        ctx.save();
+        ctx.globalAlpha = nativityAlpha;
+
+        // Rolling Bethlehem Hills Silhouette
+        ctx.fillStyle = '#050a18';
+        ctx.beginPath();
+        ctx.moveTo(0, height * 0.72);
+        ctx.quadraticCurveTo(width * 0.25, height * 0.69, width * 0.5, height * 0.73);
+        ctx.quadraticCurveTo(width * 0.78, height * 0.76, width, height * 0.71);
+        ctx.lineTo(width, height);
+        ctx.lineTo(0, height);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = '#02040c';
+        ctx.beginPath();
+        ctx.moveTo(0, height * 0.78);
+        ctx.quadraticCurveTo(width * 0.35, height * 0.75, width * 0.7, height * 0.8);
+        ctx.lineTo(width, height * 0.77);
+        ctx.lineTo(width, height);
+        ctx.lineTo(0, height);
+        ctx.closePath();
+        ctx.fill();
+
+        // Stable Silhouette & Manger
+        const stableBaseX = width * 0.5;
+        const stableBaseY = height * 0.74;
+
+        // Warm Golden Manger Halo
+        const mangerGlow = ctx.createRadialGradient(stableBaseX, stableBaseY - 18, 5, stableBaseX, stableBaseY - 18, 90);
+        mangerGlow.addColorStop(0.0, 'rgba(255, 230, 130, 0.75)');
+        mangerGlow.addColorStop(0.4, 'rgba(255, 190, 60, 0.35)');
+        mangerGlow.addColorStop(1.0, 'rgba(255, 160, 30, 0.0)');
+        ctx.fillStyle = mangerGlow;
+        ctx.beginPath();
+        ctx.arc(stableBaseX, stableBaseY - 18, 90, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Stable Roof & Posts (Silhouette)
+        ctx.strokeStyle = '#02040a';
+        ctx.lineWidth = 5;
+        // Left post & right post
+        ctx.beginPath();
+        ctx.moveTo(stableBaseX - 48, stableBaseY);
+        ctx.lineTo(stableBaseX - 48, stableBaseY - 60);
+        ctx.moveTo(stableBaseX + 48, stableBaseY);
+        ctx.lineTo(stableBaseX + 48, stableBaseY - 60);
+        // Roof pitch
+        ctx.lineTo(stableBaseX, stableBaseY - 92);
+        ctx.lineTo(stableBaseX - 48, stableBaseY - 60);
+        ctx.stroke();
+
+        // Manger Crib & Holy Child
+        ctx.fillStyle = '#020409';
+        ctx.beginPath();
+        ctx.ellipse(stableBaseX, stableBaseY - 14, 18, 9, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Mary kneeling (Left)
+        ctx.beginPath();
+        ctx.arc(stableBaseX - 22, stableBaseY - 26, 7, 0, Math.PI * 2); // Head
+        ctx.moveTo(stableBaseX - 30, stableBaseY);
+        ctx.lineTo(stableBaseX - 16, stableBaseY);
+        ctx.lineTo(stableBaseX - 20, stableBaseY - 20);
+        ctx.closePath();
+        ctx.fill();
+
+        // Joseph standing with staff (Right)
+        ctx.beginPath();
+        ctx.arc(stableBaseX + 26, stableBaseY - 44, 8, 0, Math.PI * 2); // Head
+        ctx.moveTo(stableBaseX + 16, stableBaseY);
+        ctx.lineTo(stableBaseX + 34, stableBaseY);
+        ctx.lineTo(stableBaseX + 28, stableBaseY - 38);
+        ctx.closePath();
+        ctx.fill();
+        // Staff
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(stableBaseX + 38, stableBaseY);
+        ctx.lineTo(stableBaseX + 38, stableBaseY - 52);
+        ctx.stroke();
+
+        // English Nativity Typography
+        ctx.textAlign = 'center';
+        // Main Title: A SAVIOR IS BORN
+        ctx.font = '800 24px "Cinzel", "Plus Jakarta Sans", serif';
+        ctx.fillStyle = '#ffd700';
+        ctx.shadowColor = 'rgba(255, 215, 0, 0.7)';
+        ctx.shadowBlur = 16;
+        ctx.fillText('A SAVIOR IS BORN', width * 0.5, height * 0.46);
+
+        // Subtitle: The Word became flesh and dwelt among us.
+        ctx.font = '500 14px "Plus Jakarta Sans", sans-serif';
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.9)';
+        ctx.shadowBlur = 8;
+        ctx.fillText('The Word became flesh and dwelt among us.', width * 0.5, height * 0.51);
+
+        // Reference: John 1:14
+        ctx.font = '700 13px "Cinzel", serif';
+        ctx.fillStyle = '#ffe666';
+        ctx.shadowBlur = 10;
+        ctx.fillText('JOHN 1:14', width * 0.5, height * 0.55);
+
+        ctx.restore();
+      }
+
+      // ── 4. Act 4: Starburst Explosion & Santa's Sleigh ────
+      if (burstAlpha > 0.01) {
+        ctx.save();
+        ctx.globalAlpha = burstAlpha;
+
+        const burstProgress = Math.min(1.0, (t - 18.0) / 3.0);
+        const waveRadius = burstProgress * (width * 0.85);
+
+        // Golden shockwave ring
+        ctx.strokeStyle = 'rgba(255, 215, 0, ' + (1.0 - burstProgress) * 0.9 + ')';
+        ctx.lineWidth = 4 * (1.0 - burstProgress) + 1;
+        ctx.beginPath();
+        ctx.arc(starX, starY, waveRadius, 0, Math.PI * 2);
+        ctx.stroke();
+
+        // Radiating 36 Golden Beams
+        ctx.strokeStyle = 'rgba(255, 235, 120, ' + (1.0 - burstProgress) * 0.6 + ')';
+        ctx.lineWidth = 2;
+        for (let b = 0; b < 36; b++) {
+          const bAngle = (b / 36) * Math.PI * 2;
+          ctx.beginPath();
+          ctx.moveTo(starX, starY);
+          ctx.lineTo(starX + Math.cos(bAngle) * waveRadius * 1.2, starY + Math.sin(bAngle) * waveRadius * 1.2);
+          ctx.stroke();
+        }
+
+        // Radial burst particles
+        BURST_SPARKLES.forEach(sp => {
+          const dist = burstProgress * width * 0.7 * sp.speed;
+          const px = starX + Math.cos(sp.angle) * dist;
+          const py = starY + Math.sin(sp.angle) * dist;
+          ctx.fillStyle = sp.isWhite ? '#ffffff' : '#ffd700';
+          ctx.beginPath();
+          ctx.arc(px, py, sp.size, 0, Math.PI * 2);
+          ctx.fill();
+        });
+
+        ctx.restore();
+      }
+
+      if (santaAlpha > 0.01) {
+        ctx.save();
+        ctx.globalAlpha = santaAlpha;
+
+        // Santa flight across upper-middle sky (X: -100 to width + 100)
+        const santaProgress = (t - 19.5) / 7.0; // 0 to 1
+        const sleighX = -80 + santaProgress * (width + 180);
+        const sleighY = height * 0.28 + Math.sin(santaProgress * Math.PI * 3.5) * 22;
+
+        // Golden Stardust Trail behind sleigh
+        ctx.strokeStyle = 'rgba(255, 215, 0, 0.45)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(sleighX - 60, sleighY + 8);
+        ctx.quadraticCurveTo(sleighX - 110, sleighY + 18, sleighX - 160, sleighY + 28);
+        ctx.stroke();
+
+        // Stardust sparkles
+        for (let s = 1; s <= 12; s++) {
+          const trailDist = s * 12;
+          const sx = sleighX - 50 - trailDist;
+          const sy = sleighY + 8 + Math.sin(t * 8 + s) * 8;
+          ctx.fillStyle = (s % 3 === 0) ? '#ffffff' : '#ffd700';
+          ctx.beginPath();
+          ctx.arc(sx, sy, 1.2 + Math.random() * 1.5, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        // Santa Sleigh Silhouette
+        ctx.fillStyle = '#0c1630';
+        ctx.strokeStyle = '#ffd700';
+        ctx.lineWidth = 1.8;
+
+        // Sleigh body
+        ctx.beginPath();
+        ctx.moveTo(sleighX - 28, sleighY - 10);
+        ctx.quadraticCurveTo(sleighX - 32, sleighY + 6, sleighX - 12, sleighY + 8);
+        ctx.lineTo(sleighX + 16, sleighY + 8);
+        ctx.quadraticCurveTo(sleighX + 28, sleighY + 4, sleighX + 26, sleighY - 6);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Sleigh Runners
+        ctx.beginPath();
+        ctx.moveTo(sleighX - 34, sleighY + 14);
+        ctx.lineTo(sleighX + 24, sleighY + 14);
+        ctx.quadraticCurveTo(sleighX + 32, sleighY + 12, sleighX + 32, sleighY + 4);
+        ctx.stroke();
+
+        // Santa Silhouette
+        ctx.fillStyle = '#e11d48'; // Festive Red Coat
+        ctx.beginPath();
+        ctx.arc(sleighX - 4, sleighY - 14, 7, 0, Math.PI * 2); // Head
+        ctx.fill();
+        // White Beard
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(sleighX + 2, sleighY - 11, 4, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 2 Leaping Reindeer Ahead of Sleigh
+        const reinPositions = [48, 85];
+        reinPositions.forEach((offset, rIdx) => {
+          const rx = sleighX + offset;
+          const ry = sleighY - 4 + Math.sin((t * 9) + rIdx * 1.4) * 8;
+
+          // Harness line
+          ctx.strokeStyle = 'rgba(255, 215, 0, 0.6)';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(sleighX + 20, sleighY + 2);
+          ctx.lineTo(rx - 8, ry + 2);
+          ctx.stroke();
+
+          // Reindeer Body
+          ctx.fillStyle = '#0c1630';
+          ctx.beginPath();
+          ctx.ellipse(rx, ry, 12, 6, -0.2, 0, Math.PI * 2);
+          ctx.fill();
+          // Head & Antlers
+          ctx.beginPath();
+          ctx.arc(rx + 11, ry - 7, 4.5, 0, Math.PI * 2);
+          ctx.fill();
+          // Antlers
+          ctx.strokeStyle = '#ffd700';
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.moveTo(rx + 12, ry - 11);
+          ctx.lineTo(rx + 16, ry - 18);
+          ctx.moveTo(rx + 14, ry - 15);
+          ctx.lineTo(rx + 11, ry - 19);
+          ctx.stroke();
+          // Leaping legs
+          ctx.beginPath();
+          ctx.moveTo(rx - 8, ry + 4);
+          ctx.lineTo(rx - 14, ry + 14);
+          ctx.moveTo(rx + 8, ry + 4);
+          ctx.lineTo(rx + 14, ry + 12);
+          ctx.stroke();
+        });
+
+        ctx.restore();
+      }
+
+      // ── 5. Act 5: Christmas Tree, Lights, Gifts & Children ──
+      if (celebrationAlpha > 0.01) {
+        ctx.save();
+        ctx.globalAlpha = celebrationAlpha;
+
+        // Snowfield Base
+        ctx.fillStyle = '#0d1938';
+        ctx.beginPath();
+        ctx.moveTo(0, height * 0.76);
+        ctx.quadraticCurveTo(width * 0.5, height * 0.73, width, height * 0.77);
+        ctx.lineTo(width, height);
+        ctx.lineTo(0, height);
+        ctx.closePath();
+        ctx.fill();
+
+        // Christmas Tree (Center-Left)
+        const treeBaseX = width * 0.38;
+        const treeBaseY = height * 0.75;
+        const treeHeight = height * 0.38;
+
+        // Tree Trunk
+        ctx.fillStyle = '#1e1b18';
+        ctx.fillRect(treeBaseX - 10, treeBaseY - 24, 20, 26);
+
+        // 3 Tiers of Pine Branches
+        const tiers = [
+          { baseY: treeBaseY - 20, width: 140, height: 75 },
+          { baseY: treeBaseY - 70, width: 110, height: 70 },
+          { baseY: treeBaseY - 120, width: 75, height: 65 }
+        ];
+
+        tiers.forEach((tier, idx) => {
+          const treeGrad = ctx.createLinearGradient(0, tier.baseY - tier.height, 0, tier.baseY);
+          treeGrad.addColorStop(0.0, '#0f3d26');
+          treeGrad.addColorStop(1.0, '#062114');
+          ctx.fillStyle = treeGrad;
+          ctx.beginPath();
+          ctx.moveTo(treeBaseX - tier.width * 0.5, tier.baseY);
+          ctx.lineTo(treeBaseX, tier.baseY - tier.height);
+          ctx.lineTo(treeBaseX + tier.width * 0.5, tier.baseY);
+          ctx.closePath();
+          ctx.fill();
+        });
+
+        // Golden Star Topper on Tree
+        const topperY = treeBaseY - 185;
+        const topperGlow = ctx.createRadialGradient(treeBaseX, topperY, 0, treeBaseX, topperY, 35);
+        topperGlow.addColorStop(0.0, 'rgba(255, 235, 120, 0.95)');
+        topperGlow.addColorStop(0.5, 'rgba(255, 200, 60, 0.4)');
+        topperGlow.addColorStop(1.0, 'rgba(255, 180, 40, 0.0)');
+        ctx.fillStyle = topperGlow;
+        ctx.beginPath();
+        ctx.arc(treeBaseX, topperY, 35, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(treeBaseX, topperY, 5, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Progressive Illuminating Fairy Lights Across 3 Tiers
+        FAIRY_LIGHTS.forEach(light => {
+          // Progressively turn on: tier 1 at 27.5s, tier 2 at 29.0s, tier 3 at 30.5s
+          const tierTrigger = 27.0 + light.tier * 1.2;
+          if (t >= tierTrigger) {
+            const lightAlpha = Math.min(1.0, (t - tierTrigger) / 0.8) * (0.6 + 0.4 * Math.sin(t * 4 + light.phase));
+            const lx = treeBaseX + light.relX * 120;
+            const ly = treeBaseY - 30 - light.relY * 110;
+
+            ctx.fillStyle = light.color;
+            ctx.shadowColor = light.color;
+            ctx.shadowBlur = 12;
+            ctx.beginPath();
+            ctx.arc(lx, ly, 3.2, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.shadowBlur = 0;
+          }
+        });
+
+        // 3 Opening Colorful Gift Boxes (Right side under tree)
+        const giftConfigs = [
+          { x: width * 0.64, y: height * 0.74, size: 28, color: '#e11d48', ribbon: '#ffd700', delay: 28.5 },
+          { x: width * 0.78, y: height * 0.75, size: 24, color: '#2563eb', ribbon: '#f8fafc', delay: 29.8 },
+          { x: width * 0.88, y: height * 0.76, size: 20, color: '#059669', ribbon: '#ffd700', delay: 31.0 }
+        ];
+
+        giftConfigs.forEach(gift => {
+          const isOpen = t >= gift.delay;
+          const openProgress = isOpen ? Math.min(1.0, (t - gift.delay) / 1.2) : 0.0;
+
+          // Box Body
+          ctx.fillStyle = gift.color;
+          ctx.fillRect(gift.x - gift.size * 0.5, gift.y - gift.size, gift.size, gift.size);
+
+          // Ribbon cross
+          ctx.fillStyle = gift.ribbon;
+          ctx.fillRect(gift.x - 3, gift.y - gift.size, 6, gift.size);
+          ctx.fillRect(gift.x - gift.size * 0.5, gift.y - gift.size * 0.55, gift.size, 5);
+
+          // Opening Lid (Lifts and tilts with animated sparkle)
+          const lidY = (gift.y - gift.size - 4) - (openProgress * 22);
+          const lidAngle = openProgress * -0.35;
+
+          ctx.save();
+          ctx.translate(gift.x, lidY);
+          ctx.rotate(lidAngle);
+          ctx.fillStyle = gift.color;
+          ctx.fillRect(-gift.size * 0.55, -4, gift.size * 1.1, 7);
+          ctx.fillStyle = gift.ribbon;
+          ctx.fillRect(-3, -5, 6, 9);
+          ctx.restore();
+
+          // Radiating Magic Light Beams from Opened Gift Box
+          if (openProgress > 0.05) {
+            const beamGrad = ctx.createLinearGradient(gift.x, gift.y - gift.size, gift.x, gift.y - gift.size - 70);
+            beamGrad.addColorStop(0.0, 'rgba(255, 235, 120, ' + (openProgress * 0.8) + ')');
+            beamGrad.addColorStop(1.0, 'rgba(255, 215, 0, 0.0)');
+            ctx.fillStyle = beamGrad;
+            ctx.beginPath();
+            ctx.moveTo(gift.x - 8, gift.y - gift.size);
+            ctx.lineTo(gift.x - 16, gift.y - gift.size - 60);
+            ctx.lineTo(gift.x + 16, gift.y - gift.size - 60);
+            ctx.lineTo(gift.x + 8, gift.y - gift.size);
+            ctx.closePath();
+            ctx.fill();
+          }
+        });
+
+        // Joyful Children Celebrating in the Snow (Right foreground)
+        const child1X = width * 0.68;
+        const child1Y = height * 0.73;
+        // Child 1: Waving hands with winter pom-pom hat
+        ctx.fillStyle = '#060c20';
+        ctx.beginPath();
+        ctx.arc(child1X, child1Y - 26, 6, 0, Math.PI * 2); // Head
+        ctx.fill();
+        // Pom-pom on hat
+        ctx.fillStyle = '#ff4d4d';
+        ctx.beginPath();
+        ctx.arc(child1X, child1Y - 33, 3, 0, Math.PI * 2);
+        ctx.fill();
+        // Body & waving arms
+        ctx.fillStyle = '#060c20';
+        ctx.beginPath();
+        ctx.moveTo(child1X - 7, child1Y);
+        ctx.lineTo(child1X + 7, child1Y);
+        ctx.lineTo(child1X + 5, child1Y - 20);
+        ctx.lineTo(child1X - 5, child1Y - 20);
+        ctx.closePath();
+        ctx.fill();
+        // Arms up in celebration
+        ctx.lineWidth = 2.2;
+        ctx.strokeStyle = '#060c20';
+        ctx.beginPath();
+        ctx.moveTo(child1X - 5, child1Y - 16);
+        ctx.lineTo(child1X - 14, child1Y - 28 + Math.sin(t * 7) * 4);
+        ctx.moveTo(child1X + 5, child1Y - 16);
+        ctx.lineTo(child1X + 14, child1Y - 28 - Math.sin(t * 7) * 4);
+        ctx.stroke();
+
+        ctx.restore();
+      }
+
+      // ── 6. Act 6: Glowing MERRY CHRISTMAS & Sparkles ────────
+      if (finaleAlpha > 0.01) {
+        ctx.save();
+        ctx.globalAlpha = finaleAlpha;
+
+        const greetingCenterY = height * 0.44;
+
+        // Radiating Golden Ambient Aura
+        const grandAura = ctx.createRadialGradient(width * 0.5, greetingCenterY, 0, width * 0.5, greetingCenterY, width * 0.65);
+        grandAura.addColorStop(0.0, 'rgba(255, 215, 0, 0.35)');
+        grandAura.addColorStop(0.4, 'rgba(245, 158, 11, 0.15)');
+        grandAura.addColorStop(1.0, 'rgba(245, 158, 11, 0.0)');
+        ctx.fillStyle = grandAura;
+        ctx.beginPath();
+        ctx.arc(width * 0.5, greetingCenterY, width * 0.65, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Elegant Swirling Gold Sparkles around Greeting
+        GREETING_SPARKLES.forEach(sp => {
+          const ang = (t * sp.speed) + sp.phase;
+          const rad = 110 + Math.sin(t * 2 + sp.phase) * 35;
+          const sx = width * 0.5 + Math.cos(ang) * rad * 1.3;
+          const sy = greetingCenterY + Math.sin(ang) * rad * 0.6;
+          const sparklePulse = 0.5 + 0.5 * Math.sin(t * 6 + sp.phase);
+
+          ctx.fillStyle = (sp.phase > 3.0) ? '#ffffff' : '#ffd700';
+          ctx.shadowColor = '#ffd700';
+          ctx.shadowBlur = 10;
+          ctx.beginPath();
+          ctx.arc(sx, sy, sp.size * sparklePulse, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.shadowBlur = 0;
+        });
+
+        // Elegant Glowing Golden Typography: MERRY CHRISTMAS
+        ctx.textAlign = 'center';
+
+        // Subtitle Top: CELEBRATING THE PRINCE OF PEACE
+        ctx.font = '700 12px "Plus Jakarta Sans", sans-serif';
+        ctx.letterSpacing = '3px';
+        ctx.fillStyle = '#ffe666';
+        ctx.shadowColor = 'rgba(255, 230, 100, 0.8)';
+        ctx.shadowBlur = 12;
+        ctx.fillText('CELEBRATING THE PRINCE OF PEACE', width * 0.5, greetingCenterY - 42);
+
+        // Main Greeting: MERRY CHRISTMAS
+        ctx.font = '900 34px "Cinzel", "Plus Jakarta Sans", serif';
+        ctx.fillStyle = '#ffffff';
+        ctx.shadowColor = 'rgba(255, 215, 0, 0.95)';
+        ctx.shadowBlur = 28;
+        ctx.fillText('MERRY CHRISTMAS', width * 0.5, greetingCenterY + 10);
+
+        // Secondary Glow Layer
+        ctx.fillStyle = '#ffd700';
+        ctx.shadowBlur = 14;
+        ctx.fillText('MERRY CHRISTMAS', width * 0.5, greetingCenterY + 10);
+
+        // Subtitle Bottom: Glory to God in the highest, and peace to all!
+        ctx.font = '500 14px "Plus Jakarta Sans", sans-serif';
+        ctx.fillStyle = 'rgba(248, 250, 252, 0.85)';
+        ctx.shadowBlur = 8;
+        ctx.fillText('Glory to God in the highest, and peace to all!', width * 0.5, greetingCenterY + 54);
+
+        ctx.restore();
+      }
+
+      // ── 7. Continuous Magical Snowfall (Always active) ──────
+      SNOWFLAKES.forEach((flake, fIdx) => {
+        const fallDist = ((t * flake.speed * height) + (flake.initialXRatio * height)) % height;
+        const driftX = (flake.initialXRatio * width) + Math.sin(t * flake.driftFreq + fIdx) * flake.driftAmp;
+        const driftClamped = (driftX % width + width) % width;
+
+        ctx.fillStyle = flake.isGold ? 'rgba(255, 220, 110, ' + flake.baseAlpha + ')' : 'rgba(255, 255, 255, ' + flake.baseAlpha + ')';
+        ctx.beginPath();
+        ctx.arc(driftClamped, fallDist, flake.size, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      // ── 8. Show 'Explore Events →' Button After Finale (~39.5s+) ──
+      if (t >= 39.5) {
+        exploreContainer.classList.add('visible');
+      } else {
+        exploreContainer.classList.remove('visible');
+      }
+    }
+
+    // Main Animation Loop
+    function loop(now) {
+      const dt = (now - lastTimestamp) / 1000.0;
+      lastTimestamp = now;
+
+      if (isPlaying) {
+        currentTime += dt;
+        if (currentTime >= TOTAL_DURATION) {
+          currentTime = TOTAL_DURATION;
+          isPlaying = false;
+          playPauseBtn.textContent = 'Play';
+        }
+        scrubber.value = currentTime;
+        updateTimeDisplay(currentTime);
+      }
+
+      renderFrame(currentTime);
+      requestAnimationFrame(loop);
+    }
+    requestAnimationFrame(loop);
+
+    function updateTimeDisplay(val) {
+      const sec = Math.floor(val);
+      const totalSec = Math.floor(TOTAL_DURATION);
+      const pad = n => n.toString().padStart(2, '0');
+      timeDisplay.textContent = `${pad(Math.floor(sec / 60))}:${pad(sec % 60)} / ${pad(Math.floor(totalSec / 60))}:${pad(totalSec % 60)}`;
+    }
+
+    function onScrub(val) {
+      currentTime = parseFloat(val);
+      updateTimeDisplay(currentTime);
+      renderFrame(currentTime);
+    }
+
+    function togglePlayPause() {
+      isPlaying = !isPlaying;
+      playPauseBtn.textContent = isPlaying ? 'Pause' : 'Play';
+      lastTimestamp = performance.now();
+    }
+
+    function resetToBeginning() {
+      currentTime = 0.0;
+      isPlaying = true;
+      playPauseBtn.textContent = 'Pause';
+      eventsSheet.classList.remove('open');
+      lastTimestamp = performance.now();
+    }
+
+    function openEventsSheet() {
+      eventsSheet.classList.add('open');
+    }
+
+    function closeEventsSheet() {
+      eventsSheet.classList.remove('open');
+    }
+
+    function replayFromSheet() {
+      closeEventsSheet();
+      resetToBeginning();
+    }
+  </script>
+</body>
+</html>

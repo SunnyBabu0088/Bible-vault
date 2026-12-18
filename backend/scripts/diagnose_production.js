@@ -21,7 +21,7 @@ require('dotenv').config({ path: require('path').join(__dirname, '..', '.env') }
 const { AIProviderRouter } = require('../services/aiRouter');
 const { config } = require('../config');
 
-const RENDER_URL = process.env.RENDER_EXTERNAL_URL || 'https://biblevault-backend.onrender.com';
+const RENDER_URL = process.env.RENDER_EXTERNAL_URL || 'https://bible-vault.onrender.com';
 
 async function checkUrl(url, label) {
     try {

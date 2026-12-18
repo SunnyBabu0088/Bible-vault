@@ -1,6 +1,6 @@
 # Google Play Data Safety Preparation Report
 
-**App:** BibleVault (`com.biblevault.app`)  
+**App:** BibleNova AI (`com.biblevault.app`)  
 **Target SDK:** 36 (Android 16)  
 **Min SDK:** 26 (Android 8.0)  
 **Date:** September 25, 2026  
@@ -11,7 +11,7 @@
 
 Google Play's Data Safety form requires developers to declare what data is collected, whether it is shared with third parties, encryption status, and whether users can request data deletion.
 
-BibleVault is an **offline-first** application with an **optional Bible AI study assistant**.
+BibleNova AI is an **offline-first** application with an **optional Bible AI study assistant**.
 
 ---
 
@@ -47,15 +47,19 @@ BibleVault is an **offline-first** application with an **optional Bible AI study
 ### E. Messages / Social Content
 - **Emails:** No
 - **SMS/MMS:** No
-- **In-App Messages / Chat with other users:** No (BibleVault has NO user-to-user chat, social feeds, stories, or reels)
+- **In-App Messages / Chat with other users:** No (BibleNova AI has NO user-to-user chat, social feeds, stories, or reels)
 
 ### F. Photos & Videos
 - **Collected:** No
 - **Shared:** No
 
-### G. Audio Files
-- **Collected:** No
-- **Shared:** No
+### G. Audio Files (Voice / Speech Input)
+- **Voice or Sound Recordings:**
+  - **Collected:** Yes (Ephemeral audio input only when user explicitly activates the microphone for speech-to-text query entry in the AI assistant).
+  - **Stored:** No (processed in real-time by Android Speech Recognition services and immediately discarded; never saved to disk or uploaded to developer servers).
+  - **Shared:** No.
+  - **Purpose:** App functionality (Voice search & voice input).
+  - **Optional or Required:** Optional (user can always type queries manually).
 
 ### H. Files & Documents
 - **Collected:** No (user notes and bookmarks are stored in local SQLite database on device, never uploaded)
@@ -82,9 +86,9 @@ BibleVault is an **offline-first** application with an **optional Bible AI study
   - **Shared:** No
 
 ### K. Device or Other IDs
-- **Collected:** Yes (Firebase App Check token / installation ID for fraud prevention and rate limiting)
-- **Shared:** Yes (Google Firebase infrastructure)
-- **Purpose:** Fraud prevention, security, and integrity
+- **Collected:** Yes (Firebase App Check token / installation ID for fraud prevention and rate limiting; Google Advertising ID accessed by Google Mobile Ads SDK subject to UMP consent)
+- **Shared:** Yes (Google Firebase & Google Mobile Ads / AdMob infrastructure)
+- **Purpose:** Fraud prevention, security, integrity, and advertising/analytics
 - **Encrypted in transit:** Yes
 
 ---
@@ -98,9 +102,9 @@ When completing the Google Play Console Data Safety section:
 3. **Data deletion mechanism:**
    - URL: `https://biblevault.app/data-deletion`
    - In-app deletion: Yes
-4. **Target Audience:** All ages / 13+ (no targeted ads, no children's data collection)
+4. **Target Audience:** All ages / 13+ (compliant with UMP consent, no children's data collection)
 5. **Ads Declaration:**
-   - Select: **"No, my app does not contain ads"**
+   - Select: **"Yes, my app contains ads"** (Google AdMob + User Messaging Platform)
 6. **Government / News / COVID-19 Declarations:** Not applicable (None)
 7. **App Access:**
    - Select: **"All functionality is available without special access restrictions"** (no credentials required)

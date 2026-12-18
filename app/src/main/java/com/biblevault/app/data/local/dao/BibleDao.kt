@@ -37,7 +37,22 @@ interface BibleDao {
     @Query("SELECT * FROM verses WHERE chapterId = :chapterId AND translationId = :translationId ORDER BY verseNumber ASC")
     fun getVersesByChapter(chapterId: String, translationId: String): Flow<List<VerseEntity>>
 
-    @Query("SELECT * FROM verses WHERE text LIKE '%' || :query || '%' LIMIT 100")
+    @Query("""
+        SELECT v.* FROM verses v
+        INNER JOIN books b ON v.bookId = b.id
+        WHERE v.translationId = :translationId AND v.text LIKE '%' || :query || '%'
+        ORDER BY b.bookOrder ASC, v.chapterNumber ASC, v.verseNumber ASC
+        LIMIT :limit
+    """)
+    fun searchVersesByTranslation(query: String, translationId: String, limit: Int = 400): Flow<List<VerseEntity>>
+
+    @Query("""
+        SELECT v.* FROM verses v
+        INNER JOIN books b ON v.bookId = b.id
+        WHERE v.text LIKE '%' || :query || '%'
+        ORDER BY b.bookOrder ASC, v.chapterNumber ASC, v.verseNumber ASC
+        LIMIT 400
+    """)
     fun searchVerses(query: String): Flow<List<VerseEntity>>
 
     @Query("SELECT COUNT(*) FROM verses")

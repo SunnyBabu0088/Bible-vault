@@ -6,6 +6,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
@@ -19,6 +20,7 @@ import com.biblevault.app.domain.model.Verse
 fun VerseText(
     verse: Verse,
     fontSize: Float,
+    isSpeaking: Boolean = false,
     onClick: () -> Unit = {},
     onLongClick: () -> Unit = {}
 ) {
@@ -29,8 +31,8 @@ fun VerseText(
             // Verse number: small, elegant, slightly emphasized, visually distinct
             withStyle(
                 style = SpanStyle(
-                    color = MaterialTheme.colorScheme.secondary,
-                    fontWeight = FontWeight.SemiBold,
+                    color = if (isSpeaking) Color(0xFFFFB300) else MaterialTheme.colorScheme.secondary,
+                    fontWeight = if (isSpeaking) FontWeight.Bold else FontWeight.SemiBold,
                     fontSize = (fontSize * 0.72f).sp,
                     letterSpacing = 0.5.sp
                 )

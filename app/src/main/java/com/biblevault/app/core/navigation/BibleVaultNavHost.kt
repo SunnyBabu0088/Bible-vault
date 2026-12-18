@@ -1,8 +1,12 @@
 package com.biblevault.app.core.navigation
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -39,6 +43,7 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -49,15 +54,19 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.biblevault.app.domain.model.AskVerseContext
 import com.biblevault.app.feature.ask.AskScreen
 import com.biblevault.app.feature.bible.BibleReaderDestination
 import com.biblevault.app.feature.bible.BibleViewModel
 import com.biblevault.app.feature.bookmarks.BookmarksScreen
+import com.biblevault.app.feature.events.SeasonalEventManager
 import com.biblevault.app.feature.home.HomeScreen
 import com.biblevault.app.feature.notes.NotesScreen
 import com.biblevault.app.feature.settings.AppearanceScreen
 import com.biblevault.app.feature.settings.SettingsScreen
+import com.biblevault.app.feature.startup.BibleNovaSplashScreen
 import com.biblevault.app.feature.study.StudyScreen
+import com.biblevault.app.feature.upgrade.UpgradeScreen
 
 sealed class BottomNavItem(val screen: Screen, val icon: ImageVector, val label: String) {
     object Home : BottomNavItem(Screen.Home, Icons.Rounded.Home, "Home")
@@ -84,27 +93,52 @@ val BrandGradient = Brush.horizontalGradient(
     )
 )
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun BibleVaultApp() {
     val navController = rememberNavController()
     val bibleViewModel: BibleViewModel = hiltViewModel()
-    var pendingAskVerse by remember { mutableStateOf<String?>(null) }
+    val bookmarksViewModel: com.biblevault.app.feature.bookmarks.BookmarksViewModel = hiltViewModel()
+    var pendingAskContext by remember { mutableStateOf<AskVerseContext?>(null) }
+    val navBackStackEntry by navController.currentBackStackEntryAsState()
+    val currentDestination = navBackStackEntry?.destination
+    val currentRoute = currentDestination?.route
+    val isSplash = currentRoute == Screen.Splash.route
+    val isCinematicActive by SeasonalEventManager.isCinematicActive.collectAsState()
+
+    val scaffoldContainerColor by animateColorAsState(
+        targetValue = if (isSplash) Color(0xFF080B14) else MaterialTheme.colorScheme.background,
+        animationSpec = tween(durationMillis = 600, easing = FastOutSlowInEasing),
+        label = "scaffoldContainerColor"
+    )
 
     Scaffold(
         modifier = Modifier.fillMaxSize(),
+        containerColor = scaffoldContainerColor,
+        contentWindowInsets = WindowInsets.systemBars.union(
+            WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal)
+        ),
         bottomBar = {
-            val navBackStackEntry by navController.currentBackStackEntryAsState()
-            val currentDestination = navBackStackEntry?.destination
-            val currentRoute = currentDestination?.route
+            val isImeVisible = WindowInsets.isImeVisible
+            // Keep bottom bar visible on top-level tabs, hide on sub-screens like Appearance and when keyboard is open
+            val isTopLevelRoute = currentDestination?.hierarchy?.any { dest ->
+                bottomNavItems.any { it.screen.route == dest.route }
+            } == true
+            val isTopLevel = isTopLevelRoute && !isImeVisible
 
-            // Keep bottom bar visible on top-level tabs, hide on sub-screens like Appearance
-            val isTopLevel = currentRoute in bottomNavItems.map { it.screen.route }
-
-            if (isTopLevel) {
+            AnimatedVisibility(
+                visible = isTopLevel && !isSplash && !isCinematicActive,
+                enter = fadeIn(animationSpec = tween(600, easing = FastOutSlowInEasing)),
+                exit = fadeOut(animationSpec = tween(300, easing = FastOutSlowInEasing))
+            ) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .navigationBarsPadding()
+                        .windowInsetsPadding(
+                            WindowInsets.navigationBars.union(
+                                WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal)
+                            )
+                        )
                         .padding(horizontal = 16.dp, vertical = 8.dp),
                     contentAlignment = Alignment.Center
                 ) {
@@ -224,12 +258,31 @@ fun BibleVaultApp() {
             }
         }
     ) { innerPadding ->
+        val layoutDirection = LocalLayoutDirection.current
+        val isImeVisible = WindowInsets.isImeVisible
+        val isSplash = currentRoute == Screen.Splash.route
+        val isCinematicActive by SeasonalEventManager.isCinematicActive.collectAsState()
+        val targetBottomPadding = if (isImeVisible || isSplash || isCinematicActive) 0.dp else innerPadding.calculateBottomPadding()
+        val animatedBottomPadding by animateDpAsState(
+            targetValue = targetBottomPadding,
+            animationSpec = tween(durationMillis = 600, easing = FastOutSlowInEasing),
+            label = "bottomNavPaddingAnim"
+        )
+        val topNavPadding = if (isSplash || isCinematicActive) 0.dp else innerPadding.calculateTopPadding()
+        val startNavPadding = if (isSplash || isCinematicActive) 0.dp else innerPadding.calculateStartPadding(layoutDirection)
+        val endNavPadding = if (isSplash || isCinematicActive) 0.dp else innerPadding.calculateEndPadding(layoutDirection)
+
         NavHost(
             navController = navController,
-            startDestination = Screen.Home.route,
+            startDestination = Screen.Splash.route,
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding),
+                .padding(
+                    start = startNavPadding,
+                    top = topNavPadding,
+                    end = endNavPadding,
+                    bottom = animatedBottomPadding
+                ),
             enterTransition = {
                 fadeIn(animationSpec = tween(520, easing = FastOutSlowInEasing)) +
                         scaleIn(initialScale = 0.985f, animationSpec = tween(520, easing = FastOutSlowInEasing)) +
@@ -249,11 +302,54 @@ fun BibleVaultApp() {
                         slideOutVertically(targetOffsetY = { 16 }, animationSpec = tween(400, easing = FastOutSlowInEasing))
             }
         ) {
-            composable(Screen.Home.route) {
+            composable(
+                route = Screen.Splash.route,
+                enterTransition = { fadeIn(tween(300)) },
+                exitTransition = { ExitTransition.None }
+            ) {
+                BibleNovaSplashScreen(
+                    onNavigateToHome = {
+                        navController.navigate(Screen.Home.route) {
+                            popUpTo(Screen.Splash.route) { inclusive = true }
+                        }
+                    },
+                    homeContent = {
+                        HomeScreen(
+                            viewModel = bibleViewModel,
+                            onNavigateToAskVerse = { askCtx ->
+                                pendingAskContext = askCtx
+                                navController.navigate(Screen.Ask.route) {
+                                    popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                                    launchSingleTop = true
+                                    restoreState = true
+                                }
+                            },
+                            onNavigateToAppearance = {
+                                navController.navigate(Screen.Appearance.route)
+                            },
+                            onNavigateToSettings = {
+                                navController.navigate(Screen.Settings.route)
+                            }
+                        )
+                    }
+                )
+            }
+            composable(
+                route = Screen.Home.route,
+                enterTransition = {
+                    if (initialState.destination.route == Screen.Splash.route) {
+                        EnterTransition.None
+                    } else {
+                        fadeIn(animationSpec = tween(520, easing = FastOutSlowInEasing)) +
+                                scaleIn(initialScale = 0.985f, animationSpec = tween(520, easing = FastOutSlowInEasing)) +
+                                slideInVertically(initialOffsetY = { 16 }, animationSpec = tween(520, easing = FastOutSlowInEasing))
+                    }
+                }
+            ) {
                 HomeScreen(
                     viewModel = bibleViewModel,
-                    onNavigateToAskVerse = { verse ->
-                        pendingAskVerse = "${verse.bookId} ${verse.chapterNumber}:${verse.verseNumber}"
+                    onNavigateToAskVerse = { askCtx ->
+                        pendingAskContext = askCtx
                         navController.navigate(Screen.Ask.route) {
                             popUpTo(navController.graph.findStartDestination().id) { saveState = true }
                             launchSingleTop = true
@@ -269,14 +365,17 @@ fun BibleVaultApp() {
                 )
             }
             composable(Screen.Bookmarks.route) {
-                BookmarksScreen(onNavigateToVerse = { dest ->
-                    bibleViewModel.jumpToVerse(dest)
-                    navController.navigate(Screen.Home.route) {
-                        popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-                        launchSingleTop = true
-                        restoreState = true
+                BookmarksScreen(
+                    viewModel = bookmarksViewModel,
+                    onNavigateToVerse = { dest ->
+                        bibleViewModel.jumpToVerse(dest)
+                        navController.navigate(Screen.Home.route) {
+                            popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                            launchSingleTop = true
+                            restoreState = true
+                        }
                     }
-                })
+                )
             }
             composable(Screen.Notes.route) {
                 NotesScreen(onNavigateToVerse = { dest ->
@@ -290,7 +389,11 @@ fun BibleVaultApp() {
             }
             composable(Screen.Ask.route) {
                 AskScreen(
-                    initialContextVerse = pendingAskVerse,
+                    initialContext = pendingAskContext,
+                    onContextConsumed = { pendingAskContext = null },
+                    onNavigateToUpgrade = {
+                        navController.navigate(Screen.Upgrade.route)
+                    },
                     onNavigateToVerseRef = { bookId, chapter, verse ->
                         bibleViewModel.jumpToVerse(BibleReaderDestination(bookId, chapter, verse))
                         navController.navigate(Screen.Home.route) {
@@ -304,6 +407,7 @@ fun BibleVaultApp() {
             composable(Screen.Study.route) {
                 StudyScreen(
                     bibleViewModel = bibleViewModel,
+                    bookmarksViewModel = bookmarksViewModel,
                     onNavigateToVerse = { dest ->
                         bibleViewModel.jumpToVerse(dest)
                         navController.navigate(Screen.Home.route) {
@@ -351,7 +455,21 @@ fun BibleVaultApp() {
             ) {
                 SettingsScreen(
                     onNavigateBack = { navController.popBackStack() },
-                    onNavigateToAppearance = { navController.navigate(Screen.Appearance.route) }
+                    onNavigateToAppearance = { navController.navigate(Screen.Appearance.route) },
+                    onNavigateToUpgrade = { navController.navigate(Screen.Upgrade.route) }
+                )
+            }
+            composable(
+                route = Screen.Upgrade.route,
+                enterTransition = {
+                    slideInHorizontally(tween(450, easing = FastOutSlowInEasing)) { it } + fadeIn(tween(450))
+                },
+                popExitTransition = {
+                    slideOutHorizontally(tween(380, easing = FastOutSlowInEasing)) { it } + fadeOut(tween(380))
+                }
+            ) {
+                UpgradeScreen(
+                    onBackClick = { navController.popBackStack() }
                 )
             }
         }

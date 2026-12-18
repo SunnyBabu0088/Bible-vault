@@ -4,8 +4,13 @@ import android.content.Intent
 import android.util.Log
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.Animatable
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -35,9 +40,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import kotlinx.coroutines.launch
 import com.biblevault.app.core.designsystem.component.ThemeToggleSwitch
 import com.biblevault.app.core.designsystem.theme.BibleVaultThemeTokens
 import com.biblevault.app.core.designsystem.theme.LocalThemeManager
+import com.biblevault.app.domain.model.AskVerseContext
 import com.biblevault.app.domain.model.Book
 import com.biblevault.app.domain.model.Verse
 import com.biblevault.app.feature.bible.BibleReaderDestination
@@ -48,7 +58,14 @@ import com.biblevault.app.feature.bible.LoadingScreen
 import com.biblevault.app.feature.bible.NotInstalledScreen
 import com.biblevault.app.feature.bible.ReadingMode
 import com.biblevault.app.feature.bible.SearchScreen
+import com.biblevault.app.feature.bible.components.BookAuthorshipRow
 import com.biblevault.app.feature.bible.components.VerseText
+import com.biblevault.app.feature.bible.components.VoicePlaybackBar
+import com.biblevault.app.feature.events.SeasonalEventManager
+import com.biblevault.app.feature.events.data.SeasonalEventRegistry
+import com.biblevault.app.feature.events.ui.CinematicRevealScreen
+import com.biblevault.app.feature.events.ui.EventDetailScreen
+import com.biblevault.app.feature.events.ui.SeasonalEventThumbnail
 
 // ─────────────────────────────────────────────────────────
 // HomeScreen — routes to the correct sub-screen
@@ -58,7 +75,7 @@ import com.biblevault.app.feature.bible.components.VerseText
 @Composable
 fun HomeScreen(
     viewModel: BibleViewModel = hiltViewModel(),
-    onNavigateToAskVerse: ((Verse) -> Unit)? = null,
+    onNavigateToAskVerse: ((AskVerseContext) -> Unit)? = null,
     onNavigateToAppearance: () -> Unit = {},
     onNavigateToSettings: () -> Unit = {}
 ) {
@@ -66,6 +83,7 @@ fun HomeScreen(
     val book by viewModel.selectedBook.collectAsState()
     val bookmarks by viewModel.bookmarks.collectAsState()
     val highlights by viewModel.highlights.collectAsState()
+    val readingMode by viewModel.readingMode.collectAsState()
     val context = LocalContext.current
 
     BackHandler(enabled = uiState != BibleReaderState.SELECT_BOOK) {
@@ -76,6 +94,7 @@ fun HomeScreen(
     var showActionsSheet by remember { mutableStateOf(false) }
     var noteEditorVerse by remember { mutableStateOf<Verse?>(null) }
     var noteText by remember { mutableStateOf("") }
+    val voiceState by viewModel.voiceReadingState.collectAsState()
 
     when (uiState) {
         BibleReaderState.LOADING -> LoadingScreen()
@@ -266,7 +285,7 @@ fun HomeScreen(
                 // 4. Share
                 Surface(
                     onClick = {
-                        val shareText = "${book?.englishName ?: vInfo.bookId} ${vInfo.chapterNumber}:${vInfo.verseNumber}\n\n${vInfo.text}\n\n— BibleVault"
+                        val shareText = "${book?.englishName ?: vInfo.bookId} ${vInfo.chapterNumber}:${vInfo.verseNumber}\n\n${vInfo.text}\n\n— BibleNova AI"
                         val intent = Intent(Intent.ACTION_SEND).apply {
                             type = "text/plain"
                             putExtra(Intent.EXTRA_TEXT, shareText)
@@ -299,13 +318,59 @@ fun HomeScreen(
                     }
                 }
 
-                // 5. Ask AI
+                // 5. Voice Reading
                 Surface(
                     onClick = {
-                        val verseToAsk = vInfo
+                        val v = vInfo
                         showActionsSheet = false
                         longPressedVerse = null
-                        onNavigateToAskVerse?.invoke(verseToAsk)
+                        viewModel.startVoiceReading(v)
+                    },
+                    shape = RoundedCornerShape(12.dp),
+                    color = Color.Transparent,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.VolumeUp,
+                            contentDescription = "Voice Reading",
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(24.dp)
+                        )
+                        Spacer(Modifier.width(16.dp))
+                        Text(
+                            text = "Voice Reading",
+                            style = MaterialTheme.typography.bodyLarge,
+                            fontWeight = FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                }
+
+                // 6. Ask AI
+                Surface(
+                    onClick = {
+                        val currentBook = book
+                        val isTelugu = readingMode == ReadingMode.TELUGU
+                        val bookDisplayName = if (isTelugu) currentBook?.teluguName ?: vInfo.bookId else currentBook?.englishName ?: vInfo.bookId
+                        val lang = if (isTelugu) "te" else "en"
+                        val prompt = if (isTelugu) {
+                            "దయచేసి ఈ వచనం గురించి వివరించండి: $bookDisplayName ${vInfo.chapterNumber}:${vInfo.verseNumber}\n\"${vInfo.text}\""
+                        } else {
+                            "Please explain this verse: $bookDisplayName ${vInfo.chapterNumber}:${vInfo.verseNumber}\n\"${vInfo.text}\""
+                        }
+                        val askContext = AskVerseContext(
+                            verse = vInfo,
+                            bookDisplayName = bookDisplayName,
+                            language = lang,
+                            prompt = prompt
+                        )
+                        showActionsSheet = false
+                        longPressedVerse = null
+                        onNavigateToAskVerse?.invoke(askContext)
                     },
                     shape = RoundedCornerShape(12.dp),
                     color = Color.Transparent,
@@ -332,6 +397,42 @@ fun HomeScreen(
                 }
             }
         }
+    }
+
+    // ── Missing Voice Data Dialog ──────────────────────────────────────
+    if (voiceState.isLanguageMissing && voiceState.errorMessage != null) {
+        AlertDialog(
+            onDismissRequest = { viewModel.clearVoiceError() },
+            title = {
+                Text(
+                    text = "Text-to-Speech Voice Required",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                Text(
+                    text = voiceState.errorMessage
+                        ?: "The required voice data is not installed on this device. Please install or enable speech data in Android Text-to-Speech settings.",
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        viewModel.openTtsSettings(context)
+                        viewModel.clearVoiceError()
+                    }
+                ) {
+                    Text("Open Settings")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { viewModel.clearVoiceError() }) {
+                    Text("Dismiss")
+                }
+            }
+        )
     }
 
     // ── Note Editor Sheet ─────────────────────────────────────────────
@@ -413,11 +514,36 @@ fun HomeReader(
     val fontSize by viewModel.fontSize.collectAsState()
     val highlightTarget by viewModel.verseHighlight.collectAsState()
     val highlights by viewModel.highlights.collectAsState()
+    val voiceState by viewModel.voiceReadingState.collectAsState()
 
     val listState = rememberLazyListState()
     var selectedVerseKey by remember { mutableStateOf<String?>(null) }
     var showVersionMenu by remember { mutableStateOf(false) }
     val themeManager = LocalThemeManager.current
+    val isDark = themeManager?.isDark ?: isSystemInDarkTheme()
+    val coroutineScope = rememberCoroutineScope()
+
+    // Auto-scroll when active voice reading verse advances
+    LaunchedEffect(voiceState.currentVerseNumber) {
+        val curVerseNum = voiceState.currentVerseNumber ?: return@LaunchedEffect
+        if (voiceState.isActive) {
+            val idx = if (mode == ReadingMode.BILINGUAL) {
+                parallelVerses.indexOfFirst { it.verseNumber == curVerseNum }
+            } else {
+                verses.indexOfFirst { it.verseNumber == curVerseNum }
+            }
+            if (idx != -1) {
+                listState.animateScrollToItem(idx)
+            }
+        }
+    }
+
+    // Reset scroll to verse 1 whenever book or chapter changes without an explicit jump target
+    LaunchedEffect(book?.id, chapter?.id) {
+        if (highlightTarget == null) {
+            listState.scrollToItem(0)
+        }
+    }
 
     // Scroll to a target verse when navigating from search/bookmarks/notes
     LaunchedEffect(verses, parallelVerses, highlightTarget) {
@@ -457,6 +583,7 @@ fun HomeReader(
     val selectedColor = BibleVaultThemeTokens.selectedTint
 
     Scaffold(
+        contentWindowInsets = WindowInsets(0.dp),
         topBar = {
             Surface(
                 color = MaterialTheme.colorScheme.surface,
@@ -464,6 +591,7 @@ fun HomeReader(
             ) {
                 Column(modifier = Modifier.fillMaxWidth()) {
                     TopAppBar(
+                        windowInsets = WindowInsets(0.dp),
                         title = {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
@@ -608,226 +736,304 @@ fun HomeReader(
                             )
                         }
                     }
-                    Spacer(Modifier.height(4.dp))
+
+                    // ── Historical Information Row (Authorship & Date) ──
+                    val currentBookId = book?.id ?: verses.firstOrNull()?.bookId ?: parallelVerses.firstOrNull()?.bookId
+                    val currentBookName = book?.englishName ?: book?.teluguName
+                    val currentChapterNumber = chapter?.number ?: verses.firstOrNull()?.chapterNumber ?: parallelVerses.firstOrNull()?.chapterNumber ?: 1
+                    val isChapterOne = currentChapterNumber == 1
+                    val isScrolledAway = listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 24
+                    val isMetadataVisible = isChapterOne && !isScrolledAway
+
+                    AnimatedVisibility(
+                        visible = isMetadataVisible,
+                        enter = fadeIn(animationSpec = tween(350)) + expandVertically(animationSpec = tween(350), expandFrom = Alignment.Top),
+                        exit = fadeOut(animationSpec = tween(350)) + shrinkVertically(animationSpec = tween(350), shrinkTowards = Alignment.Top)
+                    ) {
+                        Column {
+                            BookAuthorshipRow(
+                                bookId = currentBookId,
+                                bookName = currentBookName
+                            )
+                            Spacer(Modifier.height(4.dp))
+                        }
+                    }
                 }
             }
         },
         containerColor = MaterialTheme.colorScheme.background
     ) { padding ->
-        // ── Single vertically-scrollable LazyColumn for Continuous Scripture ──
-        LazyColumn(
-            state = listState,
-            userScrollEnabled = true,
+        Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(padding),
-            contentPadding = PaddingValues(vertical = 12.dp)
+                .padding(padding)
         ) {
-            if (mode == ReadingMode.BILINGUAL) {
-                // ── PARALLEL BIBLE — Continuous Scripture layout ───────
-                items(
-                    items = parallelVerses,
-                    key = { pv -> "${pv.bookId}_${pv.chapterNumber}_${pv.verseNumber}" }
-                ) { pVerse ->
-                    val verseKey = "${pVerse.bookId}_${pVerse.chapterNumber}_${pVerse.verseNumber}"
-                    val isTarget = highlightTarget?.targetVerseNumber == pVerse.verseNumber &&
-                            highlightTarget?.bookId == book?.id
-                    val isHighlighted = highlights.any {
-                        it.bookId == pVerse.bookId &&
-                        it.chapterNumber == pVerse.chapterNumber &&
-                        it.verseNumber == pVerse.verseNumber
-                    }
-                    val isSelected = selectedVerseKey == verseKey
-
-                    // Smooth animated highlight color transition (250-350ms)
-                    val navBgColor = remember { Animatable(Color.Transparent) }
-                    LaunchedEffect(isTarget) {
-                        if (isTarget) {
-                            navBgColor.snapTo(pulseColor)
-                            navBgColor.animateTo(Color.Transparent, animationSpec = tween(2200))
-                            viewModel.clearHighlight()
+            // ── Single vertically-scrollable LazyColumn for Continuous Scripture ──
+            LazyColumn(
+                state = listState,
+                userScrollEnabled = true,
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(top = 4.dp, bottom = if (voiceState.isActive) 96.dp else 16.dp)
+            ) {
+                if (mode == ReadingMode.BILINGUAL) {
+                    // ── PARALLEL BIBLE — Continuous Scripture layout ───────
+                    items(
+                        items = parallelVerses,
+                        key = { pv -> "${pv.bookId}_${pv.chapterNumber}_${pv.verseNumber}" }
+                    ) { pVerse ->
+                        val verseKey = "${pVerse.bookId}_${pVerse.chapterNumber}_${pVerse.verseNumber}"
+                        val isTarget = highlightTarget?.targetVerseNumber == pVerse.verseNumber &&
+                                highlightTarget?.bookId == book?.id
+                        val isHighlighted = highlights.any {
+                            it.bookId == pVerse.bookId &&
+                            it.chapterNumber == pVerse.chapterNumber &&
+                            it.verseNumber == pVerse.verseNumber
                         }
-                    }
+                        val isVoiceReading = voiceState.isActive && voiceState.currentVerseNumber == pVerse.verseNumber
+                        val isSelected = selectedVerseKey == verseKey
 
-                    val targetBg = when {
-                        isTarget -> navBgColor.value
-                        isSelected -> selectedColor
-                        isHighlighted -> highlightColor
-                        else -> Color.Transparent
-                    }
+                        // Smooth animated highlight color transition (250-350ms)
+                        val navBgColor = remember { Animatable(Color.Transparent) }
+                        LaunchedEffect(isTarget) {
+                            if (isTarget) {
+                                navBgColor.snapTo(pulseColor)
+                                navBgColor.animateTo(Color.Transparent, animationSpec = tween(2200))
+                                viewModel.clearHighlight()
+                            }
+                        }
 
-                    val animatedBg by animateColorAsState(
-                        targetValue = targetBg,
-                        animationSpec = tween(durationMillis = 300),
-                        label = "verseHighlightAnim"
-                    )
+                        val targetBg = when {
+                            isTarget -> navBgColor.value
+                            isVoiceReading -> if (isDark) Color(0xFF261D3B).copy(alpha = 0.85f) else Color(0xFFF3EDFC)
+                            isSelected -> selectedColor
+                            isHighlighted -> highlightColor
+                            else -> Color.Transparent
+                        }
 
-                    // Continuous Scripture Verse Item
-                    // Natural spacing: Verse number -> Telugu text -> KJV text -> small vertical gap
-                    // NO borders, NO cards, NO dividers, NO redundant translation labels!
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(animatedBg)
-                            .pointerInput(verseKey) {
-                                awaitEachGesture {
-                                    val down = awaitFirstDown(requireUnconsumed = false)
-                                    val longPress = awaitLongPressOrCancellation(down.id)
-                                    if (longPress != null) {
-                                        longPress.consume()
-                                        Log.d("BibleLongPress", "LONG PRESS — ${pVerse.bookId} ${pVerse.chapterNumber}:${pVerse.verseNumber}")
-                                        selectedVerseKey = verseKey
-                                        val combinedText = buildString {
-                                            if (!pVerse.teluguText.isNullOrEmpty()) append(pVerse.teluguText)
-                                            if (!pVerse.englishText.isNullOrEmpty()) {
-                                                if (isNotEmpty()) append("\n\n")
-                                                append(pVerse.englishText)
+                        val animatedBg by animateColorAsState(
+                            targetValue = targetBg,
+                            animationSpec = tween(durationMillis = 300),
+                            label = "verseHighlightAnim"
+                        )
+
+                        // Continuous Scripture Verse Item
+                        // Natural spacing: Verse number -> Telugu text -> KJV text -> small vertical gap
+                        // NO borders, NO cards, NO dividers, NO redundant translation labels!
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(animatedBg)
+                                .pointerInput(verseKey) {
+                                    awaitEachGesture {
+                                        val down = awaitFirstDown(requireUnconsumed = false)
+                                        val longPress = awaitLongPressOrCancellation(down.id)
+                                        if (longPress != null) {
+                                            longPress.consume()
+                                            Log.d("BibleLongPress", "LONG PRESS — ${pVerse.bookId} ${pVerse.chapterNumber}:${pVerse.verseNumber}")
+                                            selectedVerseKey = verseKey
+                                            val combinedText = buildString {
+                                                if (!pVerse.teluguText.isNullOrEmpty()) append(pVerse.teluguText)
+                                                if (!pVerse.englishText.isNullOrEmpty()) {
+                                                    if (isNotEmpty()) append("\n\n")
+                                                    append(pVerse.englishText)
+                                                }
                                             }
-                                        }
-                                        onVerseLongPressed(
-                                            Verse(
-                                                id = "",
-                                                bookId = pVerse.bookId,
-                                                chapterId = "",
-                                                chapterNumber = pVerse.chapterNumber,
-                                                verseNumber = pVerse.verseNumber,
-                                                text = combinedText,
-                                                translationId = "BILINGUAL"
+                                            onVerseLongPressed(
+                                                Verse(
+                                                    id = "",
+                                                    bookId = pVerse.bookId,
+                                                    chapterId = "",
+                                                    chapterNumber = pVerse.chapterNumber,
+                                                    verseNumber = pVerse.verseNumber,
+                                                    text = combinedText,
+                                                    translationId = "BILINGUAL"
+                                                )
                                             )
-                                        )
+                                        }
                                     }
                                 }
+                                .padding(horizontal = 20.dp, vertical = 8.dp)
+                        ) {
+                            // Verse number with active voice reading indicator
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    text = pVerse.verseNumber.toString(),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (isVoiceReading) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary,
+                                    modifier = Modifier.padding(bottom = 4.dp)
+                                )
+                                if (isVoiceReading) {
+                                    Spacer(Modifier.width(6.dp))
+                                    Icon(
+                                        imageVector = if (voiceState.isSpeaking) Icons.Rounded.VolumeUp else Icons.Rounded.PauseCircle,
+                                        contentDescription = "Currently Reading",
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(16.dp).padding(bottom = 4.dp)
+                                    )
+                                }
                             }
-                            .padding(horizontal = 20.dp, vertical = 8.dp)
-                    ) {
-                        // Verse number: small, elegant, slightly emphasized
-                        Text(
-                            text = pVerse.verseNumber.toString(),
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.secondary,
-                            modifier = Modifier.padding(bottom = 4.dp)
-                        )
 
-                        // Telugu text: comfortable line height, proper spacing
-                        if (!pVerse.teluguText.isNullOrEmpty()) {
-                            Text(
-                                text = pVerse.teluguText,
-                                style = MaterialTheme.typography.bodyLarge,
-                                fontSize = fontSize.sp,
-                                lineHeight = (fontSize * 1.65f).sp,
-                                color = MaterialTheme.colorScheme.onBackground,
-                                modifier = Modifier.fillMaxWidth()
-                            )
+                            // Telugu text: comfortable line height, proper spacing
+                            if (!pVerse.teluguText.isNullOrEmpty()) {
+                                Text(
+                                    text = pVerse.teluguText,
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    fontSize = fontSize.sp,
+                                    lineHeight = (fontSize * 1.65f).sp,
+                                    color = MaterialTheme.colorScheme.onBackground,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
+
+                            // Small natural separation between translations
+                            if (!pVerse.englishText.isNullOrEmpty()) {
+                                Spacer(Modifier.height(6.dp))
+                                // KJV text: clean English typography, slightly distinct serif feel without labels
+                                Text(
+                                    text = pVerse.englishText,
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    fontFamily = FontFamily.Serif,
+                                    fontSize = (fontSize * 0.95f).sp,
+                                    lineHeight = (fontSize * 1.55f).sp,
+                                    color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.85f),
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
+                        }
+                    }
+                } else {
+                    // ── SINGLE TRANSLATION (Telugu or KJV) ────────────────
+                    itemsIndexed(
+                        items = verses,
+                        key = { _, v -> "${v.bookId}_${v.chapterNumber}_${v.verseNumber}" }
+                    ) { _, primaryVerse ->
+                        val verseKey = "${primaryVerse.bookId}_${primaryVerse.chapterNumber}_${primaryVerse.verseNumber}"
+                        val isTarget = highlightTarget?.targetVerseNumber == primaryVerse.verseNumber &&
+                                highlightTarget?.bookId == book?.id
+                        val isHighlighted = highlights.any {
+                            it.bookId == primaryVerse.bookId &&
+                            it.chapterNumber == primaryVerse.chapterNumber &&
+                            it.verseNumber == primaryVerse.verseNumber
+                        }
+                        val isVoiceReading = voiceState.isActive && voiceState.currentVerseNumber == primaryVerse.verseNumber
+                        val isSelected = selectedVerseKey == verseKey
+
+                        val navBgColor = remember { Animatable(Color.Transparent) }
+                        LaunchedEffect(isTarget) {
+                            if (isTarget) {
+                                navBgColor.snapTo(pulseColor)
+                                navBgColor.animateTo(Color.Transparent, animationSpec = tween(2200))
+                                viewModel.clearHighlight()
+                            }
                         }
 
-                        // Small natural separation between translations
-                        if (!pVerse.englishText.isNullOrEmpty()) {
-                            Spacer(Modifier.height(6.dp))
-                            // KJV text: clean English typography, slightly distinct serif feel without labels
-                            Text(
-                                text = pVerse.englishText,
-                                style = MaterialTheme.typography.bodyLarge,
-                                fontFamily = FontFamily.Serif,
-                                fontSize = (fontSize * 0.95f).sp,
-                                lineHeight = (fontSize * 1.55f).sp,
-                                color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.85f),
-                                modifier = Modifier.fillMaxWidth()
+                        val targetBg = when {
+                            isTarget -> navBgColor.value
+                            isVoiceReading -> if (isDark) Color(0xFF261D3B).copy(alpha = 0.85f) else Color(0xFFF3EDFC)
+                            isSelected -> selectedColor
+                            isHighlighted -> highlightColor
+                            else -> Color.Transparent
+                        }
+
+                        val animatedBg by animateColorAsState(
+                            targetValue = targetBg,
+                            animationSpec = tween(durationMillis = 300),
+                            label = "singleVerseHighlightAnim"
+                        )
+
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(animatedBg)
+                                .pointerInput(verseKey) {
+                                    awaitEachGesture {
+                                        val down = awaitFirstDown(requireUnconsumed = false)
+                                        val longPress = awaitLongPressOrCancellation(down.id)
+                                        if (longPress != null) {
+                                            longPress.consume()
+                                            selectedVerseKey = verseKey
+                                            onVerseLongPressed(primaryVerse)
+                                        }
+                                    }
+                                }
+                        ) {
+                            VerseText(
+                                verse = primaryVerse,
+                                fontSize = fontSize,
+                                isSpeaking = isVoiceReading,
+                                onClick = { },
+                                onLongClick = { }
                             )
                         }
                     }
                 }
-            } else {
-                // ── SINGLE TRANSLATION (Telugu or KJV) ────────────────
-                itemsIndexed(
-                    items = verses,
-                    key = { _, v -> "${v.bookId}_${v.chapterNumber}_${v.verseNumber}" }
-                ) { _, primaryVerse ->
-                    val verseKey = "${primaryVerse.bookId}_${primaryVerse.chapterNumber}_${primaryVerse.verseNumber}"
-                    val isTarget = highlightTarget?.targetVerseNumber == primaryVerse.verseNumber &&
-                            highlightTarget?.bookId == book?.id
-                    val isHighlighted = highlights.any {
-                        it.bookId == primaryVerse.bookId &&
-                        it.chapterNumber == primaryVerse.chapterNumber &&
-                        it.verseNumber == primaryVerse.verseNumber
-                    }
-                    val isSelected = selectedVerseKey == verseKey
 
-                    val navBgColor = remember { Animatable(Color.Transparent) }
-                    LaunchedEffect(isTarget) {
-                        if (isTarget) {
-                            navBgColor.snapTo(pulseColor)
-                            navBgColor.animateTo(Color.Transparent, animationSpec = tween(2200))
-                            viewModel.clearHighlight()
-                        }
-                    }
-
-                    val targetBg = when {
-                        isTarget -> navBgColor.value
-                        isSelected -> selectedColor
-                        isHighlighted -> highlightColor
-                        else -> Color.Transparent
-                    }
-
-                    val animatedBg by animateColorAsState(
-                        targetValue = targetBg,
-                        animationSpec = tween(durationMillis = 300),
-                        label = "singleVerseHighlightAnim"
-                    )
-
-                    Box(
+                // Chapter navigation footer (Continuous flow into next chapter)
+                item {
+                    Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(animatedBg)
-                            .pointerInput(verseKey) {
-                                awaitEachGesture {
-                                    val down = awaitFirstDown(requireUnconsumed = false)
-                                    val longPress = awaitLongPressOrCancellation(down.id)
-                                    if (longPress != null) {
-                                        longPress.consume()
-                                        selectedVerseKey = verseKey
-                                        onVerseLongPressed(primaryVerse)
-                                    }
-                                }
-                            }
+                            .padding(horizontal = 20.dp, vertical = 12.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        VerseText(
-                            verse = primaryVerse,
-                            fontSize = fontSize,
-                            onClick = { },
-                            onLongClick = { }
-                        )
+                        OutlinedButton(
+                            onClick = { viewModel.previousChapter() },
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Icon(Icons.Rounded.ChevronLeft, contentDescription = null)
+                            Spacer(Modifier.width(4.dp))
+                            Text("Previous")
+                        }
+                        Button(
+                            onClick = { viewModel.nextChapter() },
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Text("Next Chapter")
+                            Spacer(Modifier.width(4.dp))
+                            Icon(Icons.Rounded.ChevronRight, contentDescription = null)
+                        }
                     }
                 }
             }
 
-            // Chapter navigation footer (Continuous flow into next chapter)
-            item {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 24.dp, vertical = 28.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    OutlinedButton(
-                        onClick = { viewModel.previousChapter() },
-                        shape = RoundedCornerShape(12.dp)
-                    ) {
-                        Icon(Icons.Rounded.ChevronLeft, contentDescription = null)
-                        Spacer(Modifier.width(4.dp))
-                        Text("Previous")
+            // ── Floating Voice Playback Controls ──
+            VoicePlaybackBar(
+                state = voiceState,
+                onPlayPause = {
+                    if (voiceState.isSpeaking) {
+                        viewModel.pauseVoiceReading()
+                    } else {
+                        viewModel.resumeVoiceReading()
                     }
-                    Button(
-                        onClick = { viewModel.nextChapter() },
-                        shape = RoundedCornerShape(12.dp)
-                    ) {
-                        Text("Next Chapter")
-                        Spacer(Modifier.width(4.dp))
-                        Icon(Icons.Rounded.ChevronRight, contentDescription = null)
+                },
+                onStop = {
+                    viewModel.stopVoiceReading()
+                },
+                onPrevious = {
+                    viewModel.previousVoiceVerse()
+                },
+                onNext = {
+                    viewModel.nextVoiceVerse()
+                },
+                onBarClick = {
+                    val curVerseNum = voiceState.currentVerseNumber ?: return@VoicePlaybackBar
+                    coroutineScope.launch {
+                        val idx = if (mode == ReadingMode.BILINGUAL) {
+                            parallelVerses.indexOfFirst { it.verseNumber == curVerseNum }
+                        } else {
+                            verses.indexOfFirst { it.verseNumber == curVerseNum }
+                        }
+                        if (idx != -1) {
+                            listState.animateScrollToItem(idx)
+                        }
                     }
-                }
-            }
+                },
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 8.dp)
+            )
         }
     }
 }
@@ -841,76 +1047,184 @@ fun BookLibrary(viewModel: BibleViewModel) {
     val books by viewModel.books.collectAsState()
     val mode by viewModel.readingMode.collectAsState()
     val themeManager = LocalThemeManager.current
+    val activeEvent by SeasonalEventManager.activeEvent.collectAsState()
+    val event = activeEvent ?: SeasonalEventRegistry.CHRISTMAS_EVENT
+    var showCinematicReveal by remember { mutableStateOf(false) }
+    var showEventDetail by remember { mutableStateOf(false) }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = {
-                    Text(
-                        "Scripture Library",
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+    if (showCinematicReveal) {
+        CinematicRevealScreen(
+            event = event,
+            onDismiss = { showCinematicReveal = false },
+            onExploreEvent = {
+                showCinematicReveal = false
+                showEventDetail = true
+            }
+        )
+    } else if (showEventDetail) {
+        EventDetailScreen(
+            event = event,
+            onBackClick = { showEventDetail = false },
+            onWatchReveal = {
+                showEventDetail = false
+                showCinematicReveal = true
+            },
+            onNavigateToReading = { reading ->
+                showEventDetail = false
+                viewModel.jumpToVerse(
+                    BibleReaderDestination(
+                        bookId = reading.bookId,
+                        chapterNumber = reading.chapterNumber,
+                        targetVerseNumber = reading.verseNumber
                     )
-                },
-                actions = {
-                    ThemeToggleSwitch(
-                        isDark = themeManager.isDark,
-                        onToggle = { themeManager.toggleTheme() }
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    IconButton(onClick = { viewModel.openSearch() }) {
-                        Icon(
-                            Icons.Rounded.Search,
-                            contentDescription = "Search Scripture",
-                            tint = MaterialTheme.colorScheme.onSurface
+                )
+            }
+        )
+    } else {
+        val oldTestament = remember(books) { books.filter { it.testament == "OT" } }
+        val newTestament = remember(books) { books.filter { it.testament == "NT" } }
+        val listState = rememberLazyListState()
+        val coroutineScope = rememberCoroutineScope()
+
+        Scaffold(
+            contentWindowInsets = WindowInsets(0.dp),
+            topBar = {
+                Surface(
+                    color = MaterialTheme.colorScheme.surface,
+                    tonalElevation = 2.dp
+                ) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        TopAppBar(
+                            windowInsets = WindowInsets(0.dp),
+                            title = {
+                                Text(
+                                    "Scripture Library",
+                                    style = MaterialTheme.typography.titleLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            },
+                            actions = {
+                                SeasonalEventThumbnail(
+                                    event = event,
+                                    onClick = { showCinematicReveal = true }
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                ThemeToggleSwitch(
+                                    isDark = themeManager.isDark,
+                                    onToggle = { themeManager.toggleTheme() }
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                IconButton(onClick = { viewModel.openSearch() }) {
+                                    Icon(
+                                        Icons.Rounded.Search,
+                                        contentDescription = "Search Scripture",
+                                        tint = MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
+                            },
+                            colors = TopAppBarDefaults.topAppBarColors(
+                                containerColor = Color.Transparent
+                            )
+                        )
+
+                        // Compact Quick-Access Buttons: Old Testament & New Testament
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 20.dp, vertical = 4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Surface(
+                                onClick = {
+                                    coroutineScope.launch {
+                                        listState.animateScrollToItem(0)
+                                    }
+                                },
+                                shape = RoundedCornerShape(12.dp),
+                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Box(
+                                    modifier = Modifier.padding(vertical = 8.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = "Old Testament",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
+                            }
+
+                            Surface(
+                                onClick = {
+                                    val ntIndex = if (oldTestament.isNotEmpty()) oldTestament.size + 1 else 0
+                                    coroutineScope.launch {
+                                        listState.animateScrollToItem(ntIndex)
+                                    }
+                                },
+                                shape = RoundedCornerShape(12.dp),
+                                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Box(
+                                    modifier = Modifier.padding(vertical = 8.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = "New Testament",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
+                            }
+                        }
+                        Spacer(Modifier.height(4.dp))
+                    }
+                }
+            },
+            containerColor = MaterialTheme.colorScheme.background
+        ) { padding ->
+            LazyColumn(
+                state = listState,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(padding),
+                contentPadding = PaddingValues(bottom = 8.dp)
+            ) {
+                if (oldTestament.isNotEmpty()) {
+                    item {
+                        Text(
+                            "OLD TESTAMENT",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.secondary,
+                            letterSpacing = 1.sp,
+                            modifier = Modifier.padding(start = 20.dp, top = 10.dp, bottom = 6.dp)
                         )
                     }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface
-                )
-            )
-        },
-        containerColor = MaterialTheme.colorScheme.background
-    ) { padding ->
-        val oldTestament = books.filter { it.testament == "OT" }
-        val newTestament = books.filter { it.testament == "NT" }
-
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-        ) {
-            if (oldTestament.isNotEmpty()) {
-                item {
-                    Text(
-                        "OLD TESTAMENT",
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.secondary,
-                        letterSpacing = 1.sp,
-                        modifier = Modifier.padding(start = 20.dp, top = 20.dp, bottom = 8.dp)
-                    )
+                    items(oldTestament, key = { "ot_${it.id}" }) { book ->
+                        BookRow(book, mode) { viewModel.selectBook(book) }
+                    }
                 }
-                items(oldTestament, key = { "ot_${it.id}" }) { book ->
-                    BookRow(book, mode) { viewModel.selectBook(book) }
-                }
-            }
-            if (newTestament.isNotEmpty()) {
-                item {
-                    Text(
-                        "NEW TESTAMENT",
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.secondary,
-                        letterSpacing = 1.sp,
-                        modifier = Modifier.padding(start = 20.dp, top = 28.dp, bottom = 8.dp)
-                    )
-                }
-                items(newTestament, key = { "nt_${it.id}" }) { book ->
-                    BookRow(book, mode) { viewModel.selectBook(book) }
+                if (newTestament.isNotEmpty()) {
+                    item {
+                        Text(
+                            "NEW TESTAMENT",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.secondary,
+                            letterSpacing = 1.sp,
+                            modifier = Modifier.padding(start = 20.dp, top = 20.dp, bottom = 6.dp)
+                        )
+                    }
+                    items(newTestament, key = { "nt_${it.id}" }) { book ->
+                        BookRow(book, mode) { viewModel.selectBook(book) }
+                    }
                 }
             }
         }

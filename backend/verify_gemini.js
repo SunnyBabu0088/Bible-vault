@@ -1,8 +1,10 @@
 /**
  * Direct Gemini Connectivity Verification Script
  * Tests direct communication with Gemini using the multi-key pool.
- * Prompt: "Reply exactly: BIBLEVAULT_GEMINI_OK"
- * Expected: "BIBLEVAULT_GEMINI_OK"
+ * Prompt: "Reply with exactly: BibleVault Gemini connection OK"
+ * Expected: "BibleVault Gemini connection OK"
+ * 
+ * Safety: NEVER prints or logs API keys.
  */
 
 const { AIProviderRouter } = require('./services/aiRouter');
@@ -23,7 +25,7 @@ async function verifyDirectGemini() {
         process.exit(1);
     }
 
-    console.log('\nSending test prompt: "Reply exactly: BIBLEVAULT_GEMINI_OK"...');
+    console.log('\nSending test prompt: "Reply with exactly: BibleVault Gemini connection OK"...');
     const result = await router.testGeminiDirect();
 
     if (result.success) {

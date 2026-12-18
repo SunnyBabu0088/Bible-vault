@@ -69,6 +69,8 @@ temporary/
 .gradle/
 **/build/
 local.properties
+*.apk
+*.aab
 
 # Android Studio
 .idea/

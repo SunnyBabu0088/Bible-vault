@@ -71,7 +71,7 @@ class BibleDataImporter @Inject constructor(
         val dao = database.bibleDao()
         val count = dao.getVerseCount("KJV")
         
-        if (count > 0) return@withContext // Already imported
+        if (count >= 30000) return@withContext // Already imported full 66-book KJV Bible
 
         val jsonString = try {
             context.assets.open("seed/kjv_full.json").bufferedReader().use { it.readText() }
@@ -167,7 +167,7 @@ class BibleDataImporter @Inject constructor(
     suspend fun importTeluguDataset() = withContext(Dispatchers.IO) {
         val dao = database.bibleDao()
         val count = dao.getVerseCount("TELUGU")
-        if (count > 0) return@withContext // Already imported
+        if (count >= 30000) return@withContext // Already imported full 66-book Telugu Bible
 
         val verseEntities = mutableListOf<VerseEntity>()
 

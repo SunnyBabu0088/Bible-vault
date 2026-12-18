@@ -1,5 +1,6 @@
 package com.biblevault.app.feature.settings
 
+import android.app.Activity
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.BorderStroke
@@ -24,13 +25,17 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
+import com.biblevault.app.core.ads.ConsentManager
+import com.biblevault.app.feature.upgrade.BillingViewModel
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun SettingsScreen(
     onNavigateBack: () -> Unit = {},
     onNavigateToAppearance: () -> Unit = {},
-    viewModel: SettingsViewModel = hiltViewModel()
+    onNavigateToUpgrade: () -> Unit = {},
+    viewModel: SettingsViewModel = hiltViewModel(),
+    billingViewModel: BillingViewModel = hiltViewModel()
 ) {
     val context = LocalContext.current
     val deletionState by viewModel.deletionState.collectAsState()
@@ -41,13 +46,22 @@ fun SettingsScreen(
     var showLicensesDialog by remember { mutableStateOf(false) }
     var showPrivacyDialog by remember { mutableStateOf(false) }
     var showTermsDialog by remember { mutableStateOf(false) }
+    var showTesterFeedbackDialog by remember { mutableStateOf(false) }
+    var feedbackFeature by remember { mutableStateOf("Bible Reader") }
+    var feedbackSeverity by remember { mutableStateOf("Normal") }
+    var feedbackSteps by remember { mutableStateOf("") }
+    var feedbackExpected by remember { mutableStateOf("") }
+    var feedbackActual by remember { mutableStateOf("") }
+    var showFeedbackSuccessDialog by remember { mutableStateOf(false) }
 
     // External deletion URL (Google Play external account deletion requirement)
     val webDeletionUrl = "https://biblevault.app/data-deletion"
 
     Scaffold(
+        contentWindowInsets = WindowInsets(0.dp),
         topBar = {
             TopAppBar(
+                windowInsets = WindowInsets(0.dp),
                 title = {
                     Text(
                         "Settings & About",
@@ -145,6 +159,16 @@ fun SettingsScreen(
                 ) {
                     Column {
                         SettingsRow(
+                            title = "Manage Subscriptions",
+                            subtitle = "View, change, or cancel in Google Play Store",
+                            icon = Icons.Rounded.CardMembership,
+                            onClick = { billingViewModel.manageSubscriptions(context) }
+                        )
+                        HorizontalDivider(
+                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.2f),
+                            modifier = Modifier.padding(horizontal = 16.dp)
+                        )
+                        SettingsRow(
                             title = "Clear AI Chat History",
                             subtitle = "Permanently remove all saved Bible AI conversations",
                             icon = Icons.Rounded.AutoAwesome,
@@ -188,7 +212,33 @@ fun SettingsScreen(
                 }
             }
 
-            // ── Section 4: Legal & Policy Disclosures (Phase 10) ──────
+            // ── Section 4: Closed Testing & Feedback ──────────────────
+            item {
+                Text(
+                    text = "CLOSED TESTING & FEEDBACK",
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary,
+                    letterSpacing = 1.sp
+                )
+                Spacer(Modifier.height(8.dp))
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+                ) {
+                    Column {
+                        SettingsRow(
+                            title = "Submit Tester Feedback",
+                            subtitle = "Report bugs, steps to reproduce, or feature feedback",
+                            icon = Icons.Rounded.BugReport,
+                            onClick = { showTesterFeedbackDialog = true }
+                        )
+                    }
+                }
+            }
+
+            // ── Section 5: Legal & Policy Disclosures (Phase 10) ──────
             item {
                 Text(
                     text = "LEGAL & POLICIES",
@@ -220,11 +270,28 @@ fun SettingsScreen(
                             icon = Icons.Rounded.Gavel,
                             onClick = { showTermsDialog = true }
                         )
+                        val isPrivacyOptionsRequired by ConsentManager.isPrivacyOptionsRequired.collectAsState()
+                        if (isPrivacyOptionsRequired) {
+                            HorizontalDivider(
+                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.2f),
+                                modifier = Modifier.padding(horizontal = 16.dp)
+                            )
+                            SettingsRow(
+                                title = "Privacy & Ad Choices",
+                                subtitle = "Manage your advertising consent preferences",
+                                icon = Icons.Rounded.PrivacyTip,
+                                onClick = {
+                                    (context as? Activity)?.let { activity ->
+                                        ConsentManager.showPrivacyOptionsForm(activity)
+                                    }
+                                }
+                            )
+                        }
                     }
                 }
             }
 
-            // ── Section 5: App Version & About ────────────────────────
+            // ── Section 6: App Version & About ────────────────────────
             item {
                 Surface(
                     shape = RoundedCornerShape(16.dp),
@@ -236,13 +303,13 @@ fun SettingsScreen(
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Text(
-                            text = "BibleVault",
+                            text = "BibleNova AI",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.primary
                         )
                         Text(
-                            text = "Version 1.0 (Build 1)",
+                            text = "Version 1.0.1 (Build 2)",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -417,7 +484,7 @@ fun SettingsScreen(
                         )
                         Spacer(Modifier.height(4.dp))
                         Text(
-                            text = "BibleVault does not claim ownership of the canonical Bible texts. All scripture texts remain the property of their respective public domain or licensed repositories. BibleVault application code, software architecture, user interface design, and trademarks are © BibleVault.",
+                            text = "BibleNova AI does not claim ownership of the canonical Bible texts. All scripture texts remain the property of their respective public domain or licensed repositories. BibleNova AI application code, software architecture, user interface design, and trademarks are © BibleNova AI.",
                             style = MaterialTheme.typography.bodySmall
                         )
                     }
@@ -440,15 +507,15 @@ fun SettingsScreen(
                 LazyColumn(modifier = Modifier.heightIn(max = 420.dp)) {
                     item {
                         Text(
-                            text = "BibleVault Privacy Policy",
+                            text = "BibleNova AI Privacy Policy",
                             fontWeight = FontWeight.Bold,
                             style = MaterialTheme.typography.titleSmall
                         )
                         Spacer(Modifier.height(4.dp))
                         Text(
                             text = "• Offline-First: All bookmarks, notes, highlights, and local reading history are stored solely on your device in a local database.\n\n" +
-                                   "• No Account Required: BibleVault does not require account creation or registration to read, search, or study the Bible.\n\n" +
-                                   "• Bible AI Queries: When you use the 'Ask' AI feature, your theological question and relevant scripture verses are sent securely via HTTPS to the BibleVault backend proxy to retrieve an answer. Queries are not used for third-party advertising.\n\n" +
+                                   "• No Account Required: BibleNova AI does not require account creation or registration to read, search, or study the Bible.\n\n" +
+                                   "• Bible AI Queries: When you use the 'Ask' AI feature, your theological question and relevant scripture verses are sent securely via HTTPS to the BibleNova AI backend proxy to retrieve an answer. Queries are not used for third-party advertising.\n\n" +
                                    "• Analytics & Diagnostics: Diagnostic information and crash reports may be gathered to improve app stability.\n\n" +
                                    "• Data Deletion: You can permanently delete all local data at any time via Settings → Data Management → Delete All Account Data, or request server data deletion at biblevault.app/data-deletion.",
                             style = MaterialTheme.typography.bodySmall
@@ -473,9 +540,9 @@ fun SettingsScreen(
                 LazyColumn(modifier = Modifier.heightIn(max = 420.dp)) {
                     item {
                         Text(
-                            text = "• Educational & Devotional Purpose: BibleVault is provided for personal Bible study, spiritual growth, and education.\n\n" +
+                            text = "• Educational & Devotional Purpose: BibleNova AI is provided for personal Bible study, spiritual growth, and education.\n\n" +
                                    "• Bible AI Assistant: The AI assistant is designed for scripture cross-referencing and contextual study assistance. It is an algorithmic assistant and should be compared against canonical Scripture.\n\n" +
-                                   "• License: BibleVault is licensed for personal, non-commercial devotional use.",
+                                   "• License: BibleNova AI is licensed for personal, non-commercial devotional use.",
                             style = MaterialTheme.typography.bodySmall
                         )
                     }
@@ -484,6 +551,204 @@ fun SettingsScreen(
             confirmButton = {
                 TextButton(onClick = { showTermsDialog = false }) {
                     Text("Close")
+                }
+            }
+        )
+    }
+
+    // ── Dialog: Closed Tester Feedback Collection System ─────────────
+    if (showTesterFeedbackDialog) {
+        val deviceModel = "${android.os.Build.MANUFACTURER.replaceFirstChar { it.uppercase() }} ${android.os.Build.MODEL}"
+        val androidVersion = "Android ${android.os.Build.VERSION.RELEASE} (API ${android.os.Build.VERSION.SDK_INT})"
+        val appVersionStr = "1.0.1 (Build 2)"
+
+        val featureOptions = listOf(
+            "Bible Reader",
+            "Telugu Search",
+            "English Search",
+            "Parallel Bible",
+            "AI Chat & Voice",
+            "Bookmarks & Notes",
+            "Manual Backup & Restore",
+            "Subscriptions",
+            "Christmas Events",
+            "General"
+        )
+
+        val severityOptions = listOf("Low", "Normal", "High", "Blocker / Crash")
+
+        AlertDialog(
+            onDismissRequest = { showTesterFeedbackDialog = false },
+            icon = {
+                Icon(
+                    imageVector = Icons.Rounded.BugReport,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary
+                )
+            },
+            title = {
+                Text("Closed Tester Feedback", fontWeight = FontWeight.Bold)
+            },
+            text = {
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 440.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    item {
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Column(modifier = Modifier.padding(10.dp)) {
+                                Text(
+                                    text = "Device: $deviceModel",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                                Text(
+                                    text = "OS: $androidVersion",
+                                    style = MaterialTheme.typography.labelSmall
+                                )
+                                Text(
+                                    text = "App: $appVersionStr",
+                                    style = MaterialTheme.typography.labelSmall
+                                )
+                            }
+                        }
+                    }
+
+                    item {
+                        Text(
+                            text = "Feature Tested",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            featureOptions.forEach { feat ->
+                                FilterChip(
+                                    selected = feedbackFeature == feat,
+                                    onClick = { feedbackFeature = feat },
+                                    label = { Text(feat, style = MaterialTheme.typography.labelSmall) }
+                                )
+                            }
+                        }
+                    }
+
+                    item {
+                        Text(
+                            text = "Severity",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            severityOptions.forEach { sev ->
+                                FilterChip(
+                                    selected = feedbackSeverity == sev,
+                                    onClick = { feedbackSeverity = sev },
+                                    label = { Text(sev, style = MaterialTheme.typography.labelSmall) }
+                                )
+                            }
+                        }
+                    }
+
+                    item {
+                        OutlinedTextField(
+                            value = feedbackSteps,
+                            onValueChange = { feedbackSteps = it },
+                            label = { Text("Steps to Reproduce", style = MaterialTheme.typography.bodySmall) },
+                            placeholder = { Text("1. Open reader...\n2. Tap search...", style = MaterialTheme.typography.bodySmall) },
+                            modifier = Modifier.fillMaxWidth(),
+                            minLines = 2,
+                            maxLines = 4,
+                            textStyle = MaterialTheme.typography.bodySmall
+                        )
+                    }
+
+                    item {
+                        OutlinedTextField(
+                            value = feedbackExpected,
+                            onValueChange = { feedbackExpected = it },
+                            label = { Text("Expected Result", style = MaterialTheme.typography.bodySmall) },
+                            modifier = Modifier.fillMaxWidth(),
+                            maxLines = 2,
+                            textStyle = MaterialTheme.typography.bodySmall
+                        )
+                    }
+
+                    item {
+                        OutlinedTextField(
+                            value = feedbackActual,
+                            onValueChange = { feedbackActual = it },
+                            label = { Text("Actual Result", style = MaterialTheme.typography.bodySmall) },
+                            modifier = Modifier.fillMaxWidth(),
+                            maxLines = 2,
+                            textStyle = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        val reportText = buildString {
+                            appendLine("=== BIBLENOVA AI TESTER REPORT ===")
+                            appendLine("Device: $deviceModel")
+                            appendLine("OS: $androidVersion")
+                            appendLine("App: $appVersionStr")
+                            appendLine("Feature: $feedbackFeature")
+                            appendLine("Severity: $feedbackSeverity")
+                            appendLine("Steps to Reproduce:\n$feedbackSteps")
+                            appendLine("Expected Result:\n$feedbackExpected")
+                            appendLine("Actual Result:\n$feedbackActual")
+                        }
+
+                        try {
+                            val emailIntent = Intent(Intent.ACTION_SENDTO).apply {
+                                data = Uri.parse("mailto:support@biblevault.app")
+                                putExtra(Intent.EXTRA_SUBJECT, "[Closed Testing] Bug Report: $feedbackFeature ($feedbackSeverity)")
+                                putExtra(Intent.EXTRA_TEXT, reportText)
+                            }
+                            context.startActivity(emailIntent)
+                        } catch (_: Exception) {
+                            // Proceed gracefully
+                        }
+
+                        showTesterFeedbackDialog = false
+                        showFeedbackSuccessDialog = true
+                    }
+                ) {
+                    Text("Submit Feedback")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showTesterFeedbackDialog = false }) {
+                    Text("Cancel")
+                }
+            }
+        )
+    }
+
+    // ── Dialog: Tester Feedback Submitted Acknowledgement ────────────
+    if (showFeedbackSuccessDialog) {
+        AlertDialog(
+            onDismissRequest = { showFeedbackSuccessDialog = false },
+            title = { Text("Feedback Received") },
+            text = {
+                Text(
+                    "Thank you for participating in closed testing and helping us prepare BibleNova AI for the Google Play production release!"
+                )
+            },
+            confirmButton = {
+                Button(onClick = { showFeedbackSuccessDialog = false }) {
+                    Text("Done")
                 }
             }
         )

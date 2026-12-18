@@ -30,7 +30,9 @@ object NetworkModule {
 
     @Provides
     @Singleton
-    fun provideOkHttpClient(): OkHttpClient {
+    fun provideOkHttpClient(
+        @dagger.hilt.android.qualifiers.ApplicationContext context: android.content.Context
+    ): OkHttpClient {
         val loggingInterceptor = HttpLoggingInterceptor().apply {
             level = if (BuildConfig.DEBUG) {
                 HttpLoggingInterceptor.Level.BODY
@@ -39,11 +41,41 @@ object NetworkModule {
             }
         }
 
+        val authInterceptor = okhttp3.Interceptor { chain ->
+            val original = chain.request()
+            val builder = original.newBuilder()
+                .header("Accept", "application/json")
+
+            if (original.header("x-request-id").isNullOrBlank()) {
+                builder.header("x-request-id", "bv-" + java.util.UUID.randomUUID().toString().take(12))
+            }
+
+            // Safely propagate Firebase ID Token if authenticated
+            try {
+                if (com.google.firebase.FirebaseApp.getApps(context).isNotEmpty()) {
+                    val user = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser
+                    if (user != null) {
+                        val tokenTask = user.getIdToken(false)
+                        val tokenResult = com.google.android.gms.tasks.Tasks.await(tokenTask, 3, TimeUnit.SECONDS)
+                        val token = tokenResult?.token
+                        if (!token.isNullOrBlank()) {
+                            builder.header("Authorization", "Bearer $token")
+                        }
+                    }
+                }
+            } catch (_: Exception) {
+                // Safe: Firebase uninitialized or anonymous session
+            }
+
+            chain.proceed(builder.build())
+        }
+
         return OkHttpClient.Builder()
-            .connectTimeout(30, TimeUnit.SECONDS)
+            .connectTimeout(90, TimeUnit.SECONDS)
             .readTimeout(90, TimeUnit.SECONDS)
-            .writeTimeout(30, TimeUnit.SECONDS)
+            .writeTimeout(60, TimeUnit.SECONDS)
             .retryOnConnectionFailure(true)
+            .addInterceptor(authInterceptor)
             .addInterceptor(loggingInterceptor)
             .build()
     }

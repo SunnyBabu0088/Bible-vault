@@ -1,28 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <network-security-config>
-    <!-- Production security: Disallow cleartext HTTP by default -->
+    <!-- Production security: Strictly enforce HTTPS; cleartext traffic disallowed -->
     <base-config cleartextTrafficPermitted="false">
         <trust-anchors>
             <certificates src="system" />
         </trust-anchors>
     </base-config>
-
-    <!-- Development only: Allow cleartext traffic to local development servers -->
-    <domain-config cleartextTrafficPermitted="true">
-        <!-- Android Emulator host alias -->
-        <domain includeSubdomains="true">10.0.2.2</domain>
-        <!-- Localhost loopback -->
-        <domain includeSubdomains="true">127.0.0.1</domain>
-        <domain includeSubdomains="true">localhost</domain>
-        <!-- Development workstation Wi-Fi LAN IP -->
-        <domain includeSubdomains="true">10.221.249.233</domain>
-    </domain-config>
-
-    <!-- Debug overrides for local developer certificates and LAN testing -->
-    <debug-overrides>
-        <trust-anchors>
-            <certificates src="system" />
-            <certificates src="user" />
-        </trust-anchors>
-    </debug-overrides>
 </network-security-config>

@@ -222,20 +222,42 @@ class BibleAgent {
         }
 
         // 3. Language Detection
-        const detectedLanguage = this.bible.detectLanguage(userMessage);
+        const detectedLanguage = request.language ||
+            (request.bibleContext && (request.bibleContext.language === 'te' || request.bibleContext.translation === 'TELUGU') ? 'te' :
+            (request.bibleContext && (request.bibleContext.language === 'en' || request.bibleContext.translation === 'KJV') ? 'en' :
+            this.bible.detectLanguage(userMessage)));
 
         // 4. Retrieval Pipeline with bounded timeout
         const searchResult = this.bible.search(userMessage);
         let contextText = searchResult.contextText || '';
 
         // Add currently reading verse context if supplied by Android
-        if (request.bibleContext && request.bibleContext.verseText) {
+        if (request.bibleContext && (request.bibleContext.verseText || request.bibleContext.bookId)) {
             const ctx = request.bibleContext;
             contextText += `\n=== CURRENTLY READING VERSE ===\n`;
-            if (ctx.bookId) {
-                contextText += `${ctx.bookId} ${ctx.chapterNumber || ''}:${ctx.verseNumber || ''}\n`;
+            if (ctx.bookDisplayName || ctx.bookId) {
+                contextText += `Reference: ${ctx.bookDisplayName || ctx.bookId} ${ctx.chapterNumber || ''}:${ctx.verseNumber || ''}\n`;
             }
-            contextText += `${ctx.verseText}\n`;
+            if (ctx.translation) {
+                contextText += `Translation: ${ctx.translation}\n`;
+            }
+            if (ctx.verseText) {
+                contextText += `Scripture Text: ${ctx.verseText}\n`;
+            }
+        }
+
+        // Add explicit response length and scope instructions
+        contextText += `\nCRITICAL RESPONSE LENGTH & SCOPE RULES:
+- Provide a clear, easy-to-understand explanation in about 2 to 4 short paragraphs by default.
+- Do NOT automatically include lengthy historical backgrounds, multiple cross-references, numbered lists, sermons, applications, or conclusions unless explicitly asked.
+- Answer ONLY what the user asks.
+- If the user asks a follow-up, answer that specific question directly without repeating or re-summarizing previous responses.`;
+
+        // Add explicit multilingual instruction based on detected/selected language
+        if (detectedLanguage === 'te') {
+            contextText += `\nCRITICAL LANGUAGE INSTRUCTION: The user is studying the Telugu Bible. You MUST provide your response in pure, reverent Telugu (తెలుగు) using accurate Christian terminology. Do not respond in English.`;
+        } else if (detectedLanguage === 'en') {
+            contextText += `\nCRITICAL LANGUAGE INSTRUCTION: The user is studying the English Bible. You MUST provide your entire response in clear, reverent English.`;
         }
 
         // 5. Intent Classification

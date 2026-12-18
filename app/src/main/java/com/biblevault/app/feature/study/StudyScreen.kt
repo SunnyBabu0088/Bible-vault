@@ -28,7 +28,9 @@ import com.biblevault.app.domain.model.Bookmark
 import com.biblevault.app.domain.model.Note
 import com.biblevault.app.feature.bible.BibleReaderDestination
 import com.biblevault.app.feature.bible.BibleViewModel
+import com.biblevault.app.core.designsystem.theme.BibleVaultThemeTokens
 import com.biblevault.app.feature.bookmarks.BookmarksViewModel
+import com.biblevault.app.feature.bookmarks.SavedTab
 import com.biblevault.app.feature.notes.NotesViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -48,8 +50,10 @@ fun StudyScreen(
     val highlights by bibleViewModel.highlights.collectAsState()
 
     Scaffold(
+        contentWindowInsets = WindowInsets(0.dp),
         topBar = {
             TopAppBar(
+                windowInsets = WindowInsets(0.dp),
                 title = {
                     Text(
                         "Study",
@@ -84,8 +88,8 @@ fun StudyScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding),
-            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(20.dp)
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             // ── 1. CONTINUE READING (Primary Action) ─────────────────────
             item {
@@ -96,7 +100,7 @@ fun StudyScreen(
                     color = MaterialTheme.colorScheme.secondary,
                     letterSpacing = 1.sp
                 )
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(6.dp))
 
                 val pos = lastReadingPos
                 val isPopulated = pos != null
@@ -112,7 +116,7 @@ fun StudyScreen(
                             onNavigateToVerse(BibleReaderDestination("GEN", 1, 1))
                         }
                     },
-                    shape = RoundedCornerShape(20.dp),
+                    shape = RoundedCornerShape(16.dp),
                     color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
                     tonalElevation = 1.dp,
@@ -121,25 +125,25 @@ fun StudyScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 18.dp, vertical = 18.dp),
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Surface(
                             shape = CircleShape,
                             color = MaterialTheme.colorScheme.primaryContainer,
-                            modifier = Modifier.size(48.dp)
+                            modifier = Modifier.size(44.dp)
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
                                     Icons.AutoMirrored.Rounded.MenuBook,
                                     contentDescription = null,
                                     tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                    modifier = Modifier.size(24.dp)
+                                    modifier = Modifier.size(22.dp)
                                 )
                             }
                         }
 
-                        Spacer(Modifier.width(16.dp))
+                        Spacer(Modifier.width(12.dp))
 
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
@@ -154,7 +158,7 @@ fun StudyScreen(
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
-                            Spacer(Modifier.height(4.dp))
+                            Spacer(Modifier.height(2.dp))
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(
                                     text = if (isPopulated) "Resume reading" else "Start reading",
@@ -176,7 +180,7 @@ fun StudyScreen(
                             Icons.AutoMirrored.Rounded.ArrowForward,
                             contentDescription = "Open reader",
                             tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
-                            modifier = Modifier.size(20.dp)
+                            modifier = Modifier.size(18.dp)
                         )
                     }
                 }
@@ -186,20 +190,27 @@ fun StudyScreen(
             item {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     CompactMetricPill(
                         icon = Icons.Rounded.AutoAwesome,
                         count = highlights.size,
                         label = "Highlights",
-                        onClick = { onNavigateToTab(Screen.Bookmarks.route) },
+                        iconTint = BibleVaultThemeTokens.highlightIconGold,
+                        onClick = {
+                            bookmarksViewModel.selectTab(SavedTab.HIGHLIGHTS)
+                            onNavigateToTab(Screen.Bookmarks.route)
+                        },
                         modifier = Modifier.weight(1f)
                     )
                     CompactMetricPill(
                         icon = Icons.Rounded.Bookmark,
                         count = bookmarks.size,
                         label = "Bookmarks",
-                        onClick = { onNavigateToTab(Screen.Bookmarks.route) },
+                        onClick = {
+                            bookmarksViewModel.selectTab(SavedTab.BOOKMARKS)
+                            onNavigateToTab(Screen.Bookmarks.route)
+                        },
                         modifier = Modifier.weight(1f)
                     )
                     CompactMetricPill(
@@ -212,19 +223,109 @@ fun StudyScreen(
                 }
             }
 
-            // ── 3. RECENT BOOKMARKS (Only when bookmarks exist) ───────────
+            // ── 3. EMPTY STATE HELPER (When no highlights, bookmarks, or notes) ────
+            if (highlights.isEmpty() && bookmarks.isEmpty() && notes.isEmpty()) {
+                item {
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 18.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Surface(
+                                shape = CircleShape,
+                                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f),
+                                modifier = Modifier.size(48.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.AutoAwesome,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(24.dp)
+                                    )
+                                }
+                            }
+                            Spacer(Modifier.height(10.dp))
+                            Text(
+                                text = "Start Your Study Journey",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                text = "Long-press any Bible verse to highlight in gold, bookmark for quick access, or write personal study notes.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                lineHeight = 18.sp
+                            )
+                        }
+                    }
+                }
+            }
+
+            // ── 4. RECENT HIGHLIGHTS (Only when highlights exist) ──────────
+            if (highlights.isNotEmpty()) {
+                item {
+                    SectionHeader(
+                        title = "RECENT HIGHLIGHTS",
+                        showViewAll = highlights.size > 3,
+                        onViewAllClick = {
+                            bookmarksViewModel.selectTab(SavedTab.HIGHLIGHTS)
+                            onNavigateToTab(Screen.Bookmarks.route)
+                        }
+                    )
+                    Spacer(Modifier.height(6.dp))
+
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        highlights.take(3).forEach { highlight ->
+                            RecentItemRow(
+                                icon = Icons.Rounded.AutoAwesome,
+                                iconTint = BibleVaultThemeTokens.highlightIconGold,
+                                title = "${highlight.bookId} ${highlight.chapterNumber}:${highlight.verseNumber}",
+                                subtitle = "Highlighted scripture",
+                                onClick = {
+                                    onNavigateToVerse(
+                                        BibleReaderDestination(
+                                            highlight.bookId,
+                                            highlight.chapterNumber,
+                                            highlight.verseNumber
+                                        )
+                                    )
+                                }
+                            )
+                        }
+                    }
+                }
+            }
+
+            // ── 5. RECENT BOOKMARKS (Only when bookmarks exist) ───────────
             if (bookmarks.isNotEmpty()) {
                 item {
                     SectionHeader(
                         title = "RECENT BOOKMARKS",
                         showViewAll = bookmarks.size > 3,
-                        onViewAllClick = { onNavigateToTab(Screen.Bookmarks.route) }
+                        onViewAllClick = {
+                            bookmarksViewModel.selectTab(SavedTab.BOOKMARKS)
+                            onNavigateToTab(Screen.Bookmarks.route)
+                        }
                     )
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(6.dp))
 
                     Column(
                         modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         bookmarks.take(3).forEach { bookmark ->
                             RecentItemRow(
@@ -247,7 +348,7 @@ fun StudyScreen(
                 }
             }
 
-            // ── 4. RECENT NOTES (Only when notes exist) ───────────────────
+            // ── 6. RECENT NOTES (Only when notes exist) ───────────────────
             if (notes.isNotEmpty()) {
                 item {
                     SectionHeader(
@@ -255,11 +356,11 @@ fun StudyScreen(
                         showViewAll = notes.size > 3,
                         onViewAllClick = { onNavigateToTab(Screen.Notes.route) }
                     )
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(6.dp))
 
                     Column(
                         modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         notes.take(3).forEach { note ->
                             RecentItemRow(
@@ -326,28 +427,29 @@ private fun CompactMetricPill(
     count: Int,
     label: String,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    iconTint: Color = MaterialTheme.colorScheme.primary
 ) {
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(12.dp),
         color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f)),
         tonalElevation = 1.dp,
         modifier = modifier
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(16.dp)
+                tint = iconTint,
+                modifier = Modifier.size(15.dp)
             )
-            Spacer(Modifier.width(6.dp))
+            Spacer(Modifier.width(5.dp))
             Text(
                 text = "$count $label",
                 style = MaterialTheme.typography.labelMedium,
@@ -370,7 +472,7 @@ private fun RecentItemRow(
 ) {
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(12.dp),
         color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f)),
         tonalElevation = 1.dp,
@@ -379,16 +481,16 @@ private fun RecentItemRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 12.dp),
+                .padding(horizontal = 12.dp, vertical = 9.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = null,
                 tint = iconTint,
-                modifier = Modifier.size(18.dp)
+                modifier = Modifier.size(16.dp)
             )
-            Spacer(Modifier.width(12.dp))
+            Spacer(Modifier.width(10.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = title,
@@ -397,7 +499,7 @@ private fun RecentItemRow(
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 if (subtitle.isNotBlank()) {
-                    Spacer(Modifier.height(2.dp))
+                    Spacer(Modifier.height(1.dp))
                     Text(
                         text = subtitle,
                         style = MaterialTheme.typography.bodySmall,
@@ -407,7 +509,7 @@ private fun RecentItemRow(
                     )
                 }
             }
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(6.dp))
             Icon(
                 Icons.AutoMirrored.Rounded.ArrowForward,
                 contentDescription = null,

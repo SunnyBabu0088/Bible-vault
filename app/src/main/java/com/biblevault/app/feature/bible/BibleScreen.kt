@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.awaitLongPressOrCancellation
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -27,11 +28,37 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.activity.compose.BackHandler
 import android.content.Intent
+import kotlinx.coroutines.launch
 import android.util.Log
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.SearchOff
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import com.biblevault.app.core.designsystem.theme.LocalThemeManager
+import com.biblevault.app.domain.model.BibleSearchResult
 import com.biblevault.app.domain.model.Book
 import com.biblevault.app.domain.model.Chapter
 import com.biblevault.app.domain.model.Verse
 import com.biblevault.app.domain.model.ParallelVerse
+import com.biblevault.app.feature.bible.components.BookAuthorshipProvider
+import com.biblevault.app.feature.bible.components.BookAuthorshipRow
+import com.biblevault.app.feature.bible.components.VoicePlaybackBar
 
 // ─────────────────────────────────────────────────────────
 // BibleScreen — top-level host
@@ -59,6 +86,8 @@ fun BibleScreen(
     val highlights by viewModel.highlights.collectAsState()
     val book by viewModel.selectedBook.collectAsState()
     val chapter by viewModel.selectedChapter.collectAsState()
+    val voiceState by viewModel.voiceReadingState.collectAsState()
+    val readingMode by viewModel.readingMode.collectAsState()
     val context = LocalContext.current
 
     // ── Routing ─────────────────────────────────────────────
@@ -151,8 +180,60 @@ fun BibleScreen(
                         showActionsSheet = false
                     }
                 )
+
+                ListItem(
+                    headlineContent = { Text("Voice Reading") },
+                    leadingContent = {
+                        Icon(
+                            Icons.Filled.VolumeUp,
+                            contentDescription = "Voice Reading",
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                    },
+                    modifier = Modifier.clickable {
+                        val v = vInfo
+                        showActionsSheet = false
+                        viewModel.startVoiceReading(v)
+                    }
+                )
             }
         }
+    }
+
+    // ── Missing Voice Data Dialog ──────────────────────────────────────
+    if (voiceState.isLanguageMissing && voiceState.errorMessage != null) {
+        AlertDialog(
+            onDismissRequest = { viewModel.clearVoiceError() },
+            title = {
+                Text(
+                    text = "Text-to-Speech Voice Required",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                Text(
+                    text = voiceState.errorMessage
+                        ?: "The required voice data is not installed on this device. Please install or enable speech data in Android Text-to-Speech settings.",
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        viewModel.openTtsSettings(context)
+                        viewModel.clearVoiceError()
+                    }
+                ) {
+                    Text("Open Settings")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { viewModel.clearVoiceError() }) {
+                    Text("Dismiss")
+                }
+            }
+        )
     }
 
     // ── Note Editor ModalBottomSheet ─────────────────────────
@@ -207,10 +288,35 @@ fun VerseReader(
     val listState = androidx.compose.foundation.lazy.rememberLazyListState()
     val highlightTarget by viewModel.verseHighlight.collectAsState()
     val highlights by viewModel.highlights.collectAsState()
+    val voiceState by viewModel.voiceReadingState.collectAsState()
+    val coroutineScope = rememberCoroutineScope()
 
     var showTranslationMenu by remember { mutableStateOf(false) }
     // Track which verse is currently selected (for visual feedback only)
     var selectedVerseKey by remember { mutableStateOf<String?>(null) }
+    val isDark = LocalThemeManager.current?.isDark ?: isSystemInDarkTheme()
+
+    // Auto-scroll when active voice reading verse advances
+    LaunchedEffect(voiceState.currentVerseNumber) {
+        val curVerseNum = voiceState.currentVerseNumber ?: return@LaunchedEffect
+        if (voiceState.isActive) {
+            val idx = if (mode == ReadingMode.BILINGUAL) {
+                parallelVerses.indexOfFirst { it.verseNumber == curVerseNum }
+            } else {
+                verses.indexOfFirst { it.verseNumber == curVerseNum }
+            }
+            if (idx != -1) {
+                listState.animateScrollToItem(idx)
+            }
+        }
+    }
+
+    // Reset scroll to verse 1 whenever book or chapter changes without an explicit jump target
+    LaunchedEffect(book?.id, chapter?.id) {
+        if (highlightTarget == null) {
+            listState.scrollToItem(0)
+        }
+    }
 
     LaunchedEffect(verses, parallelVerses, highlightTarget) {
         val target = highlightTarget ?: return@LaunchedEffect
@@ -219,65 +325,82 @@ fun VerseReader(
                 parallelVerses.indexOfFirst { it.verseNumber == target.targetVerseNumber }
             else
                 verses.indexOfFirst { it.verseNumber == target.targetVerseNumber }
-            if (idx != -1) listState.animateScrollToItem(idx)
+            if (idx != -1) {
+                listState.animateScrollToItem(idx)
+            }
         }
     }
 
     Scaffold(
+        contentWindowInsets = WindowInsets(0.dp),
         topBar = {
-            TopAppBar(
-                title = { Text("${book?.englishName} ${chapter?.number}") },
-                navigationIcon = {
-                    IconButton(onClick = { viewModel.goBack() }) {
-                        Icon(Icons.Filled.ArrowBack, contentDescription = "Back")
-                    }
-                },
-                actions = {
-                    // ── DEBUG TEST BUTTON ─────────────────────────
-                    // Tap this to test: does the bottom sheet work?
-                    // If YES → gesture problem. If NO → sheet/state problem.
-                    IconButton(onClick = {
-                        val testVerse = if (mode == ReadingMode.BILINGUAL)
-                            parallelVerses.firstOrNull()?.let { pv ->
-                                Verse("", pv.bookId, "", pv.chapterNumber, pv.verseNumber,
-                                    "${pv.teluguText ?: ""}\n${pv.englishText ?: ""}", "BILINGUAL")
+            Surface(
+                color = MaterialTheme.colorScheme.surface,
+                tonalElevation = 2.dp
+            ) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    TopAppBar(
+                        windowInsets = WindowInsets(0.dp),
+                        title = { Text("${book?.englishName ?: "Genesis"} ${chapter?.number ?: 1}") },
+                        navigationIcon = {
+                            IconButton(onClick = { viewModel.goBack() }) {
+                                Icon(Icons.Filled.ArrowBack, contentDescription = "Back")
                             }
-                        else
-                            verses.firstOrNull()
-                        if (testVerse != null) {
-                            Log.d("BibleLongPress", "TEST BUTTON — ${testVerse.bookId} ${testVerse.chapterNumber}:${testVerse.verseNumber}")
-                            onVerseLongPressed(testVerse)
+                        },
+                        actions = {
+                            IconButton(onClick = { showTranslationMenu = true }) {
+                                Icon(Icons.Filled.Translate, contentDescription = "Translate")
+                            }
+                            DropdownMenu(expanded = showTranslationMenu, onDismissRequest = { showTranslationMenu = false }) {
+                                DropdownMenuItem(text = { Text("English KJV") }, onClick = { viewModel.setReadingMode(ReadingMode.KJV); showTranslationMenu = false })
+                                DropdownMenuItem(text = { Text("Telugu") }, onClick = { viewModel.setReadingMode(ReadingMode.TELUGU); showTranslationMenu = false })
+                                DropdownMenuItem(text = { Text("Telugu + English") }, onClick = { viewModel.setReadingMode(ReadingMode.BILINGUAL); showTranslationMenu = false })
+                            }
+                            IconButton(onClick = { viewModel.openSearch() }) {
+                                Icon(Icons.Filled.Search, contentDescription = "Search")
+                            }
+                            IconButton(onClick = { viewModel.decreaseFontSize() }) {
+                                Icon(Icons.Filled.Remove, contentDescription = "Decrease Font")
+                            }
+                            IconButton(onClick = { viewModel.increaseFontSize() }) {
+                                Icon(Icons.Filled.Add, contentDescription = "Increase Font")
+                            }
                         }
-                    }) {
-                        Icon(Icons.Filled.BugReport, contentDescription = "Test Verse Actions")
-                    }
-                    // ─────────────────────────────────────────────
-
-                    IconButton(onClick = { showTranslationMenu = true }) {
-                        Icon(Icons.Filled.Translate, contentDescription = "Translate")
-                    }
-                    DropdownMenu(expanded = showTranslationMenu, onDismissRequest = { showTranslationMenu = false }) {
-                        DropdownMenuItem(text = { Text("English KJV") }, onClick = { viewModel.setReadingMode(ReadingMode.KJV); showTranslationMenu = false })
-                        DropdownMenuItem(text = { Text("Telugu") }, onClick = { viewModel.setReadingMode(ReadingMode.TELUGU); showTranslationMenu = false })
-                        DropdownMenuItem(text = { Text("Telugu + English") }, onClick = { viewModel.setReadingMode(ReadingMode.BILINGUAL); showTranslationMenu = false })
-                    }
-                    IconButton(onClick = { viewModel.openSearch() }) {
-                        Icon(Icons.Filled.Search, contentDescription = "Search")
-                    }
-                    IconButton(onClick = { viewModel.decreaseFontSize() }) {
-                        Icon(Icons.Filled.Remove, contentDescription = "Decrease Font")
-                    }
-                    IconButton(onClick = { viewModel.increaseFontSize() }) {
-                        Icon(Icons.Filled.Add, contentDescription = "Increase Font")
-                    }
+                    )
                 }
-            )
+            }
         }
     ) { padding ->
-        LazyColumn(
-            state = listState,
-            modifier = Modifier.fillMaxSize().padding(padding)
+        val currentBookId = book?.id ?: chapter?.bookId ?: verses.firstOrNull()?.bookId ?: parallelVerses.firstOrNull()?.bookId ?: "GEN"
+        val currentBookName = book?.englishName ?: "Genesis"
+        val isChapterOne = (chapter?.number ?: verses.firstOrNull()?.chapterNumber ?: parallelVerses.firstOrNull()?.chapterNumber ?: 1) == 1
+        val isScrolledAway = listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 24
+        val isMetadataVisible = isChapterOne && !isScrolledAway
+
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
         ) {
+            // Book authorship and writing date: smooth fade out & height collapse on scroll down
+            AnimatedVisibility(
+                visible = isMetadataVisible,
+                enter = fadeIn(animationSpec = tween(350)) + expandVertically(animationSpec = tween(350), expandFrom = Alignment.Top),
+                exit = fadeOut(animationSpec = tween(350)) + shrinkVertically(animationSpec = tween(350), shrinkTowards = Alignment.Top)
+            ) {
+                BookAuthorshipRow(
+                    bookId = currentBookId,
+                    bookName = currentBookName
+                )
+            }
+
+            LazyColumn(
+                state = listState,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+            ) {
+
             if (mode == ReadingMode.BILINGUAL) {
                 // ── PARALLEL BIBLE ─────────────────────────────────
                 items(parallelVerses) { pVerse ->
@@ -296,8 +419,10 @@ fun VerseReader(
                         }
                     }
 
+                    val isVoiceReading = voiceState.isActive && voiceState.currentVerseNumber == pVerse.verseNumber
                     val bgColor = when {
                         isTarget -> navBgColor.value
+                        isVoiceReading -> if (isDark) Color(0xFF261D3B).copy(alpha = 0.85f) else Color(0xFFF3EDFC)
                         isSelected -> MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f)
                         isHighlighted -> MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.35f)
                         else -> Color.Transparent
@@ -312,11 +437,15 @@ fun VerseReader(
                             .fillMaxWidth()
                             .background(bgColor)
                             .pointerInput(verseKey) {
-                                awaitEachGesture {
-                                    val down = awaitFirstDown(requireUnconsumed = false)
-                                    val longPress = awaitLongPressOrCancellation(down.id)
-                                    if (longPress != null) {
-                                        longPress.consume()
+                                detectTapGestures(
+                                    onTap = {
+                                        viewModel.toggleHighlight(
+                                            pVerse.bookId,
+                                            pVerse.chapterNumber,
+                                            pVerse.verseNumber
+                                        )
+                                    },
+                                    onLongPress = {
                                         Log.d("BibleLongPress", "LONG PRESS DETECTED — ${pVerse.bookId} ${pVerse.chapterNumber}:${pVerse.verseNumber}")
                                         selectedVerseKey = verseKey
                                         val combinedText = buildString {
@@ -338,7 +467,7 @@ fun VerseReader(
                                             )
                                         )
                                     }
-                                }
+                                )
                             }
                             .padding(16.dp)
                     ) {
@@ -389,8 +518,10 @@ fun VerseReader(
                         }
                     }
 
+                    val isVoiceReading = voiceState.isActive && voiceState.currentVerseNumber == primaryVerse.verseNumber
                     val bgColor = when {
                         isTarget -> navBgColor.value
+                        isVoiceReading -> if (isDark) Color(0xFF261D3B).copy(alpha = 0.85f) else Color(0xFFF3EDFC)
                         isSelected -> MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f)
                         isHighlighted -> MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.35f)
                         else -> Color.Transparent
@@ -401,16 +532,20 @@ fun VerseReader(
                             .fillMaxWidth()
                             .background(bgColor)
                             .pointerInput(verseKey) {
-                                awaitEachGesture {
-                                    val down = awaitFirstDown(requireUnconsumed = false)
-                                    val longPress = awaitLongPressOrCancellation(down.id)
-                                    if (longPress != null) {
-                                        longPress.consume()
+                                detectTapGestures(
+                                    onTap = {
+                                        viewModel.toggleHighlight(
+                                            primaryVerse.bookId,
+                                            primaryVerse.chapterNumber,
+                                            primaryVerse.verseNumber
+                                        )
+                                    },
+                                    onLongPress = {
                                         Log.d("BibleLongPress", "LONG PRESS DETECTED — ${primaryVerse.bookId} ${primaryVerse.chapterNumber}:${primaryVerse.verseNumber}")
                                         selectedVerseKey = verseKey
                                         onVerseLongPressed(primaryVerse)
                                     }
-                                }
+                                )
                             }
                             .padding(horizontal = 16.dp, vertical = 10.dp)
                     ) {
@@ -432,6 +567,43 @@ fun VerseReader(
                     }
                 }
             }
+        }
+
+        VoicePlaybackBar(
+            state = voiceState,
+            onPlayPause = {
+                if (voiceState.isSpeaking) {
+                    viewModel.pauseVoiceReading()
+                } else {
+                    viewModel.resumeVoiceReading()
+                }
+            },
+            onStop = {
+                viewModel.stopVoiceReading()
+            },
+            onPrevious = {
+                viewModel.previousVoiceVerse()
+            },
+            onNext = {
+                viewModel.nextVoiceVerse()
+            },
+            onBarClick = {
+                val curVerseNum = voiceState.currentVerseNumber ?: return@VoicePlaybackBar
+                coroutineScope.launch {
+                    val idx = if (mode == ReadingMode.BILINGUAL) {
+                        parallelVerses.indexOfFirst { it.verseNumber == curVerseNum }
+                    } else {
+                        verses.indexOfFirst { it.verseNumber == curVerseNum }
+                    }
+                    if (idx != -1) {
+                        listState.animateScrollToItem(idx)
+                    }
+                }
+            },
+            modifier = Modifier
+                .align(Alignment.CenterHorizontally)
+                .padding(bottom = 8.dp)
+        )
         }
     }
 }
@@ -471,7 +643,10 @@ fun LoadingScreen() {
 @Composable
 fun TranslationSelector(viewModel: BibleViewModel) {
     val translations by viewModel.translations.collectAsState()
-    Scaffold(topBar = { TopAppBar(title = { Text("Select Translation") }) }) { padding ->
+    Scaffold(
+        contentWindowInsets = WindowInsets(0.dp),
+        topBar = { TopAppBar(windowInsets = WindowInsets(0.dp), title = { Text("Select Translation") }) }
+    ) { padding ->
         LazyColumn(modifier = Modifier.padding(padding)) {
             items(translations) { trans ->
                 ListItem(
@@ -490,8 +665,10 @@ fun BookSelector(viewModel: BibleViewModel) {
     val books by viewModel.books.collectAsState()
     val trans by viewModel.selectedTranslation.collectAsState()
     Scaffold(
+        contentWindowInsets = WindowInsets(0.dp),
         topBar = {
             TopAppBar(
+                windowInsets = WindowInsets(0.dp),
                 title = { Text(trans?.name ?: "Books") },
                 navigationIcon = {
                     IconButton(onClick = { viewModel.goBack() }) {
@@ -519,8 +696,10 @@ fun ChapterSelector(viewModel: BibleViewModel) {
     val chapters by viewModel.chapters.collectAsState()
     val book by viewModel.selectedBook.collectAsState()
     Scaffold(
+        contentWindowInsets = WindowInsets(0.dp),
         topBar = {
             TopAppBar(
+                windowInsets = WindowInsets(0.dp),
                 title = {
                     Column {
                         Text(
@@ -589,98 +768,484 @@ fun ChapterSelector(viewModel: BibleViewModel) {
 fun SearchScreen(viewModel: BibleViewModel) {
     val query by viewModel.searchQuery.collectAsState()
     val results by viewModel.searchResults.collectAsState()
+    val searchTrans by viewModel.searchTranslationId.collectAsState()
+    val isSearching by viewModel.isSearching.collectAsState()
+    val isTelugu = searchTrans == "TELUGU"
 
     Scaffold(
+        contentWindowInsets = WindowInsets(0.dp),
         topBar = {
-            TopAppBar(
-                title = {
-                    TextField(
-                        value = query,
-                        onValueChange = { viewModel.performSearch(it) },
-                        placeholder = { Text("Search scripture, verses, words…") },
-                        singleLine = true,
-                        trailingIcon = {
-                            if (query.isNotEmpty()) {
-                                IconButton(onClick = { viewModel.performSearch("") }) {
-                                    Icon(Icons.Filled.Close, contentDescription = "Clear")
-                                }
+            Surface(
+                color = MaterialTheme.colorScheme.surface,
+                tonalElevation = 2.dp
+            ) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    TopAppBar(
+                        windowInsets = WindowInsets(0.dp),
+                        title = {
+                            TextField(
+                                value = query,
+                                onValueChange = { viewModel.performSearch(it) },
+                                placeholder = {
+                                    Text(
+                                        if (isTelugu) "66 పుస్తకాలలో వాక్యాలను వెతకండి…" else "Search across all 66 books…",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                                    )
+                                },
+                                singleLine = true,
+                                leadingIcon = {
+                                    Icon(
+                                        Icons.Rounded.Search,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                },
+                                trailingIcon = {
+                                    if (query.isNotEmpty()) {
+                                        IconButton(onClick = { viewModel.performSearch("") }) {
+                                            Icon(
+                                                Icons.Rounded.Close,
+                                                contentDescription = "Clear",
+                                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        }
+                                    }
+                                },
+                                colors = TextFieldDefaults.colors(
+                                    focusedContainerColor = Color.Transparent,
+                                    unfocusedContainerColor = Color.Transparent,
+                                    focusedIndicatorColor = Color.Transparent,
+                                    unfocusedIndicatorColor = Color.Transparent
+                                ),
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        },
+                        navigationIcon = {
+                            IconButton(onClick = { viewModel.goBack() }) {
+                                Icon(
+                                    Icons.AutoMirrored.Filled.ArrowBack,
+                                    contentDescription = "Back",
+                                    tint = MaterialTheme.colorScheme.onSurface
+                                )
                             }
                         },
-                        colors = TextFieldDefaults.colors(
-                            focusedContainerColor = Color.Transparent,
-                            unfocusedContainerColor = Color.Transparent,
-                            focusedIndicatorColor = Color.Transparent,
-                            unfocusedIndicatorColor = Color.Transparent
-                        ),
-                        modifier = Modifier.fillMaxWidth()
+                        colors = TopAppBarDefaults.topAppBarColors(
+                            containerColor = Color.Transparent
+                        )
                     )
-                },
-                navigationIcon = {
-                    IconButton(onClick = { viewModel.goBack() }) {
-                        Icon(Icons.Filled.ArrowBack, contentDescription = "Back")
+
+                    // ── Translation Selector (Telugu vs KJV) ─────────────
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp)
+                            .padding(bottom = 10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        SearchTranslationPill(
+                            selected = isTelugu,
+                            label = "తెలుగు బైబిల్ (Telugu)",
+                            onClick = { viewModel.setSearchTranslation("TELUGU") },
+                            modifier = Modifier.weight(1f)
+                        )
+                        SearchTranslationPill(
+                            selected = !isTelugu,
+                            label = "KJV Bible (English)",
+                            onClick = { viewModel.setSearchTranslation("KJV") },
+                            modifier = Modifier.weight(1f)
+                        )
                     }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface
-                )
-            )
+
+                    if (isSearching) {
+                        LinearProgressIndicator(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(2.dp),
+                            color = MaterialTheme.colorScheme.primary,
+                            trackColor = MaterialTheme.colorScheme.surfaceVariant
+                        )
+                    }
+                }
+            }
         },
         containerColor = MaterialTheme.colorScheme.background
     ) { padding ->
-        if (results.isEmpty() && query.isNotBlank()) {
+        if (query.isBlank()) {
+            // Initial Empty State with Quick Inspiration Chips
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(padding),
-                contentAlignment = Alignment.Center
+                contentAlignment = Alignment.TopCenter
             ) {
-                Text(
-                    "No verses found matching \"$query\"",
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 24.dp)
+                        .padding(top = 36.dp)
+                ) {
+                    Surface(
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f),
+                        modifier = Modifier.size(56.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                Icons.Rounded.Search,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(28.dp)
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(14.dp))
+                    Text(
+                        text = if (isTelugu) "పరిశుద్ధ గ్రంథ శోధన" else "Search the Holy Bible",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = if (isTelugu) "పాత మరియు క్రొత్త నిబంధనల 66 పుస్తకాలలోని ఏ వచనమైనా శోధించండి."
+                               else "Search verses, words, or phrases across all 66 books of the Bible.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center
+                    )
+                    Spacer(Modifier.height(20.dp))
+
+                    Text(
+                        text = if (isTelugu) "ప్రముఖ శోధనలు" else "POPULAR SEARCHES",
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary,
+                        letterSpacing = 1.sp
+                    )
+                    Spacer(Modifier.height(10.dp))
+
+                    val suggestions = if (isTelugu) {
+                        listOf("దేవుడు", "ప్రేమ", "శాంతి", "వెలుగు", "విశ్వాసము", "ప్రార్థన")
+                    } else {
+                        listOf("God", "love", "peace", "light", "faith", "grace")
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        suggestions.take(3).forEach { term ->
+                            SearchSuggestionChip(
+                                term = term,
+                                onClick = { viewModel.performSearch(term) }
+                            )
+                            Spacer(Modifier.width(8.dp))
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        suggestions.drop(3).take(3).forEach { term ->
+                            SearchSuggestionChip(
+                                term = term,
+                                onClick = { viewModel.performSearch(term) }
+                            )
+                            Spacer(Modifier.width(8.dp))
+                        }
+                    }
+                }
+            }
+        } else if (results.isEmpty() && !isSearching) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(padding),
+                contentAlignment = Alignment.TopCenter
+            ) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 24.dp)
+                        .padding(top = 40.dp)
+                ) {
+                    Surface(
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                        modifier = Modifier.size(56.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                Icons.Rounded.SearchOff,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(28.dp)
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(14.dp))
+                    Text(
+                        text = if (isTelugu) "వచనాలు కనుగొనబడలేదు" else "No matches found",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = if (isTelugu) "\"$query\" తో సరిపోలే వచనాలు ఏవీ లేవు. వేరే పదంతో ప్రయత్నించండి."
+                               else "No verses matching \"$query\" in ${if (isTelugu) "Telugu Bible" else "King James Version"}. Try searching for another word.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center
+                    )
+                }
             }
         } else {
             LazyColumn(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(padding),
-                contentPadding = PaddingValues(vertical = 8.dp)
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                items(results, key = { "${it.bookId}_${it.chapterNumber}_${it.verseNumber}" }) { verse ->
+                // Results summary header
+                item {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 4.dp, vertical = 2.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = if (isTelugu) "${results.size} వచనములు కనుగొనబడ్డాయి" else "${results.size} verses found",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.secondary
+                        )
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.6f)
+                        ) {
+                            Text(
+                                text = if (isTelugu) "తెలుగు బైబిల్" else "King James Version",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                            )
+                        }
+                    }
+                }
+
+                items(
+                    results,
+                    key = { "${it.translationId}_${it.verse.bookId}_${it.verse.chapterNumber}_${it.verse.verseNumber}" }
+                ) { result ->
                     Surface(
                         onClick = {
-                            viewModel.jumpToVerse(BibleReaderDestination(verse.bookId, verse.chapterNumber, verse.verseNumber))
+                            viewModel.jumpToVerse(
+                                BibleReaderDestination(
+                                    bookId = result.verse.bookId,
+                                    chapterNumber = result.verse.chapterNumber,
+                                    targetVerseNumber = result.verse.verseNumber,
+                                    translationId = result.translationId
+                                )
+                            )
                         },
-                        color = Color.Transparent,
+                        shape = RoundedCornerShape(14.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.25f)),
+                        tonalElevation = 1.dp,
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 20.dp, vertical = 12.dp)
+                                .padding(horizontal = 14.dp, vertical = 12.dp)
                         ) {
-                            Text(
-                                text = "${verse.bookId} ${verse.chapterNumber}:${verse.verseNumber}",
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.secondary,
-                                fontWeight = androidx.compose.ui.text.font.FontWeight.Bold
-                            )
-                            Spacer(Modifier.height(4.dp))
-                            Text(
-                                text = verse.text,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onBackground,
-                                maxLines = 3
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = result.referenceText,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Surface(
+                                    shape = RoundedCornerShape(6.dp),
+                                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
+                                ) {
+                                    Text(
+                                        text = if (result.testament == "OT") {
+                                            if (isTelugu) "పాత నిబంధన" else "OT"
+                                        } else {
+                                            if (isTelugu) "క్రొత్త నిబంధన" else "NT"
+                                        },
+                                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                    )
+                                }
+                            }
+                            Spacer(Modifier.height(6.dp))
+                            HighlightedVerseText(
+                                text = result.verse.text,
+                                query = query
                             )
                         }
                     }
-                    Divider(
-                        modifier = Modifier.padding(horizontal = 20.dp),
-                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.2f)
-                    )
                 }
             }
         }
     }
+}
+
+@Composable
+private fun SearchTranslationPill(
+    selected: Boolean,
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(12.dp),
+        color = if (selected) {
+            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f)
+        } else {
+            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f)
+        },
+        border = if (selected) {
+            BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f))
+        } else null,
+        modifier = modifier.height(38.dp)
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1
+            )
+        }
+    }
+}
+
+@Composable
+private fun SearchSuggestionChip(
+    term: String,
+    onClick: () -> Unit
+) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f))
+    ) {
+        Text(
+            text = term,
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+        )
+    }
+}
+
+@Composable
+fun HighlightedVerseText(
+    text: String,
+    query: String,
+    modifier: Modifier = Modifier,
+    style: TextStyle = MaterialTheme.typography.bodyMedium,
+    color: Color = MaterialTheme.colorScheme.onBackground,
+    maxLines: Int = 4
+) {
+    val isDark = LocalThemeManager.current?.isDark ?: isSystemInDarkTheme()
+
+    val highlightBg = if (isDark) {
+        Color(0xFFFFD54F).copy(alpha = 0.35f)
+    } else {
+        Color(0xFFFFC107).copy(alpha = 0.35f)
+    }
+    val highlightTextColor = if (isDark) {
+        Color(0xFFFFE082)
+    } else {
+        Color(0xFFB78103)
+    }
+
+    val annotatedString = remember(text, query, isDark) {
+        buildSearchAnnotatedString(
+            fullText = text,
+            searchQuery = query.trim(),
+            highlightBg = highlightBg,
+            highlightTextColor = highlightTextColor
+        )
+    }
+
+    Text(
+        text = annotatedString,
+        modifier = modifier,
+        style = style,
+        color = color,
+        maxLines = maxLines,
+        lineHeight = 22.sp
+    )
+}
+
+fun buildSearchAnnotatedString(
+    fullText: String,
+    searchQuery: String,
+    highlightBg: Color,
+    highlightTextColor: Color
+): AnnotatedString {
+    if (searchQuery.isBlank()) {
+        return AnnotatedString(fullText)
+    }
+
+    val builder = AnnotatedString.Builder()
+    val lowerText = fullText.lowercase()
+    val lowerQuery = searchQuery.lowercase()
+
+    var startIndex = 0
+    while (startIndex < fullText.length) {
+        val matchIndex = lowerText.indexOf(lowerQuery, startIndex)
+        if (matchIndex == -1) {
+            builder.append(fullText.substring(startIndex))
+            break
+        }
+
+        if (matchIndex > startIndex) {
+            builder.append(fullText.substring(startIndex, matchIndex))
+        }
+
+        val endIndex = matchIndex + searchQuery.length
+        val matchedSegment = fullText.substring(matchIndex, endIndex)
+
+        builder.pushStyle(
+            SpanStyle(
+                background = highlightBg,
+                color = highlightTextColor,
+                fontWeight = FontWeight.Bold
+            )
+        )
+        builder.append(matchedSegment)
+        builder.pop()
+
+        startIndex = endIndex
+    }
+
+    return builder.toAnnotatedString()
 }

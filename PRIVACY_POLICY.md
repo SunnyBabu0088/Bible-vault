@@ -1,18 +1,18 @@
-# Privacy Policy for BibleVault
+# Privacy Policy for BibleNova AI
 
 **Last updated:** September 25, 2026  
 **Effective date:** September 25, 2026  
-**Developer:** BibleVault Team (Contact: support@biblevault.app)
+**Developer:** BibleNova AI Team (Contact: support@biblevault.app)
 
 ---
 
 ## 1. Introduction
-Welcome to **BibleVault**. We are deeply committed to protecting your privacy and spiritual journey. This Privacy Policy details how BibleVault ("we", "us", or "our") collects, uses, and safeguards information when you use our mobile application (the "App") and associated backend services.
+Welcome to **BibleNova AI**. We are deeply committed to protecting your privacy and spiritual journey. This Privacy Policy details how BibleNova AI ("we", "us", or "our") collects, uses, and safeguards information when you use our mobile application (the "App") and associated backend services.
 
 ## 2. Developer Identity
-- **Application Name:** BibleVault
+- **Application Name:** BibleNova AI
 - **Package Name:** `com.biblevault.app`
-- **Developer/Publisher:** BibleVault Team
+- **Developer/Publisher:** BibleNova AI Team
 - **Official Contact:** support@biblevault.app
 - **Official Website:** https://biblevault.app
 
@@ -25,7 +25,7 @@ If you have questions, data protection requests, or concerns regarding your priv
 ---
 
 ## 4. Information Collected
-BibleVault is architected on an **offline-first and privacy-respecting** principle. We minimize data collection to the maximum extent possible.
+BibleNova AI is architected on an **offline-first and privacy-respecting** principle. We minimize data collection to the maximum extent possible.
 
 ### 5. Information Provided by Users
 - **Verse Bookmarks & Favorites:** Scripture verses saved for reflection (stored locally on device).
@@ -40,32 +40,32 @@ BibleVault is architected on an **offline-first and privacy-respecting** princip
 - **Device & Network Information:** Basic connection state (online/offline) checked locally on the device to optimize network requests.
 
 ### 7. Account Information
-- **No Mandatory Account:** BibleVault does NOT require account creation, registration, email address, password, or phone number to read Scripture, search verses, highlight text, save notes, or ask Bible AI questions.
+- **No Mandatory Account:** BibleNova AI does NOT require account creation, registration, email address, password, or phone number to read Scripture, search verses, highlight text, save notes, or ask Bible AI questions.
 - **Anonymous/Device Identity:** When communicating with the backend AI service, requests utilize ephemeral client identifiers or Firebase App Check tokens for rate limiting and bot prevention.
 
 ### 8. User-Generated Content
 All user-generated study content (notes, bookmarks, highlights) remains on your physical device in an encrypted/sandboxed SQLite Room database (`BibleVaultDatabase`). We do NOT upload or index your personal study notes on our servers.
 
 ### 9. Messages, Stories, Posts, Reels, Calls, WebRTC
-- **Not Present:** BibleVault is a sacred scripture reading and study application. It does not contain public social feeds, direct messaging between users, stories, reels, posts, video/audio calls, or WebRTC functionality.
+- **Not Present:** BibleNova AI is a sacred scripture reading and study application. It does not contain public social feeds, direct messaging between users, stories, reels, posts, video/audio calls, or WebRTC functionality.
 
 ### 12. Study Data
 All reading plans, search queries, and reading progress reside locally on your device.
 
 ### 13. AI Conversations
 When you submit a question in the "Ask" tab:
-1. The question and contextually retrieved public-domain scripture verses are transmitted over an encrypted HTTPS connection to the BibleVault backend.
+1. The question and contextually retrieved public-domain scripture verses are transmitted over an encrypted HTTPS connection to the BibleNova AI backend.
 2. The backend verifies request integrity and queries Google Gemini / Groq API models to produce an authoritative theological reply.
 3. AI responses and prompt history are saved locally on your device so you can view past answers offline.
 4. AI queries are NEVER sold, shared for marketing, or used to build commercial advertising profiles.
 
 ### 14. Bible Content
-- All Bible text data included in BibleVault consists of the King James Version (Public Domain) and Telugu Bible (licensed under the MIT License by Arul John). Bible text is stored on-device in application assets and Room database tables.
+- All Bible text data included in BibleNova AI consists of the King James Version (Public Domain) and Telugu Bible (licensed under the MIT License by Arul John). Bible text is stored on-device in application assets and Room database tables.
 
 ---
 
 ## 15. Third-Party Services & Integrations
-BibleVault integrates only with reputable cloud infrastructure providers:
+BibleNova AI integrates only with reputable cloud infrastructure providers:
 - **Google Play Services:** App distribution, in-app updates, and Play Integrity.
 - **Google Firebase:**
   - Firebase App Check: Attests app integrity to block automated scraping.
@@ -73,18 +73,24 @@ BibleVault integrates only with reputable cloud infrastructure providers:
 - **AI Providers (Server-Side Proxy Only):**
   - Google Gemini API (`@google/generative-ai`)
   - Groq Cloud API
-  *Note:* Android clients never interact directly with AI provider APIs; all interactions pass through the authenticated BibleVault backend proxy. API keys are strictly kept server-side.
+  *Note:* Android clients never interact directly with AI provider APIs; all interactions pass through the authenticated BibleNova AI backend proxy. API keys are strictly kept server-side.
 
-### 17. Advertising & AdMob
-- **BibleVault is 100% Ad-Free.**
-- AdMob, advertising SDKs, and third-party ad networks are NOT included in BibleVault.
-- We do NOT collect Advertising ID (AAID) for tracking.
+### 17. Voice Audio & Speech Recognition
+- **Microphone Permission (`android.permission.RECORD_AUDIO`):** BibleNova AI offers an optional voice-search and voice-input capability in the AI chat assistant.
+- **Ephemeral Processing:** When you tap the microphone button, voice audio is converted to text using Android's native Speech Recognition services solely to populate the search or message input field.
+- **No Audio Retention:** Voice recordings are never saved, stored, archived, or transmitted to any external advertising or data-broker networks.
+
+### 18. Advertising & Google Mobile Ads (AdMob)
+- BibleNova AI utilizes the Google Mobile Ads SDK (AdMob) to display advertisements.
+- **User Messaging Platform (UMP):** In compliance with Google Play policy and GDPR/CCPA regulations, the app integrates Google's User Messaging Platform (UMP) to gather explicit consent for personalized or non-personalized advertising where required.
+- **Advertising ID:** The Google Advertising ID may be accessed by the Google Mobile Ads SDK for ad serving and fraud prevention in accordance with Google's Privacy Policy.
+- **No Private Data Sharing:** Your personal scripture notes, bookmarks, highlights, and voice recordings are never shared with advertisers.
 
 ---
 
 ## 22. Data Storage, Security & Retention
 - **Local Storage:** All personal study data is stored locally in private application sandbox storage (`dataStore` and SQLite Room database).
-- **Encryption in Transit:** All network communication with the BibleVault backend enforces Transport Layer Security (TLS 1.3 / HTTPS). Cleartext HTTP is disallowed by default.
+- **Encryption in Transit:** All network communication with the BibleNova AI backend enforces Transport Layer Security (TLS 1.3 / HTTPS). Cleartext HTTP is disallowed by default.
 - **Data Retention:**
   - Local notes, bookmarks, and chat history remain on your device until you choose to delete them or uninstall the app.
   - Ephemeral backend transit logs are retained for a maximum of 14 days solely for rate limiting, security monitoring, and debugging, after which they are automatically purged.
@@ -116,7 +122,7 @@ Depending on your jurisdiction, you have the right to:
 Because your study data is stored locally on your device, you can exercise your right to access or erase data directly within the app at any time without needing our intervention.
 
 ## 29. Children's Privacy
-BibleVault is suitable for users of all ages interested in reading the Holy Bible. We do not knowingly collect personal identifiable information from children under 13 years of age.
+BibleNova AI is suitable for users of all ages interested in reading the Holy Bible. We do not knowingly collect personal identifiable information from children under 13 years of age.
 
 ## 30. Changes to this Policy
 We may update this Privacy Policy from time to time. Any changes will be posted within the App under **Settings → Legal & Policies → Privacy Policy** with an updated revision date.

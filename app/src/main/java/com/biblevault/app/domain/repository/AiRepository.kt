@@ -17,7 +17,8 @@ interface AiRepository {
         contextChapter: Int? = null,
         contextVerse: Int? = null,
         contextTranslation: String? = null,
-        contextVerseText: String? = null
+        contextVerseText: String? = null,
+        language: String? = null
     ): Flow<AiMessage>
     suspend fun retryMessage(conversationId: String): Flow<AiMessage>
 }

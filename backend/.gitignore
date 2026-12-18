@@ -1,5 +1,6 @@
-# Environment - NEVER commit this file
 .env
+.env.*
+!.env.example
 
 # Dependencies
 node_modules/

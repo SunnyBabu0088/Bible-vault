@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- BibleNova AI Radiant Star -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M54,23 C54,30.5 50.5,34 43,34 C50.5,34 54,37.5 54,45 C54,37.5 57.5,34 65,34 C57.5,34 54,30.5 54,23 Z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M54,32 C54,33 53,34 52,34 C53,34 54,35 54,36 C54,35 55,34 56,34 C55,34 54,33 54,32 Z" />
+
+    <!-- Open Holy Bible Book -->
+    <!-- Left Page -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M52.5,52 C44,48.5 36,49.5 30,51.5 C29,51.8 28.5,52.8 28.5,53.8 L28.5,75 C28.5,76 29.5,76.8 30.5,76.5 C36.5,74.5 44,73.5 52.5,77 L52.5,52 Z" />
+    <!-- Right Page -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M55.5,52 C64,48.5 72,49.5 78,51.5 C79,51.8 79.5,52.8 79.5,53.8 L79.5,75 C79.5,76 78.5,76.8 77.5,76.5 C71.5,74.5 64,73.5 55.5,77 L55.5,52 Z" />
+    <!-- Book Stand -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M48,79 L60,79 C60.5,79 61,79.5 61,80 C61,80.5 60.5,81 60,81 L48,81 C47.5,81 47,80.5 47,80 C47,79.5 47.5,79 48,79 Z" />
+</vector>
+

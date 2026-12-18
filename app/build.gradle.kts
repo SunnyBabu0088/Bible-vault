@@ -16,13 +16,62 @@ android {
         applicationId = "com.biblevault.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "1.0.1"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
             useSupportLibrary = true
         }
+
+        // AdMob Configuration (Official Google sample IDs by default; override in local.properties or CI/CD)
+        val localProps = Properties().apply {
+            val f = rootProject.file("local.properties")
+            if (f.exists()) {
+                f.inputStream().use { load(it) }
+            }
+        }
+        // AdMob Configuration
+        // Note: AdMob App ID uses a tilde '~' (e.g., ca-app-pub-XXXXXXXXXXXXXXXX~XXXXXXXXXX).
+        // Ad Unit ID uses a slash '/' (e.g., ca-app-pub-XXXXXXXXXXXXXXXX/YYYYYYYYYY).
+        // They must never be confused.
+        val defaultProductionAppId = "ca-app-pub-7053398139042366~6733212036"
+        val admobAppId = (project.findProperty("admobAppId") as? String)?.trim()
+            ?: localProps.getProperty("admobAppId")?.trim()
+            ?: System.getenv("BIBLEVAULT_ADMOB_APP_ID")?.trim()
+            ?: defaultProductionAppId
+
+        if (admobAppId.contains("/") && !admobAppId.contains("~")) {
+            throw GradleException(
+                "CRITICAL CONFIGURATION ERROR: 'admobAppId' ($admobAppId) is formatted as an Ad Unit ID (contains '/'). " +
+                "AdMob App IDs use a tilde '~' (e.g. ca-app-pub-7053398139042366~6733212036), NOT a slash '/'. " +
+                "Please configure your valid AdMob App ID in local.properties (admobAppId=...) or CI/CD env (BIBLEVAULT_ADMOB_APP_ID)."
+            )
+        }
+
+        val admobBannerId = (project.findProperty("admobBannerId") as? String)?.trim()
+            ?: localProps.getProperty("admobBannerId")?.trim()
+            ?: System.getenv("BIBLEVAULT_ADMOB_BANNER_ID")?.trim()
+            ?: ""
+
+        // Production Interstitial Ad Unit ID provided by user
+        val userProductionInterstitialId = "ca-app-pub-7053398139042366/6644874282"
+        val admobInterstitialId = (project.findProperty("admobInterstitialId") as? String)?.trim()
+            ?: localProps.getProperty("admobInterstitialId")?.trim()
+            ?: System.getenv("BIBLEVAULT_ADMOB_INTERSTITIAL_ID")?.trim()
+            ?: userProductionInterstitialId
+
+        // Production Native Ad Unit ID (must be supplied via local.properties, gradle property, or CI env)
+        val admobNativeId = (project.findProperty("admobNativeId") as? String)?.trim()
+            ?: localProps.getProperty("admobNativeId")?.trim()
+            ?: System.getenv("BIBLEVAULT_ADMOB_NATIVE_ID")?.trim()
+            ?: ""
+
+        manifestPlaceholders["admobAppId"] = admobAppId
+        buildConfigField("String", "ADMOB_APP_ID", "\"$admobAppId\"")
+        buildConfigField("String", "ADMOB_BANNER_ID", "\"$admobBannerId\"")
+        buildConfigField("String", "ADMOB_INTERSTITIAL_ID", "\"$admobInterstitialId\"")
+        buildConfigField("String", "ADMOB_NATIVE_ID", "\"$admobNativeId\"")
     }
 
     val keystorePropertiesFile = rootProject.file("keystore.properties")
@@ -60,13 +109,14 @@ android {
     val configuredProdBackendUrl = (project.findProperty("prodBackendUrl") as? String)?.trim()
         ?: localProps.getProperty("prodBackendUrl")?.trim()
         ?: System.getenv("BIBLEVAULT_PROD_BACKEND_URL")?.trim()
+        ?: "https://bible-vault.onrender.com/"
 
     // Development Backend URL
-    // Configured via devBackendUrl property, or defaults to the dev workstation Wi-Fi LAN IP (10.221.249.233:3000)
+    // Configured via devBackendUrl property, or defaults to production backend URL
     val configuredDevBackendUrl = (project.findProperty("devBackendUrl") as? String)?.trim()
         ?: localProps.getProperty("devBackendUrl")?.trim()
         ?: System.getenv("BIBLEVAULT_DEV_BACKEND_URL")?.trim()
-        ?: "http://10.221.249.233:3000/"
+        ?: "https://bible-vault.onrender.com/"
 
     // Staging Backend URL
     val configuredStagingBackendUrl = (project.findProperty("stagingBackendUrl") as? String)?.trim()
@@ -81,9 +131,35 @@ android {
             val prodUrl = if (!configuredProdBackendUrl.isNullOrEmpty()) {
                 configuredProdBackendUrl
             } else {
-                "PRODUCTION_BACKEND_URL_NOT_CONFIGURED"
+                "https://bible-vault.onrender.com/"
             }
             buildConfigField("String", "BASE_URL", "\"$prodUrl\"")
+            val prodAppId = (project.findProperty("admobAppId") as? String)?.trim()
+                ?: localProps.getProperty("admobAppId")?.trim()
+                ?: System.getenv("BIBLEVAULT_ADMOB_APP_ID")?.trim()
+                ?: "ca-app-pub-7053398139042366~6733212036"
+            manifestPlaceholders["admobAppId"] = prodAppId
+            buildConfigField("String", "ADMOB_APP_ID", "\"$prodAppId\"")
+
+            // Production builds strictly use the verified production interstitial ID
+            val prodInterstitialId = (project.findProperty("admobInterstitialId") as? String)?.trim()
+                ?: localProps.getProperty("admobInterstitialId")?.trim()
+                ?: System.getenv("BIBLEVAULT_ADMOB_INTERSTITIAL_ID")?.trim()
+                ?: "ca-app-pub-7053398139042366/6644874282"
+            buildConfigField("String", "ADMOB_INTERSTITIAL_ID", "\"$prodInterstitialId\"")
+
+            // Production native & banner IDs default to empty placeholder unless explicitly provided
+            val prodNativeId = (project.findProperty("admobNativeId") as? String)?.trim()
+                ?: localProps.getProperty("admobNativeId")?.trim()
+                ?: System.getenv("BIBLEVAULT_ADMOB_NATIVE_ID")?.trim()
+                ?: ""
+            buildConfigField("String", "ADMOB_NATIVE_ID", "\"$prodNativeId\"")
+
+            val prodBannerId = (project.findProperty("admobBannerId") as? String)?.trim()
+                ?: localProps.getProperty("admobBannerId")?.trim()
+                ?: System.getenv("BIBLEVAULT_ADMOB_BANNER_ID")?.trim()
+                ?: ""
+            buildConfigField("String", "ADMOB_BANNER_ID", "\"$prodBannerId\"")
             if (hasKeystore) {
                 signingConfig = signingConfigs.getByName("release")
             }
@@ -92,9 +168,40 @@ android {
             initWith(getByName("release"))
             matchingFallbacks += listOf("release")
             buildConfigField("String", "BASE_URL", "\"$configuredStagingBackendUrl\"")
+            // Staging builds use Google test ad ID to protect live ad account metrics
+            buildConfigField("String", "ADMOB_INTERSTITIAL_ID", "\"ca-app-pub-3940256099942544/1033173712\"")
+            buildConfigField("String", "ADMOB_BANNER_ID", "\"ca-app-pub-3940256099942544/6300978111\"")
+            buildConfigField("String", "ADMOB_NATIVE_ID", "\"ca-app-pub-3940256099942544/2247696110\"")
+            buildConfigField("String", "ADMOB_APP_ID", "\"ca-app-pub-3940256099942544~3347511713\"")
+            manifestPlaceholders["admobAppId"] = "ca-app-pub-3940256099942544~3347511713"
         }
         debug {
             buildConfigField("String", "BASE_URL", "\"$configuredDevBackendUrl\"")
+            // Debug builds STRICTLY use Google test ad IDs
+            buildConfigField("String", "ADMOB_INTERSTITIAL_ID", "\"ca-app-pub-3940256099942544/1033173712\"")
+            buildConfigField("String", "ADMOB_BANNER_ID", "\"ca-app-pub-3940256099942544/6300978111\"")
+            buildConfigField("String", "ADMOB_NATIVE_ID", "\"ca-app-pub-3940256099942544/2247696110\"")
+            buildConfigField("String", "ADMOB_APP_ID", "\"ca-app-pub-3940256099942544~3347511713\"")
+            manifestPlaceholders["admobAppId"] = "ca-app-pub-3940256099942544~3347511713"
+        }
+    }
+
+    afterEvaluate {
+        tasks.configureEach {
+            if (name.equals("assembleRelease", ignoreCase = true) || name.equals("bundleRelease", ignoreCase = true)) {
+                doFirst {
+                    val prodUrl = (project.findProperty("prodBackendUrl") as? String)?.trim()
+                        ?: localProps.getProperty("prodBackendUrl")?.trim()
+                        ?: System.getenv("BIBLEVAULT_PROD_BACKEND_URL")?.trim()
+                        ?: "https://bible-vault.onrender.com/"
+                    if (prodUrl.isBlank() || !prodUrl.startsWith("https://")) {
+                        throw GradleException(
+                            "CRITICAL: Release build stopped. 'prodBackendUrl' must be an HTTPS URL. " +
+                            "Set 'prodBackendUrl=https://bible-vault.onrender.com/' in local.properties."
+                        )
+                    }
+                }
+            }
         }
     }
     compileOptions {
@@ -110,6 +217,9 @@ android {
     }
     // composeOptions block removed — org.jetbrains.kotlin.plugin.compose
     // handles the Compose compiler automatically for Kotlin 2.0+
+    testOptions {
+        unitTests.isReturnDefaultValues = true
+    }
     packaging {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
@@ -157,6 +267,13 @@ dependencies {
     implementation("com.google.firebase:firebase-analytics")
     implementation("com.google.firebase:firebase-auth")
     implementation("com.google.firebase:firebase-firestore")
+
+    // Google Mobile Ads (AdMob) & Consent (UMP)
+    implementation("com.google.android.gms:play-services-ads:23.6.0")
+    implementation("com.google.android.ump:user-messaging-platform:3.1.0")
+
+    // Google Play Billing
+    implementation("com.android.billingclient:billing-ktx:7.1.1")
 
     testImplementation("junit:junit:4.13.2")
     androidTestImplementation("androidx.test.ext:junit:1.1.5")

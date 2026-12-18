@@ -18,6 +18,12 @@ interface HighlightDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertHighlight(highlight: HighlightEntity)
 
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertHighlights(highlights: List<HighlightEntity>)
+
+    @Query("SELECT * FROM highlights")
+    suspend fun getAllHighlightsList(): List<HighlightEntity>
+
     @Query("DELETE FROM highlights WHERE bookId = :bookId AND chapterNumber = :chapter AND verseNumber = :verse")
     suspend fun deleteHighlight(bookId: String, chapter: Int, verse: Int)
 

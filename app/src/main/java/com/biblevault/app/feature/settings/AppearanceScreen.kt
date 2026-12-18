@@ -67,8 +67,10 @@ fun AppearanceScreen(
     }
 
     Scaffold(
+        contentWindowInsets = WindowInsets(0.dp),
         topBar = {
             TopAppBar(
+                windowInsets = WindowInsets(0.dp),
                 title = {
                     Text(
                         "Appearance & Themes",
@@ -349,7 +351,7 @@ fun ThemePreviewCard(
                     verticalArrangement = Arrangement.Center
                 ) {
                     Text(
-                        text = "BibleVault",
+                        text = "BibleNova AI",
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Bold,
                         color = previewScheme.primary

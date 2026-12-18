@@ -32,8 +32,8 @@ class OfflineBibleRepository @Inject constructor(
         }
     }
 
-    override fun searchVerses(query: String): Flow<List<Verse>> {
-        return bibleDao.searchVerses(query).map { entities ->
+    override fun searchVerses(query: String, translationId: String): Flow<List<Verse>> {
+        return bibleDao.searchVersesByTranslation(query, translationId).map { entities ->
             entities.map { it.toDomain() }
         }
     }

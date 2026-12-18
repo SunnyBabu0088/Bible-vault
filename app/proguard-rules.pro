@@ -42,5 +42,17 @@
 -keep class com.google.firebase.** { *; }
 -dontwarn com.google.firebase.**
 
+# Google Mobile Ads (AdMob) & User Messaging Platform (UMP)
+-keep public class com.google.android.gms.ads.** { public *; }
+-keep public class com.google.ads.** { public *; }
+-keep class com.google.android.ump.** { *; }
+-dontwarn com.google.android.gms.ads.**
+-dontwarn com.google.android.ump.**
+
+# Google Play Billing
+-keep class com.android.billingclient.api.** { *; }
+-dontwarn com.android.billingclient.api.**
+-keep class com.biblevault.app.core.billing.** { *; }
+
 # Line numbers in stack traces
 -keepattributes SourceFile,LineNumberTable

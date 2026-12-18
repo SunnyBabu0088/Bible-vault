@@ -2,6 +2,7 @@ package com.biblevault.app.data.preferences
 
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
@@ -27,6 +28,28 @@ class UserPreferencesRepository @Inject constructor(
 
     private val THEME_MODE = stringPreferencesKey("theme_mode")
     private val COLOR_THEME = stringPreferencesKey("color_theme")
+
+    private val IS_PRO_USER = booleanPreferencesKey("is_pro_user")
+    private val ACTIVE_SUB_PRODUCT_ID = stringPreferencesKey("active_sub_product_id")
+
+    val isProUser: Flow<Boolean> = dataStore.data.map { preferences ->
+        preferences[IS_PRO_USER] ?: false
+    }
+
+    val activeSubProductId: Flow<String?> = dataStore.data.map { preferences ->
+        preferences[ACTIVE_SUB_PRODUCT_ID]
+    }
+
+    suspend fun setProSubscription(isPro: Boolean, productId: String? = null) {
+        dataStore.edit { preferences ->
+            preferences[IS_PRO_USER] = isPro
+            if (productId != null) {
+                preferences[ACTIVE_SUB_PRODUCT_ID] = productId
+            } else {
+                preferences.remove(ACTIVE_SUB_PRODUCT_ID)
+            }
+        }
+    }
 
     val lastReadMode: Flow<String> = dataStore.data.map { preferences ->
         preferences[LAST_READ_MODE] ?: "BILINGUAL"

@@ -377,6 +377,11 @@ object BibleVaultThemeTokens {
         @ReadOnlyComposable
         get() = if (MaterialTheme.colorScheme.background.luminance() < 0.5f) VerseHighlightYellowDark else VerseHighlightYellowLight
 
+    val highlightIconGold: Color
+        @Composable
+        @ReadOnlyComposable
+        get() = if (MaterialTheme.colorScheme.background.luminance() < 0.5f) HighlightGoldDark else HighlightGoldLight
+
     val highlightPulse: Color
         @Composable
         @ReadOnlyComposable
@@ -442,10 +447,14 @@ fun BibleVaultTheme(
     if (!view.isInEditMode) {
         SideEffect {
             val window = (view.context as Activity).window
-            window.statusBarColor = colorScheme.background.toArgb()
-            window.navigationBarColor = colorScheme.surface.toArgb()
-            WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = !isDark
-            WindowCompat.getInsetsController(window, view).isAppearanceLightNavigationBars = !isDark
+            window.statusBarColor = Color.Transparent.toArgb()
+            window.navigationBarColor = Color.Transparent.toArgb()
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+                window.isNavigationBarContrastEnforced = true
+            }
+            val insetsController = WindowCompat.getInsetsController(window, view)
+            insetsController.isAppearanceLightStatusBars = !isDark
+            insetsController.isAppearanceLightNavigationBars = !isDark
         }
     }
 

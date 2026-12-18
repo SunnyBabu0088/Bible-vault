@@ -15,16 +15,25 @@ class AiOfflineException(
  * Thrown when device has internet connection, but the backend server hostname/DNS fails to resolve.
  */
 class AiBackendDnsException(
-    message: String = "BibleVault AI cannot reach the backend server. Please try again.",
+    message: String = "BibleNova AI cannot reach the backend server. Please try again.",
     cause: Throwable? = null
 ) : IOException(message, cause)
 
 /**
  * Backend Unreachable Exception
- * Thrown when the device is online but cannot connect to the BibleVault backend server.
+ * Thrown when the device is online but cannot connect to the BibleNova AI backend server.
  */
 class AiBackendUnreachableException(
-    message: String = "BibleVault AI cannot reach the backend server. Please try again.",
+    message: String = "BibleNova AI cannot reach the backend server. Please try again.",
+    cause: Throwable? = null
+) : IOException(message, cause)
+
+/**
+ * TLS/SSL Handshake & Certificate Exception
+ * Thrown when HTTPS/TLS handshake or certificate verification fails.
+ */
+class AiTlsException(
+    message: String = "Secure connection to BibleNova AI server failed. Please verify your system date/time or network.",
     cause: Throwable? = null
 ) : IOException(message, cause)
 
@@ -33,11 +42,11 @@ class AiBackendUnreachableException(
  * Thrown when the build is run without a configured production HTTPS backend URL.
  */
 class AiBackendNotConfiguredException(
-    message: String = "BibleVault AI is temporarily unavailable. Please try again."
+    message: String = "BibleNova AI is temporarily unavailable. Please try again."
 ) : IOException(message)
 
 class AiNetworkException(
-    message: String = "BibleVault AI cannot reach the backend server. Please try again.",
+    message: String = "BibleNova AI cannot reach the backend server. Please try again.",
     cause: Throwable? = null
 ) : IOException(message, cause)
 

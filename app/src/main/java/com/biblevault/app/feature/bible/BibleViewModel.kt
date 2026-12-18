@@ -9,15 +9,22 @@ import com.biblevault.app.domain.repository.BibleRepository
 import com.biblevault.app.domain.repository.BookmarkRepository
 import com.biblevault.app.domain.repository.HighlightRepository
 import com.biblevault.app.domain.repository.NoteRepository
+import com.biblevault.app.feature.bible.voice.BibleVoiceReader
+import com.biblevault.app.feature.bible.voice.VoiceReadingState
+import com.biblevault.app.feature.bible.voice.VoiceVerse
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import com.biblevault.app.domain.model.BibleSearchResult
 
 enum class BibleReaderState {
     LOADING, SELECT_TRANSLATION, SELECT_BOOK, SELECT_CHAPTER, READING, SEARCH, NOT_INSTALLED
@@ -27,7 +34,8 @@ enum class ReadingMode { KJV, TELUGU, BILINGUAL }
 data class BibleReaderDestination(
     val bookId: String,
     val chapterNumber: Int,
-    val targetVerseNumber: Int
+    val targetVerseNumber: Int,
+    val translationId: String? = null
 )
 
 @HiltViewModel
@@ -37,7 +45,8 @@ class BibleViewModel @Inject constructor(
     private val preferencesRepository: UserPreferencesRepository,
     private val bookmarkRepository: BookmarkRepository,
     private val highlightRepository: HighlightRepository,
-    private val noteRepository: NoteRepository
+    private val noteRepository: NoteRepository,
+    private val voiceReader: BibleVoiceReader
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(BibleReaderState.LOADING)
@@ -47,6 +56,9 @@ class BibleViewModel @Inject constructor(
     
     private val _verseHighlight = MutableStateFlow<BibleReaderDestination?>(null)
     val verseHighlight: StateFlow<BibleReaderDestination?> = _verseHighlight.asStateFlow()
+
+    // ── Voice Reading State Management ───────────────────────
+    val voiceReadingState: StateFlow<VoiceReadingState> = voiceReader.state
 
     private val _lastReadingPosition = MutableStateFlow<LastReadingPosition?>(null)
     val lastReadingPosition: StateFlow<LastReadingPosition?> = _lastReadingPosition.asStateFlow()
@@ -64,11 +76,19 @@ class BibleViewModel @Inject constructor(
     private val _readingMode = MutableStateFlow(ReadingMode.BILINGUAL)
     val readingMode: StateFlow<ReadingMode> = _readingMode.asStateFlow()
 
+    private var searchJob: Job? = null
+
     private val _searchQuery = MutableStateFlow("")
     val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
 
-    private val _searchResults = MutableStateFlow<List<Verse>>(emptyList())
-    val searchResults: StateFlow<List<Verse>> = _searchResults.asStateFlow()
+    private val _searchTranslationId = MutableStateFlow("KJV")
+    val searchTranslationId: StateFlow<String> = _searchTranslationId.asStateFlow()
+
+    private val _isSearching = MutableStateFlow(false)
+    val isSearching: StateFlow<Boolean> = _isSearching.asStateFlow()
+
+    private val _searchResults = MutableStateFlow<List<BibleSearchResult>>(emptyList())
+    val searchResults: StateFlow<List<BibleSearchResult>> = _searchResults.asStateFlow()
 
     private val _translations = MutableStateFlow<List<BibleTranslation>>(emptyList())
     val translations: StateFlow<List<BibleTranslation>> = _translations.asStateFlow()
@@ -106,6 +126,14 @@ class BibleViewModel @Inject constructor(
     private val _highlights = MutableStateFlow<List<Highlight>>(emptyList())
     val highlights: StateFlow<List<Highlight>> = _highlights.asStateFlow()
 
+    // In-memory tracking of dismissed metadata row (no-op: visibility is reactive per-chapter without permanent dismissal)
+    private val _dismissedBookMetadataIds = MutableStateFlow<Set<String>>(emptySet())
+    val dismissedBookMetadataIds: StateFlow<Set<String>> = _dismissedBookMetadataIds.asStateFlow()
+
+    fun dismissBookMetadata(bookId: String?, bookName: String? = null) {
+        // No-op: scrolling does not permanently disable the chapter 1 historical information feature
+    }
+
     init {
         viewModelScope.launch {
             preferencesRepository.lastReadMode.collect { modeStr ->
@@ -134,6 +162,11 @@ class BibleViewModel @Inject constructor(
         viewModelScope.launch {
             preferencesRepository.lastReadingPosition.collectLatest { pos ->
                 _lastReadingPosition.value = pos
+            }
+        }
+        voiceReader.onChapterCompleted = { bookId, finishedChapterNumber ->
+            viewModelScope.launch {
+                loadAndPlayNextChapter(bookId, finishedChapterNumber)
             }
         }
         checkAndSeed()
@@ -171,6 +204,7 @@ class BibleViewModel @Inject constructor(
     }
     
     fun setReadingMode(mode: ReadingMode) {
+        stopVoiceReading()
         _readingMode.value = mode
         viewModelScope.launch {
             preferencesRepository.saveReadingMode(mode.name)
@@ -194,6 +228,7 @@ class BibleViewModel @Inject constructor(
     }
 
     fun selectTranslation(translation: BibleTranslation) {
+        stopVoiceReading()
         _selectedTranslation.value = translation
         viewModelScope.launch {
             bibleRepository.getBooks().collect { bks ->
@@ -216,6 +251,7 @@ class BibleViewModel @Inject constructor(
     }
 
     fun selectBook(book: Book) {
+        stopVoiceReading()
         _selectedBook.value = book
         viewModelScope.launch {
             bibleRepository.getChapters(book.id).collect { chs ->
@@ -225,7 +261,10 @@ class BibleViewModel @Inject constructor(
         }
     }
 
-    fun selectChapter(chapter: Chapter) {
+    fun selectChapter(chapter: Chapter, stopVoice: Boolean = true) {
+        if (stopVoice) {
+            stopVoiceReading()
+        }
         _selectedChapter.value = chapter
         val transId = _selectedTranslation.value?.id ?: return
         val currentBook = _selectedBook.value
@@ -289,6 +328,7 @@ class BibleViewModel @Inject constructor(
     }
 
     fun goBackToBookSelection() {
+        stopVoiceReading()
         navigateToState(BibleReaderState.SELECT_BOOK)
     }
     
@@ -349,11 +389,41 @@ class BibleViewModel @Inject constructor(
     }
 
     fun openSearch() {
+        stopVoiceReading()
+        val currentLang = if (_readingMode.value == ReadingMode.TELUGU) "TELUGU" else "KJV"
+        _searchTranslationId.value = currentLang
         navigateToState(BibleReaderState.SEARCH)
+        if (_searchQuery.value.isNotBlank()) {
+            performSearch(_searchQuery.value, currentLang)
+        }
+    }
+
+    fun setSearchTranslation(translationId: String) {
+        if (_searchTranslationId.value != translationId) {
+            _searchTranslationId.value = translationId
+            if (_searchQuery.value.isNotBlank()) {
+                performSearch(_searchQuery.value, translationId)
+            }
+        }
     }
 
     fun jumpToVerse(destination: BibleReaderDestination) {
+        stopVoiceReading()
         viewModelScope.launch {
+            if (destination.translationId != null) {
+                val targetTrans = _translations.value.find { it.id == destination.translationId }
+                if (targetTrans != null) {
+                    _selectedTranslation.value = targetTrans
+                    if (destination.translationId == "TELUGU" && _readingMode.value == ReadingMode.KJV) {
+                        _readingMode.value = ReadingMode.TELUGU
+                        preferencesRepository.saveReadingMode(ReadingMode.TELUGU.name)
+                    } else if (destination.translationId == "KJV" && _readingMode.value == ReadingMode.TELUGU) {
+                        _readingMode.value = ReadingMode.KJV
+                        preferencesRepository.saveReadingMode(ReadingMode.KJV.name)
+                    }
+                }
+            }
+
             var bks = _books.value
             if (bks.isEmpty()) {
                 bks = bibleRepository.getBooks().first()
@@ -379,6 +449,7 @@ class BibleViewModel @Inject constructor(
     }
 
     fun goBack() {
+        stopVoiceReading()
         if (stateStack.isNotEmpty()) {
             val previousState = stateStack.removeLast()
             // In case the last state was the same as current (e.g., pushed by mistake), try again
@@ -408,16 +479,54 @@ class BibleViewModel @Inject constructor(
         }
     }
 
-
-    fun performSearch(query: String) {
+    fun performSearch(query: String, explicitTranslationId: String? = null) {
         _searchQuery.value = query
-        viewModelScope.launch {
-            if (query.isNotBlank()) {
-                bibleRepository.searchVerses(query).collect { results ->
-                    _searchResults.value = results
+        searchJob?.cancel()
+
+        val trimmed = query.trim()
+        if (trimmed.isBlank()) {
+            _searchResults.value = emptyList()
+            _isSearching.value = false
+            return
+        }
+
+        // Auto-detect Telugu Unicode script range (\u0C00..\u0C7F)
+        val hasTeluguChars = trimmed.any { it in '\u0C00'..'\u0C7F' }
+        val targetTrans = explicitTranslationId
+            ?: if (hasTeluguChars) "TELUGU"
+            else _searchTranslationId.value
+
+        _searchTranslationId.value = targetTrans
+        _isSearching.value = true
+
+        searchJob = viewModelScope.launch(Dispatchers.IO) {
+            delay(150) // Debounce rapid typing
+
+            var bks = _books.value
+            if (bks.isEmpty()) {
+                bks = bibleRepository.getBooks().first()
+                _books.value = bks
+            }
+            val booksMap = bks.associateBy { it.id }
+
+            bibleRepository.searchVerses(trimmed, targetTrans).collect { verseList ->
+                val mapped = verseList.map { verse ->
+                    val book = booksMap[verse.bookId]
+                    val localizedBookName = if (targetTrans == "TELUGU") {
+                        book?.teluguName ?: verse.bookId
+                    } else {
+                        book?.englishName ?: verse.bookId
+                    }
+                    BibleSearchResult(
+                        verse = verse,
+                        bookName = localizedBookName,
+                        referenceText = "$localizedBookName ${verse.chapterNumber}:${verse.verseNumber}",
+                        testament = book?.testament ?: "OT",
+                        translationId = targetTrans
+                    )
                 }
-            } else {
-                _searchResults.value = emptyList()
+                _searchResults.value = mapped
+                _isSearching.value = false
             }
         }
     }
@@ -477,5 +586,176 @@ class BibleViewModel @Inject constructor(
                 )
             }
         }
+    }
+
+    // ── Voice Reading Controls ──────────────────────────────────────
+
+    /**
+     * Start continuous scripture voice reading starting from the selected verse.
+     * Enforces strict automatic language rules:
+     * - KJV Mode -> English text only with English TTS voice
+     * - Telugu Mode -> Telugu text only with Telugu TTS voice
+     * - Parallel Mode -> Telugu text ONLY with Telugu TTS voice (never reads English in parallel)
+     */
+    fun startVoiceReading(selectedVerse: Verse) {
+        val currentBook = _selectedBook.value
+        val currentChapter = _selectedChapter.value
+        val bookId = currentBook?.id ?: selectedVerse.bookId
+        val chapterNumber = currentChapter?.number ?: selectedVerse.chapterNumber
+
+        val lang = when (_readingMode.value) {
+            ReadingMode.KJV -> "en"
+            ReadingMode.TELUGU -> "te"
+            ReadingMode.BILINGUAL -> "te" // Parallel Bible reads Telugu text ONLY
+        }
+        val translationId = if (_readingMode.value == ReadingMode.KJV) "KJV" else "TELUGU"
+        val bookDisplayName = if (lang == "te") {
+            currentBook?.teluguName?.takeIf { it.isNotBlank() } ?: currentBook?.englishName ?: bookId
+        } else {
+            currentBook?.englishName ?: bookId
+        }
+
+        viewModelScope.launch {
+            val voiceVerses = if (_readingMode.value == ReadingMode.BILINGUAL) {
+                var pList = _parallelVerses.value
+                if (pList.isEmpty() || pList.firstOrNull()?.chapterNumber != chapterNumber) {
+                    pList = bibleRepository.getParallelChapter(bookId, currentChapter?.id ?: selectedVerse.chapterId).firstOrNull() ?: emptyList()
+                    _parallelVerses.value = pList
+                }
+                pList.mapNotNull { pv ->
+                    val t = pv.teluguText?.trim().orEmpty()
+                    if (t.isNotBlank()) VoiceVerse(pv.bookId, pv.chapterNumber, pv.verseNumber, t) else null
+                }
+            } else {
+                var vList = _verses.value
+                if (vList.isEmpty() || vList.firstOrNull()?.chapterNumber != chapterNumber) {
+                    vList = bibleRepository.getVersesByChapter(currentChapter?.id ?: selectedVerse.chapterId, translationId).firstOrNull() ?: emptyList()
+                    _verses.value = vList
+                }
+                vList.mapNotNull { v ->
+                    if (v.text.isNotBlank()) VoiceVerse(v.bookId, v.chapterNumber, v.verseNumber, v.text) else null
+                }
+            }
+
+            if (voiceVerses.isNotEmpty()) {
+                voiceReader.startReading(
+                    bookId = bookId,
+                    chapterNumber = chapterNumber,
+                    bookDisplayName = bookDisplayName,
+                    language = lang,
+                    translationId = translationId,
+                    verses = voiceVerses,
+                    startVerseNumber = selectedVerse.verseNumber
+                )
+            }
+        }
+    }
+
+    /**
+     * Automatically loads and proceeds to reading the subsequent chapter in the current book
+     * when the final verse of the active chapter completes.
+     */
+    private suspend fun loadAndPlayNextChapter(bookId: String, finishedChapterNumber: Int) {
+        val currentBook = _selectedBook.value ?: return
+        val allChapters = _chapters.value
+        val currentIndex = allChapters.indexOfFirst { it.number == finishedChapterNumber }
+
+        if (currentIndex != -1 && currentIndex < allChapters.size - 1) {
+            val nextChapter = allChapters[currentIndex + 1]
+            _selectedChapter.value = nextChapter
+
+            val lang = when (_readingMode.value) {
+                ReadingMode.KJV -> "en"
+                ReadingMode.TELUGU -> "te"
+                ReadingMode.BILINGUAL -> "te"
+            }
+            val translationId = if (_readingMode.value == ReadingMode.KJV) "KJV" else "TELUGU"
+            val bookDisplayName = if (lang == "te") {
+                currentBook.teluguName.takeIf { it.isNotBlank() } ?: currentBook.englishName
+            } else {
+                currentBook.englishName
+            }
+
+            val voiceVerses = if (_readingMode.value == ReadingMode.BILINGUAL) {
+                val pList = bibleRepository.getParallelChapter(currentBook.id, nextChapter.id).firstOrNull() ?: emptyList()
+                _parallelVerses.value = pList
+                pList.mapNotNull { pv ->
+                    val t = pv.teluguText?.trim().orEmpty()
+                    if (t.isNotBlank()) VoiceVerse(pv.bookId, pv.chapterNumber, pv.verseNumber, t) else null
+                }
+            } else {
+                val vList = bibleRepository.getVersesByChapter(nextChapter.id, translationId).firstOrNull() ?: emptyList()
+                _verses.value = vList
+                vList.mapNotNull { v ->
+                    if (v.text.isNotBlank()) VoiceVerse(v.bookId, v.chapterNumber, v.verseNumber, v.text) else null
+                }
+            }
+
+            if (voiceVerses.isNotEmpty()) {
+                preferencesRepository.saveReadingProgress(
+                    mode = _readingMode.value.name,
+                    bookId = currentBook.id,
+                    bookName = bookDisplayName,
+                    chapterId = nextChapter.id,
+                    chapterNumber = nextChapter.number,
+                    verseNumber = 1
+                )
+                voiceReader.startReading(
+                    bookId = currentBook.id,
+                    chapterNumber = nextChapter.number,
+                    bookDisplayName = bookDisplayName,
+                    language = lang,
+                    translationId = translationId,
+                    verses = voiceVerses,
+                    startVerseNumber = 1
+                )
+            } else {
+                stopVoiceReading()
+            }
+        } else {
+            // End of book reached: stop reading smoothly
+            stopVoiceReading()
+        }
+    }
+
+    fun nextVoiceVerse() {
+        voiceReader.next()
+    }
+
+    fun previousVoiceVerse() {
+        voiceReader.previous()
+    }
+
+    fun pauseVoiceReading() {
+        voiceReader.pause()
+    }
+
+    fun resumeVoiceReading() {
+        voiceReader.resume()
+    }
+
+    fun stopVoiceReading() {
+        voiceReader.stop()
+    }
+
+    fun seekToVoiceVerse(verseNumber: Int) {
+        voiceReader.seekToVerse(verseNumber)
+    }
+
+    fun clearVoiceError() {
+        voiceReader.clearError()
+    }
+
+    fun openTtsSettings(context: android.content.Context) {
+        voiceReader.openTtsSettings(context)
+    }
+
+    fun isLanguageAvailable(language: String): Boolean {
+        return voiceReader.isLanguageAvailable(language)
+    }
+
+    override fun onCleared() {
+        super.onCleared()
+        voiceReader.release()
     }
 }

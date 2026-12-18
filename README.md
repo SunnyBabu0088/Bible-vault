@@ -1,7 +1,7 @@
-# BibleVault
+# BibleNova AI
 > **Personal Bible Study & AI Assistant**
 
-BibleVault is a modern, privacy-focused, and intelligent personal Bible study platform. Built as a high-performance native Android application paired with a robust AI-powered backend, BibleVault empowers believers, students, and scholars to read scripture, explore cross-references, track reading journeys, take rich study notes, and ask deep theological questions backed by Scripture-grounded AI models.
+BibleNova AI is a modern, privacy-focused, and intelligent personal Bible study platform. Built as a high-performance native Android application paired with a robust AI-powered backend, BibleNova AI empowers believers, students, and scholars to read scripture, explore cross-references, track reading journeys, take rich study notes, and ask deep theological questions backed by Scripture-grounded AI models.
 
 ---
 

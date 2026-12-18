@@ -87,7 +87,8 @@ class RealAiRepositoryImpl @Inject constructor(
         contextChapter: Int?,
         contextVerse: Int?,
         contextTranslation: String?,
-        contextVerseText: String?
+        contextVerseText: String?,
+        language: String?
     ): Flow<AiMessage> = flow {
         // 1. Save user message locally first for conversation history
         val msgId = clientMessageId ?: UUID.randomUUID().toString()
@@ -124,15 +125,18 @@ class RealAiRepositoryImpl @Inject constructor(
                 chapterNumber = contextChapter,
                 verseNumber = contextVerse,
                 translation = contextTranslation,
-                verseText = contextVerseText
+                verseText = contextVerseText,
+                language = language
             )
         } else null
 
         val request = AiChatRequestDto(
             conversationId = conversationId,
             message = content,
+            clientMessageId = msgId,
             bibleContext = bibleContext,
-            history = historyList
+            history = historyList,
+            language = language
         )
 
         // 4. Send request to backend
@@ -162,6 +166,7 @@ class RealAiRepositoryImpl @Inject constructor(
         val request = AiChatRequestDto(
             conversationId = conversationId,
             message = lastUserMsg.content,
+            clientMessageId = lastUserMsg.id,
             bibleContext = null,
             history = historyList
         )
@@ -183,7 +188,7 @@ class RealAiRepositoryImpl @Inject constructor(
             if (BuildConfig.DEBUG) {
                 android.util.Log.e("BibleVaultNetDiag", "Backend URL is not configured or fails security validation.")
             }
-            throw AiBackendNotConfiguredException()
+            throw AiBackendNotConfiguredException("Production backend URL is not configured.")
         }
 
         if (BuildConfig.DEBUG) {
@@ -197,62 +202,66 @@ class RealAiRepositoryImpl @Inject constructor(
             aiApiService.sendMessage(request)
         } catch (e: ConnectException) {
             val latency = System.currentTimeMillis() - startTime
-            if (BuildConfig.DEBUG) {
-                android.util.Log.w("BibleVaultNetDiag", "Backend reachable: false, Response latency: ${latency}ms")
-            }
+            android.util.Log.w("BibleVaultNetDiag", "[AI] Host: ${apiConfiguration.host} | ConnectException (${latency}ms): ${e.message}")
             throw AiBackendUnreachableException(
-                "BibleVault AI is temporarily unavailable. Please try again.",
+                "Unable to reach server (${apiConfiguration.host}). The server may be waking up. Please tap Retry.",
                 cause = e
             )
         } catch (e: SocketTimeoutException) {
             val latency = System.currentTimeMillis() - startTime
             if (e.message?.contains("failed to connect", ignoreCase = true) == true) {
-                if (BuildConfig.DEBUG) {
-                    android.util.Log.w("BibleVaultNetDiag", "Backend reachable: false, Response latency: ${latency}ms")
-                }
+                android.util.Log.w("BibleVaultNetDiag", "[AI] Host: ${apiConfiguration.host} | Connection timeout (${latency}ms)")
                 throw AiBackendUnreachableException(
-                    "BibleVault AI is temporarily unavailable. Please try again.",
+                    "Connection timed out (${latency}ms). The server may be warming up. Please tap Retry.",
                     cause = e
                 )
             } else {
-                if (BuildConfig.DEBUG) {
-                    android.util.Log.w("BibleVaultNetDiag", "Backend reachable: true, Response latency: ${latency}ms")
-                }
-                throw AiTimeoutException("The BibleVault server is taking too long to respond.")
+                android.util.Log.w("BibleVaultNetDiag", "[AI] Host: ${apiConfiguration.host} | Read timeout (${latency}ms)")
+                throw AiTimeoutException("Server response timeout (${latency}ms). Please tap Retry.")
             }
+        } catch (e: javax.net.ssl.SSLException) {
+            val latency = System.currentTimeMillis() - startTime
+            android.util.Log.w("BibleVaultNetDiag", "[AI] Host: ${apiConfiguration.host} | TLS Handshake Failure (${latency}ms): ${e.message}")
+            throw com.biblevault.app.domain.model.AiTlsException(
+                "Secure HTTPS connection could not be established. Please check system date/time or network.",
+                cause = e
+            )
         } catch (e: UnknownHostException) {
             val latency = System.currentTimeMillis() - startTime
             if (!networkHelper.isOnline()) {
-                throw AiOfflineException("Check your internet connection and try again.")
+                throw AiOfflineException("No internet connection.")
             } else {
-                if (BuildConfig.DEBUG) {
-                    android.util.Log.w("BibleVaultNetDiag", "Backend DNS resolved: false, Backend reachable: false, Response latency: ${latency}ms")
-                }
-                throw AiBackendDnsException("BibleVault AI is temporarily unavailable. Please try again.", cause = e)
+                android.util.Log.w("BibleVaultNetDiag", "[AI] Host: ${apiConfiguration.host} | DNS Resolution Failed (${latency}ms)")
+                throw AiBackendDnsException("DNS failed: can't resolve ${apiConfiguration.host}", cause = e)
             }
         } catch (e: Exception) {
             val latency = System.currentTimeMillis() - startTime
             if (!networkHelper.isOnline()) {
-                throw AiOfflineException("Check your internet connection and try again.")
+                throw AiOfflineException("No internet connection.")
             } else {
-                if (BuildConfig.DEBUG) {
-                    android.util.Log.w("BibleVaultNetDiag", "Backend reachable: false, Response latency: ${latency}ms")
-                }
-                throw AiBackendUnreachableException("BibleVault AI is temporarily unavailable. Please try again.", cause = e)
+                android.util.Log.w("BibleVaultNetDiag", "[AI] Host: ${apiConfiguration.host} | Network Error (${latency}ms): ${e.javaClass.simpleName} - ${e.message}")
+                throw AiBackendUnreachableException("Network error: ${e.javaClass.simpleName} (${latency}ms)", cause = e)
             }
         }
 
         val latency = System.currentTimeMillis() - startTime
-        if (BuildConfig.DEBUG) {
-            android.util.Log.d("BibleVaultNetDiag", "Backend reachable: true, Health status: ${response.code()}, Response latency: ${latency}ms")
-        }
+        val body = response.body()
 
-        if (!response.isSuccessful || response.body() == null) {
+        // Safe debug logging (no secrets or sensitive message bodies)
+        android.util.Log.d(
+            "BibleVaultAI",
+            "[AI] Production API host: ${apiConfiguration.host} | Endpoint: /api/ai/chat | HTTP status: ${response.code()} | Provider: ${body?.provider ?: "unknown"} | Latency: ${latency}ms"
+        )
+
+        if (!response.isSuccessful || body == null) {
             val errorBody = response.errorBody()?.string()
             throwMappedException(response.code(), errorBody)
         }
 
-        val body = response.body()!!
+        val replyText = body.resolvedText.ifBlank {
+            throw AiResponseException("Bible AI returned an empty response.")
+        }
+
         val domainRefs = body.references?.map {
             BibleReference(
                 bookId = it.bookId,
@@ -266,7 +275,7 @@ class RealAiRepositoryImpl @Inject constructor(
             id = body.id ?: UUID.randomUUID().toString(),
             conversationId = conversationId,
             role = "assistant",
-            content = body.reply,
+            content = replyText,
             referencesJson = gson.toJson(domainRefs),
             createdAt = System.currentTimeMillis()
         )
@@ -309,11 +318,13 @@ class RealAiRepositoryImpl @Inject constructor(
             httpCode == 429 || errorCode == "AI_RATE_LIMIT" || errorCode == "RATE_LIMIT_ERROR" ->
                 AiRateLimitException(errorMessage.ifBlank { "Please wait a moment and try again." })
             httpCode == 408 || httpCode == 504 || errorCode == "BACKEND_TIMEOUT" || errorCode == "TIMEOUT" ->
-                AiTimeoutException(errorMessage.ifBlank { "The BibleVault server is taking too long to respond." })
+                AiTimeoutException(errorMessage.ifBlank { "Server timeout (HTTP $httpCode)." })
             httpCode == 500 || errorCode == "INTERNAL_SERVER_ERROR" ->
-                AiServerException(errorMessage.ifBlank { "BibleVault AI is temporarily unavailable." })
+                AiServerException(errorMessage.ifBlank { "Server error (HTTP 500)." })
+            httpCode == 502 ->
+                AiBackendUnreachableException(errorMessage.ifBlank { "The BibleNova AI server is warming up (HTTP 502). Please tap Retry." })
             httpCode == 503 || errorCode == "AI_PROVIDER_ERROR" || errorCode == "AI_PROVIDER_BUSY" || errorCode == "AI_SERVICE_ERROR" ->
-                AiProviderException(errorMessage.ifBlank { "BibleVault AI is temporarily unavailable." })
+                AiProviderException(errorMessage.ifBlank { "AI provider error (HTTP 503). Keys may be overloaded." })
             errorCode == "SAFETY_BLOCKED" ->
                 AiSafetyBlockedException(errorMessage.ifBlank { "This question was filtered by safety policies. Please try rephrasing." })
             errorCode == "AI_CONFIGURATION_ERROR" ->
