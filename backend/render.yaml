@@ -78,6 +78,12 @@ services:
       - key: AI_QUEUE_TIMEOUT_MS
         value: "30000"
 
+      # ── Google Play Billing Verification (AndroidPublisher v3) ───────────────
+      - key: GOOGLE_PLAY_PACKAGE_NAME
+        value: com.biblevault.app
+      - key: GOOGLE_PLAY_SERVICE_ACCOUNT_KEY
+        sync: false
+
       # ── Security ──────────────────────────────────────────────────────────────
       # Set REQUIRE_AUTH=true and configure Firebase when production auth is required
       - key: REQUIRE_APP_CHECK

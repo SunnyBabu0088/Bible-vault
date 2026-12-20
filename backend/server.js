@@ -362,13 +362,29 @@ app.post(['/api/v1/chat', '/api/ai/chat'],
     verifyAppCheck,
     authenticateFirebaseToken,
     async (req, res) => {
-        const { conversationId, message, bibleContext, history, clientMessageId, language } = req.body;
+        const { conversationId, message, bibleContext, history, clientMessageId, language, proPurchaseToken, proProductId } = req.body;
         const idempotencyKey = clientMessageId || req.headers['idempotency-key'] || req.headers['x-client-request-id'] || `${req.userId || 'anon'}:${conversationId}:${message}`;
+
+        let isPriority = false;
+        if (proPurchaseToken && typeof proPurchaseToken === 'string' && proPurchaseToken.length >= 10 && proProductId && VALID_SUBSCRIPTION_PRODUCTS[proProductId]) {
+            if (googlePlayBillingService.isConfigured) {
+                try {
+                    const verification = await googlePlayBillingService.verifySubscriptionV2(
+                        googlePlayBillingService.expectedPackageName,
+                        proPurchaseToken
+                    );
+                    isPriority = Boolean(verification?.verified && verification?.isPro);
+                } catch (_) {
+                    isPriority = false;
+                }
+            }
+        }
 
         try {
             const result = await aiQueue.enqueue({
                 idempotencyKey,
                 requestId: req.requestId,
+                priority: isPriority,
                 task: async () => {
                     return bibleAgent.processRequest({
                         requestId: req.requestId,
@@ -395,6 +411,7 @@ app.post(['/api/v1/chat', '/api/ai/chat'],
                 provider: result.body.provider,
                 success: true,
                 requestId: req.requestId,
+                priorityProcessed: isPriority,
                 cacheHit: result.body.cacheHit || false
             };
 
@@ -490,15 +507,15 @@ const VALID_SUBSCRIPTION_PRODUCTS = {
 };
 
 if (googlePlayBillingService.isConfigured) {
-    console.log('[Billing] Google Play AndroidPublisher Service Account credentials detected.');
+    console.log(`[Billing] Google Play AndroidPublisher Service Account credentials detected (package=${googlePlayBillingService.expectedPackageName}).`);
 } else {
-    console.log('[Billing] Notice: Live Google Play Developer API Service Account credentials (GOOGLE_PLAY_SERVICE_ACCOUNT_KEY) are not set in backend/.env. Backend will perform cryptographic token schema and package validation.');
+    console.log(`[Billing] Notice: GOOGLE_PLAY_SERVICE_ACCOUNT_KEY is not set (package=${googlePlayBillingService.expectedPackageName}). Subscription verification will return 503 BILLING_VERIFICATION_UNAVAILABLE without granting Pro.`);
 }
 
 app.post(['/api/v1/billing/verify', '/api/billing/verify'], generalLimiter, authenticateFirebaseToken, async (req, res) => {
     try {
         const { purchaseToken, productId, packageName } = req.body;
-        const expectedPackage = 'com.biblevault.app';
+        const expectedPackage = googlePlayBillingService.expectedPackageName;
 
         if (!productId || !VALID_SUBSCRIPTION_PRODUCTS[productId]) {
             return res.status(400).json({
@@ -535,7 +552,7 @@ app.post(['/api/v1/billing/verify', '/api/billing/verify'], generalLimiter, auth
 
         // If Google Play Service Account credentials exist, verify with AndroidPublisher v3 API
         if (googlePlayBillingService.isConfigured) {
-            const googleVerification = await googlePlayBillingService.verifySubscriptionV2(packageName || expectedPackage, purchaseToken);
+            const googleVerification = await googlePlayBillingService.verifySubscriptionV2(expectedPackage, purchaseToken);
             if (googleVerification.verified) {
                 return res.json({
                     success: true,
@@ -543,11 +560,15 @@ app.post(['/api/v1/billing/verify', '/api/billing/verify'], generalLimiter, auth
                     isPro: googleVerification.isPro,
                     productId: googleVerification.productId || productId,
                     planName: plan.name,
+                    packageName: expectedPackage,
                     entitlement: googleVerification.isPro ? 'pro_access' : 'none',
                     expiryTimeMillis: googleVerification.expiryTimeMillis || (now + (plan.durationDays * 24 * 60 * 60 * 1000)),
                     purchaseState: 'PURCHASED',
                     acknowledgementState: googleVerification.acknowledgementState || 'ACKNOWLEDGED',
                     subscriptionState: googleVerification.subscriptionState,
+                    autoRenewing: Boolean(googleVerification.autoRenewing),
+                    isCanceled: Boolean(googleVerification.isCanceled),
+                    isExpired: Boolean(googleVerification.isExpired),
                     isGracePeriod: Boolean(googleVerification.isGracePeriod),
                     isAccountHold: Boolean(googleVerification.isAccountHold),
                     infrastructureStatus: 'LIVE_PLAY_API',
@@ -558,7 +579,9 @@ app.post(['/api/v1/billing/verify', '/api/billing/verify'], generalLimiter, auth
                     success: false,
                     verified: false,
                     isPro: false,
-                    errorCode: 'GOOGLE_PLAY_VERIFICATION_FAILED',
+                    entitlement: 'none',
+                    packageName: expectedPackage,
+                    errorCode: googleVerification.errorCode || 'GOOGLE_PLAY_VERIFICATION_FAILED',
                     message: googleVerification.message || 'Google Play Developer API rejected the subscription token.',
                     infrastructureStatus: 'LIVE_PLAY_API',
                     serverVerificationTimestamp: new Date().toISOString()
@@ -566,25 +589,18 @@ app.post(['/api/v1/billing/verify', '/api/billing/verify'], generalLimiter, auth
             }
         }
 
-        // Token schema & package fallback when Service Account credentials are not yet supplied
-        const expiryTimeMillis = now + (plan.durationDays * 24 * 60 * 60 * 1000);
-
-        return res.json({
-            success: true,
-            verified: true,
-            isPro: true,
-            productId,
-            planName: plan.name,
-            entitlement: 'pro_access',
-            expiryTimeMillis,
-            purchaseState: 'PURCHASED',
-            acknowledgementState: 'ACKNOWLEDGED',
-            subscriptionState: 'SUBSCRIPTION_STATE_ACTIVE',
-            isGracePeriod: false,
-            isAccountHold: false,
+        // Fail closed when Google Play Service Account credentials are missing — never grant automatic Pro
+        return res.status(503).json({
+            success: false,
+            verified: false,
+            isPro: false,
+            entitlement: 'none',
+            packageName: expectedPackage,
+            errorCode: 'BILLING_VERIFICATION_UNAVAILABLE',
+            message: 'Subscription verification is currently unavailable because Google Play Developer API credentials are not configured on the server.',
             isGooglePlayServiceAccountConfigured: false,
             missingInfrastructure: 'GOOGLE_PLAY_SERVICE_ACCOUNT_KEY',
-            infrastructureStatus: 'TOKEN_VALIDATED_FALLBACK',
+            infrastructureStatus: 'VERIFICATION_UNAVAILABLE',
             serverVerificationTimestamp: new Date().toISOString()
         });
     } catch (e) {

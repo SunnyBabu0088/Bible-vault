@@ -52,7 +52,7 @@ class AIQueue {
      * @param {Function} params.task - Async function returning the AI response
      * @returns {Promise<any>}
      */
-    async enqueue({ idempotencyKey, requestId, task }) {
+    async enqueue({ idempotencyKey, requestId, priority = false, task }) {
         if (this.isShuttingDown) {
             const err = new Error('Service is shutting down');
             err.statusCode = 503;
@@ -92,6 +92,7 @@ class AIQueue {
             const job = {
                 idempotencyKey,
                 requestId,
+                priority: Boolean(priority),
                 task,
                 resolve,
                 reject,
@@ -113,7 +114,16 @@ class AIQueue {
                 }
             }, this.queueTimeoutMs);
 
-            this.queue.push(job);
+            if (job.priority) {
+                const firstStandardIndex = this.queue.findIndex((queued) => !queued.priority);
+                if (firstStandardIndex === -1) {
+                    this.queue.push(job);
+                } else {
+                    this.queue.splice(firstStandardIndex, 0, job);
+                }
+            } else {
+                this.queue.push(job);
+            }
             this.metrics.totalEnqueued++;
 
             this.dispatch();

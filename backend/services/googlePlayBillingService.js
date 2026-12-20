@@ -2,6 +2,8 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 
+const CANONICAL_PACKAGE_NAME = 'com.biblevault.app';
+
 /**
  * Google Play Developer API (AndroidPublisher v3) Subscription Verifier
  * 
@@ -14,6 +16,7 @@ class GooglePlayBillingService {
         this.cachedAccessToken = null;
         this.tokenExpiry = 0;
         this.isConfigured = false;
+        this.expectedPackageName = CANONICAL_PACKAGE_NAME;
 
         this.initCredentials();
     }
@@ -121,14 +124,29 @@ class GooglePlayBillingService {
         if (!this.isConfigured) {
             return {
                 isConfigured: false,
+                verified: false,
+                isPro: false,
+                errorCode: 'BILLING_VERIFICATION_UNAVAILABLE',
                 missingInfrastructure: 'GOOGLE_PLAY_SERVICE_ACCOUNT_KEY',
-                message: 'Backend lacks Google Play Developer API Service Account credentials. Set GOOGLE_PLAY_SERVICE_ACCOUNT_KEY in backend/.env to enable live AndroidPublisher API calls.'
+                packageName: this.expectedPackageName,
+                message: 'Google Play billing verification is currently unavailable because GOOGLE_PLAY_SERVICE_ACCOUNT_KEY is not configured on the server.'
+            };
+        }
+
+        const resolvedPackage = (packageName || this.expectedPackageName).trim();
+        if (resolvedPackage !== this.expectedPackageName) {
+            return {
+                isConfigured: true,
+                verified: false,
+                isPro: false,
+                errorCode: 'PACKAGE_MISMATCH',
+                message: `Package name mismatch. Expected '${this.expectedPackageName}', received '${resolvedPackage}'.`
             };
         }
 
         try {
             const accessToken = await this.getAccessToken();
-            const url = `https://androidpublisher.googleapis.com/androidpublisher/v3/applications/${encodeURIComponent(packageName)}/purchases/subscriptionsv2/tokens/${encodeURIComponent(purchaseToken)}`;
+            const url = `https://androidpublisher.googleapis.com/androidpublisher/v3/applications/${encodeURIComponent(this.expectedPackageName)}/purchases/subscriptionsv2/tokens/${encodeURIComponent(purchaseToken)}`;
 
             const response = await fetch(url, {
                 method: 'GET',
@@ -170,9 +188,16 @@ class GooglePlayBillingService {
             const isAccountHold = subState === 'SUBSCRIPTION_STATE_ON_HOLD' || subState === 5;
             const isCanceled = subState === 'SUBSCRIPTION_STATE_CANCELED' || subState === 6;
             const isExpired = subState === 'SUBSCRIPTION_STATE_EXPIRED' || subState === 7;
+            const autoRenewing = typeof lineItem?.autoRenewingPlan?.autoRenewEnabled === 'boolean'
+                ? lineItem.autoRenewingPlan.autoRenewEnabled
+                : !isCanceled && !isExpired;
+            const hasUnexpiredTerm = Boolean(expiryTimeMillis && expiryTimeMillis > Date.now());
 
-            // In grace period, Google Play policy allows temporary continued access while payment retries
-            const isEntitledToPro = isActive || (isGracePeriod && expiryTimeMillis && expiryTimeMillis > Date.now());
+            // Active, in grace period before expiry, or canceled but still within paid billing period retain Pro access
+            const isEntitledToPro =
+                isActive ||
+                (isGracePeriod && hasUnexpiredTerm) ||
+                (isCanceled && hasUnexpiredTerm);
 
             return {
                 isConfigured: true,
@@ -180,6 +205,7 @@ class GooglePlayBillingService {
                 isPro: isEntitledToPro,
                 productId,
                 subscriptionState: subState,
+                autoRenewing,
                 isGracePeriod,
                 isAccountHold,
                 isCanceled,

@@ -61,6 +61,12 @@ const deepseekKeys = extractKeyPool('DEEPSEEK_API_KEY', 'DEEPSEEK_API_KEY');
 const groqKeys = extractKeyPool('GROQ_API_KEY', 'GROQ_API_KEY');
 const aqKeys = extractKeyPool('AQ_API_KEY', 'AQ_API_KEY');
 
+const CANONICAL_GOOGLE_PLAY_PACKAGE = 'com.biblevault.app';
+const rawConfiguredPlayPackage = (process.env.GOOGLE_PLAY_PACKAGE_NAME || '').trim();
+if (rawConfiguredPlayPackage && rawConfiguredPlayPackage !== CANONICAL_GOOGLE_PLAY_PACKAGE) {
+    console.warn(`[Config] Overriding mismatched GOOGLE_PLAY_PACKAGE_NAME='${rawConfiguredPlayPackage}' with '${CANONICAL_GOOGLE_PLAY_PACKAGE}' to match Android applicationId.`);
+}
+
 const config = {
     port: parseInt(process.env.PORT, 10) || 3000,
     host: process.env.HOST || '0.0.0.0',
@@ -100,6 +106,7 @@ const config = {
     requireAppCheck: process.env.REQUIRE_APP_CHECK === 'true',
     requireAuth: process.env.REQUIRE_AUTH === 'true',
     firebaseProjectId: process.env.FIREBASE_PROJECT_ID || '',
+    googlePlayPackageName: CANONICAL_GOOGLE_PLAY_PACKAGE,
     allowedOrigins: (process.env.ALLOWED_ORIGINS || '')
         .split(',')
         .map(s => s.trim())
@@ -168,7 +175,8 @@ function getDiagnostics() {
         aiMaxConcurrentRequests: config.aiMaxConcurrentRequests,
         aiRpmLimit: config.aiRpmLimit,
         requireAppCheck: config.requireAppCheck,
-        requireAuth: config.requireAuth
+        requireAuth: config.requireAuth,
+        googlePlayPackageName: config.googlePlayPackageName
     };
 }
 

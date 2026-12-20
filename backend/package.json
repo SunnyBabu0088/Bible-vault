@@ -3,6 +3,9 @@
   "version": "1.0.0",
   "description": "BibleVault AI Backend - Secure Gemini API proxy with Bible retrieval",
   "main": "server.js",
+  "engines": {
+    "node": ">=22.0.0"
+  },
   "scripts": {
     "start": "node server.js",
     "dev": "node server.js"
