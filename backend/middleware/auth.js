@@ -20,9 +20,18 @@ function initFirebase() {
         const apps = Array.isArray(admin.apps) ? admin.apps : [];
         if (apps.length === 0) {
             const serviceAccountPath = process.env.FIREBASE_SERVICE_ACCOUNT_PATH;
+            const serviceAccountJson = process.env.FIREBASE_SERVICE_ACCOUNT_JSON || process.env.FIREBASE_SERVICE_ACCOUNT_KEY;
             const projectId = process.env.FIREBASE_PROJECT_ID;
 
-            if (serviceAccountPath) {
+            if (serviceAccountJson && serviceAccountJson.trim().startsWith('{')) {
+                const serviceAccount = JSON.parse(serviceAccountJson);
+                admin.initializeApp({
+                    credential: admin.credential.cert(serviceAccount),
+                    projectId: serviceAccount.project_id || projectId
+                });
+                firebaseInitialized = true;
+                console.log('[Firebase] Initialized with inline Service Account credentials');
+            } else if (serviceAccountPath) {
                 const serviceAccount = require(serviceAccountPath);
                 admin.initializeApp({
                     credential: admin.credential.cert(serviceAccount),

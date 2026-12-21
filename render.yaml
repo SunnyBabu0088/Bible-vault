@@ -78,6 +78,26 @@ services:
       - key: AI_QUEUE_TIMEOUT_MS
         value: "30000"
 
+      # ── Daily AI Quota & AdMob Rewarded SSV ──────────────────────────────────
+      - key: FREE_DAILY_AI_LIMIT
+        value: "3"
+      - key: PRO_DAILY_AI_LIMIT
+        value: "30"
+      - key: AI_DAILY_LIMIT
+        value: "200"
+      - key: ADMOB_SSV_ENABLED
+        value: "true"
+      - key: ADMOB_REWARDED_UNIT_ID
+        value: ca-app-pub-7053398139042366/3035696483
+      - key: QUOTA_STORE
+        value: auto
+
+      # ── Firebase Auth & Durable Firestore Quota Storage ───────────────────────
+      - key: FIREBASE_PROJECT_ID
+        sync: false
+      - key: FIREBASE_SERVICE_ACCOUNT_PATH
+        sync: false
+
       # ── Google Play Billing Verification (AndroidPublisher v3) ───────────────
       - key: GOOGLE_PLAY_PACKAGE_NAME
         value: com.biblevault.app

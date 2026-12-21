@@ -97,9 +97,13 @@ async function runTests() {
             passed++;
         }
 
-        // 2b. /api/ai/chat must NOT grant priority AI processing when service account credentials are missing
+        // 2b. /api/ai/chat must NOT grant priority AI or bypass Free SSV gate when service account credentials are missing
         const origEnqueue = require('./server').aiQueue.enqueue;
+        const origSsvConfigured = require('./server').admobSsvService.isConfigured.bind(require('./server').admobSsvService);
+        const origReserve = require('./server').dailyQuotaService.reserveQuota.bind(require('./server').dailyQuotaService);
+        const origCommit = require('./server').dailyQuotaService.commitQuota.bind(require('./server').dailyQuotaService);
         let capturedPriority = null;
+        let capturedTier = null;
         require('./server').aiQueue.enqueue = async (opts) => {
             capturedPriority = opts.priority;
             return {
@@ -108,18 +112,51 @@ async function runTests() {
             };
         };
         try {
+            // Without SSV configured, fake Pro token MUST fail closed with 503 REWARD_VERIFICATION_UNAVAILABLE
+            const unverifiedRes = await postJson(port, '/api/ai/chat', {
+                conversationId: 'c1',
+                message: 'Explain John 3:16',
+                isPro: true,
+                tier: 'PRO',
+                proPurchaseToken: 'fake-pro-token-123456',
+                proProductId: 'biblenova_pro_monthly'
+            });
+            assert.strictEqual(unverifiedRes.status, 503, 'Fake Pro must NOT bypass Free SSV gate when Play & SSV credentials are missing');
+            assert.strictEqual(unverifiedRes.body.errorCode, 'REWARD_VERIFICATION_UNAVAILABLE');
+            passed++;
+
+            // Even with a stubbed reward reservation, fake Pro flags & token MUST resolve strictly to FREE tier
+            require('./server').dailyQuotaService.reserveQuota = async (args) => {
+                capturedTier = args.tier;
+                return {
+                    alreadyCompleted: false,
+                    reservationId: 'stub-res-1',
+                    tier: args.tier,
+                    quota: { tier: args.tier, limit: 3, used: 0, reserved: 1, remaining: 2 }
+                };
+            };
+            require('./server').dailyQuotaService.commitQuota = async () => ({
+                tier: 'FREE', limit: 3, used: 1, reserved: 0, remaining: 2
+            });
             const chatRes = await postJson(port, '/api/ai/chat', {
                 conversationId: 'c1',
                 message: 'Explain John 3:16',
+                isPro: true,
+                tier: 'PRO',
                 proPurchaseToken: 'fake-pro-token-123456',
                 proProductId: 'biblenova_pro_monthly'
             });
             assert.strictEqual(chatRes.status, 200);
+            assert.strictEqual(capturedTier, 'FREE', 'Client-supplied Pro flags must never override verified tier');
             assert.strictEqual(capturedPriority, false, 'Priority AI must fail closed when Google Play credentials are missing');
             assert.strictEqual(chatRes.body.priorityProcessed, false);
+            assert.strictEqual(chatRes.body.quota.limit, 3);
             passed++;
         } finally {
             require('./server').aiQueue.enqueue = origEnqueue;
+            require('./server').admobSsvService.isConfigured = origSsvConfigured;
+            require('./server').dailyQuotaService.reserveQuota = origReserve;
+            require('./server').dailyQuotaService.commitQuota = origCommit;
         }
 
         // 3. Mocked AndroidPublisher URL check to verify package name passed to Google Play API

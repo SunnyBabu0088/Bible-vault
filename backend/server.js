@@ -29,6 +29,7 @@ const cors = require('cors');
 const helmet = require('helmet');
 const { v4: uuidv4 } = require('uuid');
 
+const admin = require('firebase-admin');
 const { config, validateConfig, getDiagnostics } = require('./config');
 const { AIProviderRouter } = require('./services/aiRouter');
 const { BibleSearchService } = require('./services/bibleSearch');
@@ -36,8 +37,10 @@ const { BibleAgent } = require('./services/bibleAgent');
 const { AIQueue } = require('./services/aiQueue');
 const { AICache } = require('./services/aiCache');
 const { aiMetrics } = require('./services/aiMetrics');
+const { AdMobSsvService } = require('./services/admobSsvService');
+const { DailyQuotaService, QuotaError } = require('./services/dailyQuotaService');
 const { authenticateFirebaseToken, verifyAppCheck, isFirebaseInitialized, deleteFirebaseUser } = require('./middleware/auth');
-const { generalLimiter, aiLimiter } = require('./middleware/rateLimiters');
+const { generalLimiter, aiLimiter, rewardIntentLimiter } = require('./middleware/rateLimiters');
 
 const app = express();
 const PORT = config.port;
@@ -83,7 +86,9 @@ const corsOptions = {
         'x-request-id',
         'x-client-request-id',
         'idempotency-key',
-        'x-firebase-appcheck'
+        'x-firebase-appcheck',
+        'x-pro-purchase-token',
+        'x-pro-product-id'
     ],
     credentials: true,
     maxAge: 86400
@@ -124,6 +129,94 @@ const aiQueue = new AIQueue({
     maxQueueSize: config.aiQueueMaxSize || 500,
     queueTimeoutMs: config.aiQueueTimeoutMs || 30000
 });
+
+// AdMob SSV cryptographic verifier (fails closed when ADMOB_SSV_ENABLED !== 'true')
+const admobSsvService = new AdMobSsvService({
+    enabled: config.admobSsvEnabled,
+    expectedAdUnitId: config.admobRewardedUnitId,
+    allowTestAdUnit: config.admobAllowTestSsv,
+    verifierKeysUrl: config.admobSsvVerifierKeysUrl,
+    rewardTtlMs: config.admobSsvRewardTtlMs,
+    maxTimestampSkewMs: config.admobSsvMaxTimestampSkewMs
+});
+
+const resolveQuotaStoreMode = () => {
+    if (config.quotaStoreMode === 'memory') return 'memory';
+    if (config.quotaStoreMode === 'file') return 'file';
+    if (config.quotaStoreMode === 'firestore' && isFirebaseInitialized()) return 'firestore';
+    if (config.quotaStoreMode === 'auto' && isFirebaseInitialized()) return 'firestore';
+    return 'file';
+};
+
+const resolvedQuotaMode = resolveQuotaStoreMode();
+let quotaFirestoreDb = null;
+if (resolvedQuotaMode === 'firestore') {
+    try {
+        quotaFirestoreDb = admin.firestore();
+    } catch (err) {
+        console.warn(`[DailyQuota] Firestore unavailable (${err.message}); falling back to file store.`);
+    }
+}
+
+const dailyQuotaService = new DailyQuotaService({
+    freeDailyLimit: config.freeDailyAiLimit,
+    proDailyLimit: config.proDailyAiLimit,
+    providerDailyLimit: config.aiDailyLimit,
+    providerDailyLimits: config.providerDailyLimits,
+    rewardTtlMs: config.admobSsvRewardTtlMs,
+    ssvService: admobSsvService,
+    mode: quotaFirestoreDb ? 'firestore' : (resolvedQuotaMode === 'memory' ? 'memory' : 'file'),
+    storePath: config.quotaStorePath,
+    firestoreDb: quotaFirestoreDb
+});
+
+if (!admobSsvService.isConfigured()) {
+    console.log('[AdMob SSV] Notice: ADMOB_SSV_ENABLED is not true. Free-tier AI requests will fail closed with 503 REWARD_VERIFICATION_UNAVAILABLE until SSV is configured.');
+}
+if (config.nodeEnv === 'production' && !quotaFirestoreDb) {
+    console.warn('[DailyQuota] Warning: Firebase Firestore not active; quota uses local file persistence (ephemeral on Render redeploys). Configure FIREBASE_SERVICE_ACCOUNT_PATH for durable cross-instance persistence.');
+}
+
+async function resolveVerifiedSubscriptionTier(proPurchaseToken, proProductId) {
+    if (
+        proPurchaseToken &&
+        typeof proPurchaseToken === 'string' &&
+        proPurchaseToken.trim().length >= 10 &&
+        proProductId &&
+        VALID_SUBSCRIPTION_PRODUCTS[proProductId] &&
+        googlePlayBillingService.isConfigured
+    ) {
+        try {
+            const verification = await googlePlayBillingService.verifySubscriptionV2(
+                googlePlayBillingService.expectedPackageName,
+                proPurchaseToken.trim()
+            );
+            if (verification?.verified && verification?.isPro) {
+                return 'PRO';
+            }
+        } catch (_) {
+            // Fail closed: never grant Pro on verification failure
+        }
+    }
+    return 'FREE';
+}
+
+function mapProviderFailureResponse(result) {
+    const code = result?.body?.errorCode || '';
+    const status = result?.status || 500;
+    if (status === 429 || code === 'AI_RATE_LIMIT' || code === 'QUOTA_EXCEEDED' || code === 'RESOURCE_EXHAUSTED') {
+        return {
+            status: 503,
+            body: {
+                ...result.body,
+                success: false,
+                errorCode: 'AI_PROVIDER_QUOTA_EXHAUSTED',
+                message: 'BibleNova AI is temporarily at capacity. Your daily quota was not charged — please try again shortly.'
+            }
+        };
+    }
+    return result;
+}
 
 async function initializeServices() {
     const diag = aiRouter.getDiagnostics();
@@ -167,7 +260,9 @@ app.get('/ready', (req, res) => {
         database: bibleSearchService.loaded,
         cache: true,
         queue: !aiQueue.isShuttingDown,
-        firebaseInitialized: isFirebaseInitialized()
+        firebaseInitialized: isFirebaseInitialized(),
+        ssvConfigured: admobSsvService.isConfigured(),
+        quotaStoreMode: dailyQuotaService.mode
     });
 });
 
@@ -302,6 +397,146 @@ app.get('/api/bible/search', (req, res) => {
 });
 
 
+// ── Daily AI Quota & AdMob SSV Reward Endpoints ──────────────────────────────
+
+// POST & GET /api/v1/ai/quota — Server-enforced daily remaining answers & UTC reset time
+async function handleGetQuota(req, res) {
+    try {
+        const proPurchaseToken = req.body?.proPurchaseToken || req.headers['x-pro-purchase-token'];
+        const proProductId = req.body?.proProductId || req.headers['x-pro-product-id'];
+        // Security: never trust client-provided isPro / tier fields
+        const tier = await resolveVerifiedSubscriptionTier(proPurchaseToken, proProductId);
+        const quota = await dailyQuotaService.getQuotaStatus({ userId: req.userId, tier });
+        return res.json({
+            success: true,
+            quota
+        });
+    } catch (err) {
+        const statusCode = err.statusCode || 500;
+        return res.status(statusCode).json({
+            success: false,
+            errorCode: err.errorCode || 'QUOTA_ERROR',
+            message: err.message || 'Unable to load daily quota status.'
+        });
+    }
+}
+
+app.post(['/api/v1/ai/quota', '/api/ai/quota'], generalLimiter, verifyAppCheck, authenticateFirebaseToken, handleGetQuota);
+app.get(['/api/v1/ai/quota', '/api/ai/quota'], generalLimiter, verifyAppCheck, authenticateFirebaseToken, handleGetQuota);
+
+// GET /api/v1/ads/ssv-status — Sanitized SSV readiness diagnostic (no secrets)
+app.get('/api/v1/ads/ssv-status', (req, res) => {
+    res.json({
+        success: true,
+        ...admobSsvService.getStatusSummary()
+    });
+});
+
+// POST /api/v1/ads/reward-intent — Issue single-use server nonce bound to (userId, clientMessageId, messageHash)
+app.post('/api/v1/ads/reward-intent',
+    rewardIntentLimiter,
+    verifyAppCheck,
+    authenticateFirebaseToken,
+    async (req, res) => {
+        try {
+            const { clientMessageId, message } = req.body || {};
+            const intent = await dailyQuotaService.createRewardIntent({
+                userId: req.userId,
+                clientMessageId,
+                message
+            });
+            return res.json({
+                success: true,
+                ...intent
+            });
+        } catch (err) {
+            const statusCode = err.statusCode || 500;
+            return res.status(statusCode).json({
+                success: false,
+                errorCode: err.errorCode || 'REWARD_INTENT_ERROR',
+                message: err.message || 'Unable to prepare ad reward verification.',
+                quota: err.quota || undefined
+            });
+        }
+    }
+);
+
+// GET /api/v1/ads/admob-ssv — Official Google AdMob Server-Side Verification callback
+app.get('/api/v1/ads/admob-ssv', async (req, res) => {
+    try {
+        const verification = await admobSsvService.verifyCallback({
+            originalUrl: req.originalUrl,
+            query: req.query
+        });
+
+        if (!verification.valid) {
+            return res.status(verification.statusCode || 403).json({
+                success: false,
+                errorCode: verification.errorCode || 'SSV_INVALID',
+                message: verification.message || 'SSV verification failed.'
+            });
+        }
+
+        // AdMob Console "Verify URL" signed probe: return 200 OK without granting or storing any reward
+        if (verification.isVerificationProbe) {
+            return res.status(200).json({
+                success: true,
+                verified: true,
+                grantRecorded: false,
+                status: 'callback_verified'
+            });
+        }
+
+        const recorded = await dailyQuotaService.recordVerifiedSsvReward(verification.reward);
+        if (!recorded.accepted) {
+            return res.status(recorded.statusCode || 409).json({
+                success: false,
+                errorCode: recorded.errorCode || 'REWARD_REJECTED',
+                message: recorded.message || 'Reward callback rejected.'
+            });
+        }
+
+        return res.status(200).json({
+            success: true,
+            status: 'verified'
+        });
+    } catch (err) {
+        console.error(`[AdMob SSV Error] [${req.requestId}]: ${err.message}`);
+        return res.status(500).json({
+            success: false,
+            errorCode: 'SSV_INTERNAL_ERROR',
+            message: 'Internal error processing SSV callback.'
+        });
+    }
+});
+
+// GET /api/v1/ads/reward-status — Poll verification status for caller's own reward nonce
+app.get('/api/v1/ads/reward-status',
+    rewardIntentLimiter,
+    verifyAppCheck,
+    authenticateFirebaseToken,
+    async (req, res) => {
+        try {
+            const nonce = req.query?.nonce || req.query?.rewardNonce;
+            const status = await dailyQuotaService.getRewardStatus({
+                userId: req.userId,
+                nonce
+            });
+            return res.json({
+                success: true,
+                ...status
+            });
+        } catch (err) {
+            const statusCode = err.statusCode || 500;
+            return res.status(statusCode).json({
+                success: false,
+                errorCode: err.errorCode || 'REWARD_STATUS_ERROR',
+                message: err.message || 'Unable to check reward verification status.'
+            });
+        }
+    }
+);
+
 // ── Direct Bible AI Endpoint ───────────────────────────────────────────────────
 // POST /api/ai/bible
 app.post('/api/ai/bible',
@@ -309,13 +544,49 @@ app.post('/api/ai/bible',
     verifyAppCheck,
     authenticateFirebaseToken,
     async (req, res) => {
-        const { message, language, clientRequestId } = req.body;
-        const idempotencyKey = clientRequestId || req.headers['idempotency-key'] || `${req.userId || 'anon'}:${message}`;
+        const { message, language, clientRequestId, rewardNonce, proPurchaseToken, proProductId } = req.body || {};
+        const rawIdempotencyKey = clientRequestId || req.headers['idempotency-key'] || `${message}`;
+        const idempotencyKey = `${req.userId}:${rawIdempotencyKey}`;
+        const tier = await resolveVerifiedSubscriptionTier(proPurchaseToken, proProductId);
+        const isPriority = tier === 'PRO';
 
+        let reservation = null;
         try {
+            reservation = await dailyQuotaService.reserveQuota({
+                userId: req.userId,
+                tier,
+                requestId: req.requestId,
+                idempotencyKey,
+                clientMessageId: clientRequestId,
+                message,
+                rewardNonce
+            });
+
+            if (reservation.alreadyCompleted) {
+                const cached = aiQueue.completed.get(idempotencyKey);
+                if (cached && cached.result?.status === 200) {
+                    return res.json({
+                        success: true,
+                        answer: cached.result.body.reply,
+                        references: cached.result.body.references,
+                        provider: cached.result.body.provider,
+                        cacheHit: true,
+                        latencyMs: cached.result.body.latencyMs,
+                        quota: reservation.quota
+                    });
+                }
+                return res.status(409).json({
+                    success: false,
+                    errorCode: 'DUPLICATE_REQUEST_COMPLETED',
+                    message: 'This question was already answered.',
+                    quota: reservation.quota
+                });
+            }
+
             const result = await aiQueue.enqueue({
                 idempotencyKey,
                 requestId: req.requestId,
+                priority: isPriority,
                 task: async () => {
                     return bibleAgent.processRequest({
                         requestId: req.requestId,
@@ -327,9 +598,22 @@ app.post('/api/ai/bible',
                 }
             });
 
-            if (result.status !== 200) {
-                return res.status(result.status).json(result.body);
+            if (result.status !== 200 || !result.body?.reply) {
+                await dailyQuotaService.releaseQuota({
+                    userId: req.userId,
+                    reservationId: reservation.reservationId,
+                    tier
+                });
+                const safeResult = mapProviderFailureResponse(result);
+                return res.status(safeResult.status).json(safeResult.body);
             }
+
+            const updatedQuota = await dailyQuotaService.commitQuota({
+                userId: req.userId,
+                reservationId: reservation.reservationId,
+                providerName: result.body.provider,
+                tier
+            });
 
             return res.json({
                 success: true,
@@ -337,12 +621,20 @@ app.post('/api/ai/bible',
                 references: result.body.references,
                 provider: result.body.provider,
                 cacheHit: result.body.cacheHit || false,
-                latencyMs: result.body.latencyMs
+                latencyMs: result.body.latencyMs,
+                quota: updatedQuota
             });
         } catch (e) {
+            if (reservation && reservation.reservationId) {
+                await dailyQuotaService.releaseQuota({
+                    userId: req.userId,
+                    reservationId: reservation.reservationId,
+                    tier
+                }).catch(() => {});
+            }
             const statusCode = e.statusCode || 500;
             const errorCode = e.errorCode || 'INTERNAL_SERVER_ERROR';
-            const safeMessage = (statusCode === 429 || statusCode === 504)
+            const safeMessage = (e instanceof QuotaError || statusCode === 429 || statusCode === 504 || errorCode === 'AI_PROVIDER_QUOTA_EXHAUSTED')
                 ? e.message
                 : 'An unexpected internal error occurred. Please try again.';
 
@@ -350,7 +642,8 @@ app.post('/api/ai/bible',
             res.status(statusCode).json({
                 success: false,
                 errorCode,
-                message: safeMessage
+                message: safeMessage,
+                quota: e.quota || undefined
             });
         }
     }
@@ -362,25 +655,50 @@ app.post(['/api/v1/chat', '/api/ai/chat'],
     verifyAppCheck,
     authenticateFirebaseToken,
     async (req, res) => {
-        const { conversationId, message, bibleContext, history, clientMessageId, language, proPurchaseToken, proProductId } = req.body;
-        const idempotencyKey = clientMessageId || req.headers['idempotency-key'] || req.headers['x-client-request-id'] || `${req.userId || 'anon'}:${conversationId}:${message}`;
+        const { conversationId, message, bibleContext, history, clientMessageId, language, proPurchaseToken, proProductId, rewardNonce } = req.body || {};
+        const rawIdempotencyKey = clientMessageId || req.headers['idempotency-key'] || req.headers['x-client-request-id'] || `${conversationId}:${message}`;
+        const idempotencyKey = `${req.userId}:${rawIdempotencyKey}`;
 
-        let isPriority = false;
-        if (proPurchaseToken && typeof proPurchaseToken === 'string' && proPurchaseToken.length >= 10 && proProductId && VALID_SUBSCRIPTION_PRODUCTS[proProductId]) {
-            if (googlePlayBillingService.isConfigured) {
-                try {
-                    const verification = await googlePlayBillingService.verifySubscriptionV2(
-                        googlePlayBillingService.expectedPackageName,
-                        proPurchaseToken
-                    );
-                    isPriority = Boolean(verification?.verified && verification?.isPro);
-                } catch (_) {
-                    isPriority = false;
-                }
-            }
-        }
+        // Security: tier is strictly derived from verified Google Play purchase token (never client Pro flags)
+        const tier = await resolveVerifiedSubscriptionTier(proPurchaseToken, proProductId);
+        const isPriority = tier === 'PRO';
 
+        let reservation = null;
         try {
+            reservation = await dailyQuotaService.reserveQuota({
+                userId: req.userId,
+                tier,
+                requestId: req.requestId,
+                idempotencyKey,
+                clientMessageId,
+                message,
+                rewardNonce
+            });
+
+            if (reservation.alreadyCompleted) {
+                const cached = aiQueue.completed.get(idempotencyKey);
+                if (cached && cached.result?.status === 200) {
+                    return res.json({
+                        id: cached.result.body.id,
+                        reply: cached.result.body.reply,
+                        message: cached.result.body.reply,
+                        references: cached.result.body.references,
+                        provider: cached.result.body.provider,
+                        success: true,
+                        requestId: req.requestId,
+                        priorityProcessed: isPriority,
+                        cacheHit: true,
+                        quota: reservation.quota
+                    });
+                }
+                return res.status(409).json({
+                    success: false,
+                    errorCode: 'DUPLICATE_REQUEST_COMPLETED',
+                    message: 'This question was already answered.',
+                    quota: reservation.quota
+                });
+            }
+
             const result = await aiQueue.enqueue({
                 idempotencyKey,
                 requestId: req.requestId,
@@ -399,9 +717,22 @@ app.post(['/api/v1/chat', '/api/ai/chat'],
                 }
             });
 
-            if (result.status !== 200) {
-                return res.status(result.status).json(result.body);
+            if (result.status !== 200 || !result.body?.reply) {
+                await dailyQuotaService.releaseQuota({
+                    userId: req.userId,
+                    reservationId: reservation.reservationId,
+                    tier
+                });
+                const safeResult = mapProviderFailureResponse(result);
+                return res.status(safeResult.status).json(safeResult.body);
             }
+
+            const updatedQuota = await dailyQuotaService.commitQuota({
+                userId: req.userId,
+                reservationId: reservation.reservationId,
+                providerName: result.body.provider,
+                tier
+            });
 
             const responsePayload = {
                 id: result.body.id,
@@ -412,14 +743,22 @@ app.post(['/api/v1/chat', '/api/ai/chat'],
                 success: true,
                 requestId: req.requestId,
                 priorityProcessed: isPriority,
-                cacheHit: result.body.cacheHit || false
+                cacheHit: result.body.cacheHit || false,
+                quota: updatedQuota
             };
 
             return res.json(responsePayload);
         } catch (e) {
+            if (reservation && reservation.reservationId) {
+                await dailyQuotaService.releaseQuota({
+                    userId: req.userId,
+                    reservationId: reservation.reservationId,
+                    tier
+                }).catch(() => {});
+            }
             const statusCode = e.statusCode || 500;
             const errorCode = e.errorCode || 'INTERNAL_SERVER_ERROR';
-            const safeMessage = (statusCode === 429 || statusCode === 504)
+            const safeMessage = (e instanceof QuotaError || statusCode === 429 || statusCode === 504 || errorCode === 'AI_PROVIDER_QUOTA_EXHAUSTED')
                 ? e.message
                 : 'Something went wrong on the backend. Please try again.';
 
@@ -428,7 +767,8 @@ app.post(['/api/v1/chat', '/api/ai/chat'],
                 success: false,
                 errorCode,
                 error: safeMessage,
-                message: safeMessage
+                message: safeMessage,
+                quota: e.quota || undefined
             });
         }
     }
@@ -882,5 +1222,7 @@ module.exports = {
     bibleAgent,
     aiQueue,
     aiCache,
-    aiMetrics
+    aiMetrics,
+    admobSsvService,
+    dailyQuotaService
 };

@@ -52,7 +52,25 @@ const aiLimiter = rateLimit({
     validate: { xForwardedForHeader: false }
 });
 
+/**
+ * Reward-intent limiter: prevents abuse/flooding of nonce generation (20 req/min per user)
+ */
+const rewardIntentLimiter = rateLimit({
+    windowMs: 60 * 1000,
+    max: parseInt(process.env.REWARD_INTENT_RPM_LIMIT, 10) || 20,
+    keyGenerator: userKeyGenerator,
+    message: {
+        success: false,
+        errorCode: 'AI_RATE_LIMIT',
+        message: 'Too many reward requests. Please wait a moment and try again.'
+    },
+    standardHeaders: true,
+    legacyHeaders: false,
+    validate: { xForwardedForHeader: false }
+});
+
 module.exports = {
     generalLimiter,
-    aiLimiter
+    aiLimiter,
+    rewardIntentLimiter
 };

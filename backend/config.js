@@ -100,7 +100,24 @@ const config = {
     aiRequestTimeoutMs: parseInt(process.env.AI_REQUEST_TIMEOUT_MS, 10) || 25000,
     aiRpmLimit: parseInt(process.env.AI_RPM_LIMIT, 10) || 60,
     aiDailyLimit: parseInt(process.env.AI_DAILY_LIMIT, 10) || 200,
+    freeDailyAiLimit: parseInt(process.env.FREE_DAILY_AI_LIMIT, 10) || 3,
+    proDailyAiLimit: parseInt(process.env.PRO_DAILY_AI_LIMIT, 10) || 30,
+    providerDailyLimits: {
+        deepseek: parseInt(process.env.DEEPSEEK_DAILY_LIMIT, 10) || (parseInt(process.env.AI_DAILY_LIMIT, 10) || 200),
+        gemini: parseInt(process.env.GEMINI_DAILY_LIMIT, 10) || (parseInt(process.env.AI_DAILY_LIMIT, 10) || 200),
+        groq: parseInt(process.env.GROQ_DAILY_LIMIT, 10) || (parseInt(process.env.AI_DAILY_LIMIT, 10) || 200)
+    },
+    quotaStoreMode: (process.env.QUOTA_STORE || 'auto').trim().toLowerCase(),
+    quotaStorePath: process.env.QUOTA_STORE_PATH || path.join(__dirname, 'data', 'quota_state.json'),
     aiCacheTtlMs: parseInt(process.env.AI_CACHE_TTL_MS, 10) || 3600000, // 1 hour
+
+    // AdMob Rewarded Server-Side Verification (SSV)
+    admobSsvEnabled: process.env.ADMOB_SSV_ENABLED === 'true',
+    admobRewardedUnitId: (process.env.ADMOB_REWARDED_UNIT_ID || 'ca-app-pub-7053398139042366/3035696483').trim(),
+    admobAllowTestSsv: process.env.NODE_ENV !== 'production' && process.env.ADMOB_ALLOW_TEST_SSV === 'true',
+    admobSsvVerifierKeysUrl: process.env.ADMOB_SSV_VERIFIER_KEYS_URL || 'https://gstatic.com/admob/reward/verifier-keys.json',
+    admobSsvRewardTtlMs: parseInt(process.env.ADMOB_SSV_REWARD_TTL_MS, 10) || 15 * 60 * 1000,
+    admobSsvMaxTimestampSkewMs: parseInt(process.env.ADMOB_SSV_MAX_SKEW_MS, 10) || 24 * 60 * 60 * 1000,
 
     // Security & Firebase Integration
     requireAppCheck: process.env.REQUIRE_APP_CHECK === 'true',
@@ -174,6 +191,11 @@ function getDiagnostics() {
         nodeEnv: config.nodeEnv,
         aiMaxConcurrentRequests: config.aiMaxConcurrentRequests,
         aiRpmLimit: config.aiRpmLimit,
+        freeDailyAiLimit: config.freeDailyAiLimit,
+        proDailyAiLimit: config.proDailyAiLimit,
+        providerDailyLimit: config.aiDailyLimit,
+        admobSsvEnabled: config.admobSsvEnabled,
+        quotaStoreMode: config.quotaStoreMode,
         requireAppCheck: config.requireAppCheck,
         requireAuth: config.requireAuth,
         googlePlayPackageName: config.googlePlayPackageName
