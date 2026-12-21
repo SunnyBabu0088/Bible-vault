@@ -235,6 +235,15 @@ class DailyQuotaService {
     }
 
     async _mutateState(mutator) {
+        if (this.mode === 'unavailable') {
+            throw new QuotaError(
+                'Durable Firestore quota storage is required but currently unavailable.',
+                {
+                    statusCode: 503,
+                    errorCode: 'QUOTA_STORE_UNAVAILABLE'
+                }
+            );
+        }
         if (this.mode === 'firestore' && this.firestoreDb) {
             const docRef = this.firestoreDb.collection('biblenova_quota_state').doc('global_v1');
             return this.firestoreDb.runTransaction(async (tx) => {

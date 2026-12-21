@@ -29,7 +29,7 @@ const cors = require('cors');
 const helmet = require('helmet');
 const { v4: uuidv4 } = require('uuid');
 
-const admin = require('firebase-admin');
+const { getFirestore } = require('firebase-admin/firestore');
 const { config, validateConfig, getDiagnostics } = require('./config');
 const { AIProviderRouter } = require('./services/aiRouter');
 const { BibleSearchService } = require('./services/bibleSearch');
@@ -39,7 +39,7 @@ const { AICache } = require('./services/aiCache');
 const { aiMetrics } = require('./services/aiMetrics');
 const { AdMobSsvService } = require('./services/admobSsvService');
 const { DailyQuotaService, QuotaError } = require('./services/dailyQuotaService');
-const { authenticateFirebaseToken, verifyAppCheck, isFirebaseInitialized, deleteFirebaseUser } = require('./middleware/auth');
+const { authenticateFirebaseToken, verifyAppCheck, isFirebaseInitialized, getFirebaseApp, deleteFirebaseUser } = require('./middleware/auth');
 const { generalLimiter, aiLimiter, rewardIntentLimiter } = require('./middleware/rateLimiters');
 
 const app = express();
@@ -143,20 +143,33 @@ const admobSsvService = new AdMobSsvService({
 const resolveQuotaStoreMode = () => {
     if (config.quotaStoreMode === 'memory') return 'memory';
     if (config.quotaStoreMode === 'file') return 'file';
-    if (config.quotaStoreMode === 'firestore' && isFirebaseInitialized()) return 'firestore';
+    if (config.quotaStoreMode === 'firestore') {
+        return isFirebaseInitialized() ? 'firestore' : 'unavailable';
+    }
     if (config.quotaStoreMode === 'auto' && isFirebaseInitialized()) return 'firestore';
     return 'file';
 };
 
 const resolvedQuotaMode = resolveQuotaStoreMode();
 let quotaFirestoreDb = null;
+let firestoreConnected = false;
 if (resolvedQuotaMode === 'firestore') {
     try {
-        quotaFirestoreDb = admin.firestore();
+        quotaFirestoreDb = getFirestore(getFirebaseApp());
     } catch (err) {
-        console.warn(`[DailyQuota] Firestore unavailable (${err.message}); falling back to file store.`);
+        console.error(`[DailyQuota] Firestore initialization failed: ${err.message}`);
+        quotaFirestoreDb = null;
     }
 }
+
+// Fail closed when QUOTA_STORE=firestore was explicitly requested — NEVER silently fall back to local JSON
+const effectiveQuotaMode = (() => {
+    if (config.quotaStoreMode === 'firestore') {
+        return quotaFirestoreDb ? 'firestore' : 'unavailable';
+    }
+    if (quotaFirestoreDb) return 'firestore';
+    return resolvedQuotaMode === 'memory' ? 'memory' : 'file';
+})();
 
 const dailyQuotaService = new DailyQuotaService({
     freeDailyLimit: config.freeDailyAiLimit,
@@ -165,10 +178,34 @@ const dailyQuotaService = new DailyQuotaService({
     providerDailyLimits: config.providerDailyLimits,
     rewardTtlMs: config.admobSsvRewardTtlMs,
     ssvService: admobSsvService,
-    mode: quotaFirestoreDb ? 'firestore' : (resolvedQuotaMode === 'memory' ? 'memory' : 'file'),
+    mode: effectiveQuotaMode,
     storePath: config.quotaStorePath,
     firestoreDb: quotaFirestoreDb
 });
+
+if (effectiveQuotaMode === 'unavailable') {
+    console.error('[DailyQuota] ERROR: QUOTA_STORE=firestore is explicitly required, but Firebase/Firestore is unavailable. Quota requests will fail closed with 503 QUOTA_STORE_UNAVAILABLE.');
+}
+
+async function verifyFirestoreConnectivity() {
+    if (!quotaFirestoreDb) {
+        firestoreConnected = false;
+        return { connected: false, reason: effectiveQuotaMode === 'unavailable' ? 'firestore_required_unavailable' : 'not_configured' };
+    }
+    try {
+        const ref = quotaFirestoreDb.collection('biblenova_quota_state').doc('_health_check');
+        const ts = new Date().toISOString();
+        await ref.set({ lastCheckedAt: ts, service: 'biblevault-backend' }, { merge: true });
+        const snap = await ref.get();
+        firestoreConnected = Boolean(snap && snap.exists);
+        console.log(`[Firestore] Connectivity verified (read/write ok=${firestoreConnected})`);
+        return { connected: firestoreConnected, reason: firestoreConnected ? 'ok' : 'readback_missing' };
+    } catch (err) {
+        firestoreConnected = false;
+        console.error(`[Firestore] Connectivity check failed: ${err.message}`);
+        return { connected: false, reason: 'connectivity_error' };
+    }
+}
 
 if (!admobSsvService.isConfigured()) {
     console.log('[AdMob SSV] Notice: ADMOB_SSV_ENABLED is not true. Free-tier AI requests will fail closed with 503 REWARD_VERIFICATION_UNAVAILABLE until SSV is configured.');
@@ -229,6 +266,9 @@ async function initializeServices() {
     const fallbackAssetsPath = path.join(__dirname, '..', 'app', 'src', 'main', 'assets');
     const assetsPath = fs.existsSync(path.join(localAssetsPath, 'seed')) ? localAssetsPath : fallbackAssetsPath;
     await bibleSearchService.loadBibleData(assetsPath);
+    if (quotaFirestoreDb) {
+        await verifyFirestoreConnectivity();
+    }
 
     console.log('[Server] Core services initialized successfully');
 }
@@ -246,13 +286,15 @@ app.get(['/health', '/api/health'], (req, res) => {
 // GET /ready — Readiness probe verifying subsystems without exposing secrets
 app.get('/ready', (req, res) => {
     const diag = aiRouter.getDiagnostics();
-    const isReady = diag.deepseekConfigured || diag.geminiConfigured || diag.groqConfigured;
+    const aiReady = diag.deepseekConfigured || diag.geminiConfigured || diag.groqConfigured;
+    const quotaStoreReady = dailyQuotaService.mode !== 'unavailable';
+    const isReady = aiReady && quotaStoreReady;
 
     res.status(isReady ? 200 : 503).json({
         status: isReady ? 'ready' : 'not_ready',
         backend: true,
         service: 'BibleVault API',
-        aiConfigured: isReady,
+        aiConfigured: aiReady,
         primaryProvider: diag.primaryProvider,
         fallbackProvider: diag.fallbackProvider,
         deepseekConfigured: diag.deepseekConfigured,
@@ -261,8 +303,9 @@ app.get('/ready', (req, res) => {
         cache: true,
         queue: !aiQueue.isShuttingDown,
         firebaseInitialized: isFirebaseInitialized(),
+        firestoreConnected,
         ssvConfigured: admobSsvService.isConfigured(),
-        quotaStoreMode: dailyQuotaService.mode
+        quotaStoreMode: dailyQuotaService.mode === 'unavailable' ? 'firestore_unavailable' : dailyQuotaService.mode
     });
 });
 
@@ -1256,5 +1299,6 @@ module.exports = {
     aiCache,
     aiMetrics,
     admobSsvService,
-    dailyQuotaService
+    dailyQuotaService,
+    verifyFirestoreConnectivity
 };
