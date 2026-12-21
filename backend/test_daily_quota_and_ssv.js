@@ -607,6 +607,60 @@ async function runTests() {
             srvMod.admobSsvService.verifyCallback = origVerify;
             await new Promise((resolve) => server.close(resolve));
         }
+
+        // Signed AdMob Console probe WITH test user_id & custom_data (not starting with `rwd_`) + dummy ad_unit
+        // must succeed with grantRecorded=false (never granting any reward)
+        const testDataPrefix = `ad_network=5450213213286189855&ad_unit=1234567890&custom_data=test_data&reward_amount=1&reward_item=AI%20Answer&timestamp=${nowMs}&transaction_id=probe-tx-custom&user_id=test_user`;
+        // Sign over percent-decoded query string (matching Google Tink RewardedAdsVerifier.java URI.getQuery())
+        const decodedForTink = decodeURIComponent(testDataPrefix);
+        const tinkSigner = crypto.createSign('SHA256');
+        tinkSigner.update(decodedForTink, 'utf8');
+        tinkSigner.end();
+        // Also verify standard base64 containing unencoded '+' is preserved from raw URL
+        const tinkSigStd = tinkSigner.sign(privateKey).toString('base64');
+        const tinkProbeRes = await ssv.verifyCallback({
+            originalUrl: `/api/v1/ads/admob-ssv?${testDataPrefix}&signature=${tinkSigStd}&key_id=${KEY_ID}`,
+            query: {
+                ad_network: '5450213213286189855',
+                ad_unit: '1234567890',
+                custom_data: 'test_data',
+                reward_amount: '1',
+                reward_item: 'AI Answer',
+                timestamp: String(nowMs),
+                transaction_id: 'probe-tx-custom',
+                user_id: 'test_user',
+                // Simulate Express turning unencoded '+' into space ' '
+                signature: tinkSigStd.replace(/\+/g, ' '),
+                key_id: KEY_ID
+            }
+        });
+        assert.strictEqual(tinkProbeRes.valid, true, 'Percent-decoded Google Tink signature + raw base64 + handling must verify');
+        assert.strictEqual(tinkProbeRes.isVerificationProbe, true);
+        assert.strictEqual(tinkProbeRes.reward, null);
+        assert.strictEqual(tinkProbeRes.diagnostics.verificationMode, 'percent_decoded');
+        // Ensure zero rewards were stored by probe
+        assert.strictEqual(Object.keys(quotaSvc.state.rewards).length, 0);
+        assert.strictEqual(Object.keys(quotaSvc.state.transactions).length, 0);
+
+        // Forged signature with percent-encoded prefix must STILL be rejected with 403
+        const forgedTink = await ssv.verifyCallback({
+            originalUrl: `/api/v1/ads/admob-ssv?${testDataPrefix}&signature=${badSig}&key_id=${KEY_ID}`,
+            query: {
+                ad_network: '5450213213286189855',
+                ad_unit: '1234567890',
+                custom_data: 'test_data',
+                reward_amount: '1',
+                reward_item: 'AI Answer',
+                timestamp: String(nowMs),
+                transaction_id: 'probe-tx-custom-forged',
+                user_id: 'test_user',
+                signature: badSig,
+                key_id: KEY_ID
+            }
+        });
+        assert.strictEqual(forgedTink.valid, false);
+        assert.strictEqual(forgedTink.statusCode, 403);
+        assert.strictEqual(forgedTink.errorCode, 'SSV_INVALID_SIGNATURE');
         passed++;
     }
 

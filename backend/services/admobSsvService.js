@@ -38,9 +38,62 @@ function hashRequestMessage(message) {
 
 function decodeBase64Url(input) {
     if (!input || typeof input !== 'string') return null;
-    const normalized = input.replace(/-/g, '+').replace(/_/g, '/');
+    const trimmed = input.trim();
+    if (!trimmed || !/^[A-Za-z0-9+/_-]+={0,2}$/.test(trimmed)) return null;
+    const normalized = trimmed.replace(/-/g, '+').replace(/_/g, '/');
     const padLen = (4 - (normalized.length % 4)) % 4;
     return Buffer.from(normalized + '='.repeat(padLen), 'base64');
+}
+
+/**
+ * Matches Java URI.getQuery() percent-decoding semantics used by Google Tink's
+ * RewardedAdsVerifier: decodes valid `%XX` UTF-8 escapes while leaving `+` literal.
+ */
+function safePercentDecodeQuery(raw) {
+    if (typeof raw !== 'string' || !raw.includes('%')) return raw;
+    try {
+        return decodeURIComponent(raw);
+    } catch (_) {
+        return raw;
+    }
+}
+
+/**
+ * Reads a query parameter directly from the raw URL so unencoded `+` characters
+ * in signatures are never turned into spaces by Express's form-url query parser.
+ */
+function extractRawQueryParam(rawUrl, paramName) {
+    if (!rawUrl || typeof rawUrl !== 'string') return null;
+    const qIndex = rawUrl.indexOf('?');
+    if (qIndex === -1) return null;
+    const rawQuery = rawUrl.slice(qIndex + 1);
+    for (const pair of rawQuery.split('&')) {
+        const eqIdx = pair.indexOf('=');
+        if (eqIdx === -1) continue;
+        if (pair.slice(0, eqIdx) === paramName) {
+            return safePercentDecodeQuery(pair.slice(eqIdx + 1));
+        }
+    }
+    return null;
+}
+
+function sanitizeKeyIdForLog(keyId) {
+    const str = String(keyId || '').trim();
+    if (!str) return '';
+    return /^[0-9A-Za-z_-]{1,32}$/.test(str) ? str : 'invalid_format';
+}
+
+function verifyEcdsaDerSignature(pem, messageUtf8, signatureBuffer) {
+    const publicKey = crypto.createPublicKey(pem);
+    return crypto.verify(
+        'sha256',
+        Buffer.from(messageUtf8, 'utf8'),
+        {
+            key: publicKey,
+            dsaEncoding: 'der'
+        },
+        signatureBuffer
+    );
 }
 
 /**
@@ -159,12 +212,33 @@ class AdMobSsvService {
      * @returns {Promise<{valid: boolean, errorCode?: string, message?: string, reward?: object}>}
      */
     async verifyCallback({ originalUrl, query }) {
+        const userId = String(query?.user_id || '').trim();
+        const customData = String(query?.custom_data || '').trim();
+        const adUnit = String(query?.ad_unit || '').trim();
+        const rawKeyId = extractRawQueryParam(originalUrl, 'key_id') ?? query?.key_id;
+        const sanitizedKeyId = sanitizeKeyIdForLog(rawKeyId);
+        const adUnitMatched = Boolean(adUnit && this.isAllowedAdUnit(adUnit));
+        const isVerificationProbe = !userId || !customData || !customData.startsWith('rwd_');
+
+        const baseDiag = (prefix = null, sigLen = 0, verificationMode = 'none') => ({
+            probe: isVerificationProbe,
+            hasUserId: Boolean(userId),
+            hasCustomData: Boolean(customData),
+            hasAdUnit: Boolean(adUnit),
+            adUnitMatched,
+            hasPctEncodedPrefix: Boolean(prefix && prefix.includes('%')),
+            sigLen,
+            keyId: sanitizedKeyId,
+            verificationMode
+        });
+
         if (!this.isConfigured()) {
             return {
                 valid: false,
                 statusCode: 503,
                 errorCode: 'REWARD_VERIFICATION_UNAVAILABLE',
-                message: 'AdMob server-side verification is not enabled on this server.'
+                message: 'AdMob server-side verification is not enabled on this server.',
+                diagnostics: baseDiag()
             };
         }
 
@@ -174,16 +248,14 @@ class AdMobSsvService {
                 valid: false,
                 statusCode: 400,
                 errorCode: 'SSV_MISSING_SIGNATURE_PARAM',
-                message: 'Missing or malformed SSV signature query parameter.'
+                message: 'Missing or malformed SSV signature query parameter.',
+                diagnostics: baseDiag()
             };
         }
 
-        const signatureRaw = query?.signature;
-        const keyId = query?.key_id;
+        const signatureRaw = extractRawQueryParam(originalUrl, 'signature') ?? query?.signature;
+        const keyId = String(rawKeyId || '').trim();
         const transactionId = String(query?.transaction_id || '').trim();
-        const userId = String(query?.user_id || '').trim();
-        const customData = String(query?.custom_data || '').trim();
-        const adUnit = String(query?.ad_unit || '').trim();
         const rewardItem = String(query?.reward_item || '').trim();
         const rewardAmountRaw = Number(query?.reward_amount);
         const timestampRaw = Number(query?.timestamp);
@@ -193,30 +265,42 @@ class AdMobSsvService {
                 valid: false,
                 statusCode: 400,
                 errorCode: 'SSV_MISSING_REQUIRED_FIELDS',
-                message: 'Missing required AdMob SSV callback parameters.'
+                message: 'Missing required AdMob SSV callback parameters.',
+                diagnostics: baseDiag(signedPrefix, String(signatureRaw || '').length)
             };
         }
 
-        // AdMob Console "Verify URL" probe omits user_id and/or custom_data (no bound reward intent).
-        // We STILL require full cryptographic ECDSA signature verification and valid timestamp/reward_amount,
-        // and we NEVER record or grant any reward for a probe callback.
-        const isVerificationProbe = !userId || !customData;
-
-        if (!isVerificationProbe && (!adUnit || !this.isAllowedAdUnit(adUnit))) {
+        // Real reward grants (server-issued `rwd_` nonces) MUST match the configured AdMob Rewarded Ad Unit ID.
+        // AdMob Console "Verify URL" probes may omit user_id/custom_data or supply arbitrary test values
+        // (never starting with `rwd_`) and a sample ad_unit; they still undergo FULL cryptographic ECDSA
+        // signature validation below and NEVER record or grant any reward.
+        if (!isVerificationProbe && (!adUnit || !adUnitMatched)) {
             return {
                 valid: false,
                 statusCode: 403,
                 errorCode: 'SSV_AD_UNIT_MISMATCH',
-                message: 'Rewarded ad unit does not match the configured BibleNova AI unit.'
+                message: 'Rewarded ad unit does not match the configured BibleNova AI unit.',
+                diagnostics: baseDiag(signedPrefix, String(signatureRaw).length)
             };
         }
 
-        if (!Number.isFinite(rewardAmountRaw) || rewardAmountRaw <= 0) {
+        if (!isVerificationProbe && (!Number.isFinite(rewardAmountRaw) || rewardAmountRaw <= 0)) {
             return {
                 valid: false,
                 statusCode: 400,
                 errorCode: 'SSV_INVALID_REWARD_AMOUNT',
-                message: 'Reward amount must be positive.'
+                message: 'Reward amount must be positive.',
+                diagnostics: baseDiag(signedPrefix, String(signatureRaw).length)
+            };
+        }
+
+        if (isVerificationProbe && query?.reward_amount !== undefined && (!Number.isFinite(rewardAmountRaw) || rewardAmountRaw < 0)) {
+            return {
+                valid: false,
+                statusCode: 400,
+                errorCode: 'SSV_INVALID_REWARD_AMOUNT',
+                message: 'Reward amount must be a valid non-negative number.',
+                diagnostics: baseDiag(signedPrefix, String(signatureRaw).length)
             };
         }
 
@@ -226,7 +310,8 @@ class AdMobSsvService {
                 valid: false,
                 statusCode: 400,
                 errorCode: 'SSV_TIMESTAMP_OUT_OF_RANGE',
-                message: 'SSV callback timestamp is stale or invalid.'
+                message: 'SSV callback timestamp is stale or invalid.',
+                diagnostics: baseDiag(signedPrefix, String(signatureRaw).length)
             };
         }
 
@@ -238,7 +323,8 @@ class AdMobSsvService {
                 valid: false,
                 statusCode: 503,
                 errorCode: 'SSV_VERIFIER_KEYS_UNAVAILABLE',
-                message: err.message || 'Unable to load AdMob verifier keys.'
+                message: err.message || 'Unable to load AdMob verifier keys.',
+                diagnostics: baseDiag(signedPrefix, String(signatureRaw).length)
             };
         }
 
@@ -247,7 +333,8 @@ class AdMobSsvService {
                 valid: false,
                 statusCode: 403,
                 errorCode: 'SSV_UNKNOWN_KEY_ID',
-                message: 'Unknown AdMob SSV signing key ID.'
+                message: 'Unknown AdMob SSV signing key ID.',
+                diagnostics: baseDiag(signedPrefix, String(signatureRaw).length)
             };
         }
 
@@ -257,16 +344,24 @@ class AdMobSsvService {
                 valid: false,
                 statusCode: 400,
                 errorCode: 'SSV_MALFORMED_SIGNATURE',
-                message: 'Malformed SSV signature encoding.'
+                message: 'Malformed SSV signature encoding.',
+                diagnostics: baseDiag(signedPrefix, String(signatureRaw).length)
             };
         }
 
         let signatureValid = false;
+        let verificationMode = 'none';
         try {
-            const verifier = crypto.createVerify('SHA256');
-            verifier.update(signedPrefix, 'utf8');
-            verifier.end();
-            signatureValid = verifier.verify(pem, signatureBuffer);
+            if (verifyEcdsaDerSignature(pem, signedPrefix, signatureBuffer)) {
+                signatureValid = true;
+                verificationMode = 'raw';
+            } else if (signedPrefix.includes('%')) {
+                const decodedPrefix = safePercentDecodeQuery(signedPrefix);
+                if (decodedPrefix !== signedPrefix && verifyEcdsaDerSignature(pem, decodedPrefix, signatureBuffer)) {
+                    signatureValid = true;
+                    verificationMode = 'percent_decoded';
+                }
+            }
         } catch (_) {
             signatureValid = false;
         }
@@ -276,7 +371,8 @@ class AdMobSsvService {
                 valid: false,
                 statusCode: 403,
                 errorCode: 'SSV_INVALID_SIGNATURE',
-                message: 'AdMob SSV cryptographic signature verification failed.'
+                message: 'AdMob SSV cryptographic signature verification failed.',
+                diagnostics: baseDiag(signedPrefix, String(signatureRaw).length, verificationMode)
             };
         }
 
@@ -284,7 +380,8 @@ class AdMobSsvService {
             return {
                 valid: true,
                 isVerificationProbe: true,
-                reward: null
+                reward: null,
+                diagnostics: baseDiag(signedPrefix, String(signatureRaw).length, verificationMode)
             };
         }
 
@@ -300,7 +397,8 @@ class AdMobSsvService {
                 rewardAmount: rewardAmountRaw,
                 callbackTimestamp: timestampRaw,
                 verifiedAt: now
-            }
+            },
+            diagnostics: baseDiag(signedPrefix, String(signatureRaw).length, verificationMode)
         };
     }
 }
@@ -309,6 +407,8 @@ module.exports = {
     AdMobSsvService,
     extractNumericAdUnitId,
     extractSignedQueryPrefix,
+    extractRawQueryParam,
+    safePercentDecodeQuery,
     normalizeMessageForHash,
     hashRequestMessage,
     GOOGLE_TEST_REWARDED_UNIT_NUMERIC_ID

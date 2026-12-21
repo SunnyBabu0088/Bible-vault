@@ -470,7 +470,18 @@ app.get('/api/v1/ads/admob-ssv', async (req, res) => {
         });
 
         if (!verification.valid) {
-            return res.status(verification.statusCode || 403).json({
+            const statusCode = verification.statusCode || 403;
+            const d = verification.diagnostics || {};
+            if (process.env.SILENT_LOGS !== 'true') {
+                // Sanitized diagnostic log: NEVER logs signature, user_id, custom_data, or transaction_id
+                console.warn(
+                    `[AdMob SSV] requestId=${req.requestId} outcome=rejected status=${statusCode} reason=${verification.errorCode || 'SSV_INVALID'} ` +
+                    `probe=${Boolean(d.probe)} hasUserId=${Boolean(d.hasUserId)} hasCustomData=${Boolean(d.hasCustomData)} ` +
+                    `hasAdUnit=${Boolean(d.hasAdUnit)} adUnitMatched=${Boolean(d.adUnitMatched)} pctEncoded=${Boolean(d.hasPctEncodedPrefix)} ` +
+                    `sigLen=${d.sigLen || 0} keyId=${d.keyId || 'none'}`
+                );
+            }
+            return res.status(statusCode).json({
                 success: false,
                 errorCode: verification.errorCode || 'SSV_INVALID',
                 message: verification.message || 'SSV verification failed.'
@@ -479,6 +490,13 @@ app.get('/api/v1/ads/admob-ssv', async (req, res) => {
 
         // AdMob Console "Verify URL" signed probe: return 200 OK without granting or storing any reward
         if (verification.isVerificationProbe) {
+            const d = verification.diagnostics || {};
+            if (process.env.SILENT_LOGS !== 'true') {
+                console.log(
+                    `[AdMob SSV] requestId=${req.requestId} outcome=probe_verified status=200 grantRecorded=false ` +
+                    `mode=${d.verificationMode || 'unknown'} keyId=${d.keyId || 'none'}`
+                );
+            }
             return res.status(200).json({
                 success: true,
                 verified: true,
@@ -489,11 +507,25 @@ app.get('/api/v1/ads/admob-ssv', async (req, res) => {
 
         const recorded = await dailyQuotaService.recordVerifiedSsvReward(verification.reward);
         if (!recorded.accepted) {
+            if (process.env.SILENT_LOGS !== 'true') {
+                console.warn(
+                    `[AdMob SSV] requestId=${req.requestId} outcome=reward_rejected status=${recorded.statusCode || 409} ` +
+                    `reason=${recorded.errorCode || 'REWARD_REJECTED'}`
+                );
+            }
             return res.status(recorded.statusCode || 409).json({
                 success: false,
                 errorCode: recorded.errorCode || 'REWARD_REJECTED',
                 message: recorded.message || 'Reward callback rejected.'
             });
+        }
+
+        if (process.env.SILENT_LOGS !== 'true') {
+            const d = verification.diagnostics || {};
+            console.log(
+                `[AdMob SSV] requestId=${req.requestId} outcome=reward_verified status=200 grantRecorded=true ` +
+                `mode=${d.verificationMode || 'unknown'} keyId=${d.keyId || 'none'}`
+            );
         }
 
         return res.status(200).json({
