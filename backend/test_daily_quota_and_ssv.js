@@ -673,6 +673,109 @@ async function runTests() {
         passed++;
     }
 
+    // 9. deleteUserData deletes only the target user's quota, reward intents, and linked transactions
+    {
+        const nowMs = Date.UTC(2026, 11, 22, 10, 0, 0);
+        const ssv = new AdMobSsvService({
+            enabled: true,
+            expectedAdUnitId: `ca-app-pub-7053398139042366/${PROD_UNIT_NUMERIC}`,
+            staticKeys: { [KEY_ID]: PUBLIC_PEM },
+            clock: () => nowMs
+        });
+        const quotaSvc = new DailyQuotaService({
+            mode: 'memory',
+            ssvService: ssv,
+            freeDailyLimit: 3,
+            proDailyLimit: 30,
+            providerDailyLimit: 200,
+            clock: () => nowMs
+        });
+
+        await assert.rejects(
+            () => quotaSvc.deleteUserData(''),
+            (e) => e.statusCode === 401 && e.errorCode === 'AI_AUTH_ERROR'
+        );
+
+        const intentA = await quotaSvc.createRewardIntent({
+            userId: 'user-del-a',
+            clientMessageId: 'del-a-1',
+            message: 'Question A'
+        });
+        const cbA = await ssv.verifyCallback(signSsvQuery({
+            customData: intentA.rewardNonce,
+            timestamp: nowMs,
+            transactionId: 'tx-del-a-1',
+            userId: 'user-del-a'
+        }));
+        await quotaSvc.recordVerifiedSsvReward(cbA.reward);
+        const resA = await quotaSvc.reserveQuota({
+            userId: 'user-del-a',
+            tier: 'FREE',
+            requestId: 'req-del-a',
+            idempotencyKey: 'user-del-a:1',
+            clientMessageId: 'del-a-1',
+            message: 'Question A',
+            rewardNonce: intentA.rewardNonce
+        });
+        await quotaSvc.commitQuota({
+            userId: 'user-del-a',
+            reservationId: resA.reservationId,
+            providerName: 'gemini',
+            tier: 'FREE'
+        });
+
+        const intentB = await quotaSvc.createRewardIntent({
+            userId: 'user-keep-b',
+            clientMessageId: 'keep-b-1',
+            message: 'Question B'
+        });
+        const cbB = await ssv.verifyCallback(signSsvQuery({
+            customData: intentB.rewardNonce,
+            timestamp: nowMs,
+            transactionId: 'tx-keep-b-1',
+            userId: 'user-keep-b'
+        }));
+        await quotaSvc.recordVerifiedSsvReward(cbB.reward);
+
+        const delResult = await quotaSvc.deleteUserData('user-del-a');
+        assert.strictEqual(delResult.deletedUserQuota, true);
+        assert.strictEqual(delResult.deletedRewardCount, 1);
+        assert.strictEqual(delResult.deletedTransactionCount, 1);
+        assert.ok(delResult.antiReplayHashesRetained >= 1);
+
+        // Retrying deletion is safe and idempotent
+        const delRetry = await quotaSvc.deleteUserData('user-del-a');
+        assert.strictEqual(delRetry.deletedUserQuota, false);
+        assert.strictEqual(delRetry.deletedRewardCount, 0);
+        assert.strictEqual(delRetry.deletedTransactionCount, 0);
+
+        // User A's quota & reward intent are gone
+        const statusA = await quotaSvc.getRewardStatus({ userId: 'user-del-a', nonce: intentA.rewardNonce });
+        assert.strictEqual(statusA.found, false);
+
+        // Replaying User A's deleted AdMob transaction ID even on a brand-new intent is BLOCKED
+        const newIntent = await quotaSvc.createRewardIntent({
+            userId: 'user-replay-try',
+            clientMessageId: 'rep-1',
+            message: 'Attempt replay'
+        });
+        const replayCb = await ssv.verifyCallback(signSsvQuery({
+            customData: newIntent.rewardNonce,
+            timestamp: nowMs,
+            transactionId: 'tx-del-a-1',
+            userId: 'user-replay-try'
+        }));
+        const replayAfterDelete = await quotaSvc.recordVerifiedSsvReward(replayCb.reward);
+        assert.strictEqual(replayAfterDelete.accepted, false);
+        assert.strictEqual(replayAfterDelete.errorCode, 'REWARD_REPLAY_DETECTED');
+
+        // User B's reward intent remains intact
+        const statusB = await quotaSvc.getRewardStatus({ userId: 'user-keep-b', nonce: intentB.rewardNonce });
+        assert.strictEqual(statusB.found, true);
+        assert.strictEqual(statusB.verified, true);
+        passed++;
+    }
+
     console.log(`ALL_DAILY_QUOTA_AND_SSV_TESTS_PASSED (${passed} test groups)`);
 }
 

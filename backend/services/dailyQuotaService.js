@@ -35,6 +35,12 @@ function getUtcDayWindow(nowMs = Date.now()) {
     };
 }
 
+function hashTransactionId(transactionId) {
+    return crypto.createHash('sha256').update(String(transactionId || '')).digest('hex');
+}
+
+const DELETED_TX_ANTI_REPLAY_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 days minimal non-PII anti-replay hash
+
 function createEmptyState(dateKey) {
     return {
         dateKey,
@@ -45,7 +51,8 @@ function createEmptyState(dateKey) {
             byProvider: {}  // providerName -> { used, reserved }
         },
         rewards: {},        // nonce -> { nonce, userId, clientMessageId, messageHash, status, transactionId, createdAt, expiresAt, verifiedAt, reservedBy, consumedAt }
-        transactions: {}    // transactionId -> nonce (global SSV replay guard)
+        transactions: {},   // transactionId -> nonce (global SSV replay guard)
+        deletedTransactions: {} // sha256(transactionId) -> { expiresAt } (minimal non-PII anti-replay tombstones)
     };
 }
 
@@ -100,7 +107,8 @@ class DailyQuotaService {
                             users: parsed.users || {},
                             providers: parsed.providers || { totalUsed: 0, totalReserved: 0, byProvider: {} },
                             rewards: parsed.rewards || {},
-                            transactions: parsed.transactions || {}
+                            transactions: parsed.transactions || {},
+                            deletedTransactions: parsed.deletedTransactions || {}
                         };
                         return this._rolloverIfNeeded(normalized, this.clock());
                     }
@@ -140,11 +148,18 @@ class DailyQuotaService {
                     nextTransactions[txId] = nonce;
                 }
             }
+            const nextDeletedTransactions = {};
+            for (const [txHash, meta] of Object.entries(state.deletedTransactions || {})) {
+                if (meta && meta.expiresAt > nowMs) {
+                    nextDeletedTransactions[txHash] = meta;
+                }
+            }
             state.dateKey = dateKey;
             state.users = {};
             state.providers = { totalUsed: 0, totalReserved: 0, byProvider: {} };
             state.rewards = nextRewards;
             state.transactions = nextTransactions;
+            state.deletedTransactions = nextDeletedTransactions;
         }
         this._pruneStaleEntries(state, nowMs);
         return state;
@@ -187,6 +202,15 @@ class DailyQuotaService {
                     if (reward.transactionId) {
                         delete state.transactions[reward.transactionId];
                     }
+                }
+            }
+        }
+
+        // Prune expired minimal anti-replay tombstones
+        if (state.deletedTransactions) {
+            for (const [txHash, meta] of Object.entries(state.deletedTransactions)) {
+                if (!meta || meta.expiresAt <= nowMs) {
+                    delete state.deletedTransactions[txHash];
                 }
             }
         }
@@ -255,7 +279,8 @@ class DailyQuotaService {
                     users: raw.users || {},
                     providers: raw.providers || { totalUsed: 0, totalReserved: 0, byProvider: {} },
                     rewards: raw.rewards || {},
-                    transactions: raw.transactions || {}
+                    transactions: raw.transactions || {},
+                    deletedTransactions: raw.deletedTransactions || {}
                 }, nowMs);
                 const result = await mutator(state, nowMs);
                 tx.set(docRef, state);
@@ -376,8 +401,9 @@ class DailyQuotaService {
      */
     async recordVerifiedSsvReward({ nonce, userId, transactionId, adUnit, rewardAmount, rewardItem, verifiedAt }) {
         return this._mutateState(async (state, nowMs) => {
-            // Replay check: transaction_id can only ever be accepted once globally
-            if (state.transactions[transactionId]) {
+            // Replay check: transaction_id can only ever be accepted once globally (including deleted-account tombstones)
+            const txHash = hashTransactionId(transactionId);
+            if (state.transactions[transactionId] || (state.deletedTransactions && state.deletedTransactions[txHash])) {
                 return {
                     accepted: false,
                     statusCode: 409,
@@ -776,6 +802,73 @@ class DailyQuotaService {
             }
 
             return this._buildQuotaSnapshot(state, userId, res.tier || tier, nowMs);
+        });
+    }
+
+    /**
+     * Deletes all personal server-side quota and reward intent records belonging to a specific
+     * authenticated user (Google Play account/data deletion compliance).
+     * Retains only minimal, non-PII SHA-256 anti-replay hashes of previously verified/consumed
+     * AdMob transaction IDs (7-day TTL) so deleted accounts cannot enable reward replay abuse.
+     * Leaves all other users and aggregate provider totals untouched.
+     */
+    async deleteUserData(userId) {
+        if (!userId || typeof userId !== 'string') {
+            throw new QuotaError('Authentication is required to delete user data.', {
+                statusCode: 401,
+                errorCode: 'AI_AUTH_ERROR'
+            });
+        }
+
+        return this._mutateState(async (state, nowMs) => {
+            if (!state.deletedTransactions) {
+                state.deletedTransactions = {};
+            }
+
+            const deletedUserQuota = Boolean(state.users && state.users[userId]);
+            if (deletedUserQuota) {
+                delete state.users[userId];
+            }
+
+            const removedNonces = new Set();
+            let deletedRewardCount = 0;
+            let antiReplayHashesRetained = 0;
+            for (const [nonce, reward] of Object.entries(state.rewards || {})) {
+                if (reward && reward.userId === userId) {
+                    removedNonces.add(nonce);
+                    if (reward.transactionId) {
+                        const txHash = hashTransactionId(reward.transactionId);
+                        state.deletedTransactions[txHash] = {
+                            expiresAt: nowMs + DELETED_TX_ANTI_REPLAY_TTL_MS
+                        };
+                        antiReplayHashesRetained += 1;
+                    }
+                    delete state.rewards[nonce];
+                    deletedRewardCount += 1;
+                }
+            }
+
+            let deletedTransactionCount = 0;
+            for (const [txId, nonce] of Object.entries(state.transactions || {})) {
+                if (removedNonces.has(nonce)) {
+                    const txHash = hashTransactionId(txId);
+                    if (!state.deletedTransactions[txHash]) {
+                        state.deletedTransactions[txHash] = {
+                            expiresAt: nowMs + DELETED_TX_ANTI_REPLAY_TTL_MS
+                        };
+                        antiReplayHashesRetained += 1;
+                    }
+                    delete state.transactions[txId];
+                    deletedTransactionCount += 1;
+                }
+            }
+
+            return {
+                deletedUserQuota,
+                deletedRewardCount,
+                deletedTransactionCount,
+                antiReplayHashesRetained
+            };
         });
     }
 

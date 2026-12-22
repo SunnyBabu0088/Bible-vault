@@ -1162,22 +1162,50 @@ app.post('/api/v1/user/delete',
     generalLimiter,
     authenticateFirebaseToken,
     async (req, res) => {
+        let dataDeletion = null;
         try {
             const userId = req.userId;
+            if (!userId || req.user?.isDev || req.user?.isAnonymous) {
+                return res.status(401).json({
+                    success: false,
+                    errorCode: 'AI_AUTH_ERROR',
+                    message: 'Authentication is required to delete an account.'
+                });
+            }
             console.log(`[Account] Deletion requested for user: ${userId}`);
-            if (isFirebaseInitialized() && userId && !req.user?.isDev && !req.user?.isAnonymous) {
-                await deleteFirebaseUser(userId);
+            dataDeletion = await dailyQuotaService.deleteUserData(userId);
+            let firebaseAuthDeleted = false;
+            if (isFirebaseInitialized()) {
+                firebaseAuthDeleted = await deleteFirebaseUser(userId);
             }
             return res.json({
                 success: true,
-                message: 'User account and all associated server data successfully deleted.'
+                message: 'User account and all associated server data successfully deleted.',
+                deleted: {
+                    firebaseAuthDeleted,
+                    userQuotaDeleted: dataDeletion.deletedUserQuota,
+                    rewardIntentsDeleted: dataDeletion.deletedRewardCount,
+                    transactionsDeleted: dataDeletion.deletedTransactionCount,
+                    antiReplayHashesRetained: dataDeletion.antiReplayHashesRetained
+                }
             });
         } catch (e) {
-            console.error(`[Error] [${req.requestId}] Account deletion failed: ${e.message}`);
+            const isPartial = Boolean(dataDeletion);
+            console.error(`[Error] [${req.requestId}] Account deletion ${isPartial ? 'partial failure' : 'failed'}: ${e.message}`);
             return res.status(500).json({
                 success: false,
-                errorCode: 'DELETION_FAILED',
-                message: 'Failed to process account deletion request. Please try again.'
+                errorCode: isPartial ? 'DELETION_PARTIAL_FAILURE' : 'DELETION_FAILED',
+                retrySafe: true,
+                deleted: isPartial ? {
+                    firebaseAuthDeleted: false,
+                    userQuotaDeleted: dataDeletion.deletedUserQuota,
+                    rewardIntentsDeleted: dataDeletion.deletedRewardCount,
+                    transactionsDeleted: dataDeletion.deletedTransactionCount,
+                    antiReplayHashesRetained: dataDeletion.antiReplayHashesRetained
+                } : undefined,
+                message: isPartial
+                    ? 'Server data was deleted, but account deletion could not finish. Please retry safely.'
+                    : 'Failed to process account deletion request. Please try again.'
             });
         }
     }

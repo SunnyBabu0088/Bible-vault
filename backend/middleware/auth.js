@@ -211,6 +211,11 @@ async function deleteFirebaseUser(uid) {
         console.log(`[Auth] Successfully deleted Firebase user: ${uid}`);
         return true;
     } catch (e) {
+        // Retry safety: if user was already deleted in a prior attempt, treat as success
+        if (e && e.code === 'auth/user-not-found') {
+            console.log(`[Auth] Firebase user already absent during retry: ${uid}`);
+            return true;
+        }
         console.warn(`[Auth] Failed to delete user ${uid}:`, e.message);
         throw e;
     }
