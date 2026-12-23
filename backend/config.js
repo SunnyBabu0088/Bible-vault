@@ -124,6 +124,11 @@ const config = {
     requireAuth: process.env.REQUIRE_AUTH === 'true',
     firebaseProjectId: process.env.FIREBASE_PROJECT_ID || '',
     googlePlayPackageName: CANONICAL_GOOGLE_PLAY_PACKAGE,
+    // Google Play Reviewer Pro Entitlement (strictly verified Firebase UIDs; empty by default)
+    reviewerProUids: (process.env.REVIEWER_PRO_UIDS || '')
+        .split(',')
+        .map(s => s.trim())
+        .filter(Boolean),
     allowedOrigins: (process.env.ALLOWED_ORIGINS || '')
         .split(',')
         .map(s => s.trim())
@@ -198,6 +203,7 @@ function getDiagnostics() {
         quotaStoreMode: config.quotaStoreMode,
         requireAppCheck: config.requireAppCheck,
         requireAuth: config.requireAuth,
+        reviewerProConfigured: config.reviewerProUids.length > 0,
         googlePlayPackageName: config.googlePlayPackageName
     };
 }

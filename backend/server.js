@@ -39,6 +39,7 @@ const { AICache } = require('./services/aiCache');
 const { aiMetrics } = require('./services/aiMetrics');
 const { AdMobSsvService } = require('./services/admobSsvService');
 const { DailyQuotaService, QuotaError } = require('./services/dailyQuotaService');
+const { isVerifiedReviewerUser, isReviewerAccessConfigured } = require('./services/reviewerEntitlementService');
 const { authenticateFirebaseToken, verifyAppCheck, isFirebaseInitialized, getFirebaseApp, deleteFirebaseUser } = require('./middleware/auth');
 const { generalLimiter, aiLimiter, rewardIntentLimiter } = require('./middleware/rateLimiters');
 
@@ -214,7 +215,18 @@ if (config.nodeEnv === 'production' && !quotaFirestoreDb) {
     console.warn('[DailyQuota] Warning: Firebase Firestore not active; quota uses local file persistence (ephemeral on Render redeploys). Configure FIREBASE_SERVICE_ACCOUNT_PATH for durable cross-instance persistence.');
 }
 
-async function resolveVerifiedSubscriptionTier(proPurchaseToken, proProductId) {
+async function resolveVerifiedEntitlement(proPurchaseToken, proProductId, verifiedUser = null) {
+    // 1. Server-side Google Play Reviewer entitlement (strictly verified Firebase UID + email_verified)
+    if (isVerifiedReviewerUser(verifiedUser)) {
+        return {
+            tier: 'PRO',
+            isPro: true,
+            entitlementSource: 'REVIEWER',
+            isReviewerAccess: true
+        };
+    }
+
+    // 2. Normal Google Play Billing server-side subscription verification
     if (
         proPurchaseToken &&
         typeof proPurchaseToken === 'string' &&
@@ -229,13 +241,38 @@ async function resolveVerifiedSubscriptionTier(proPurchaseToken, proProductId) {
                 proPurchaseToken.trim()
             );
             if (verification?.verified && verification?.isPro) {
-                return 'PRO';
+                return {
+                    tier: 'PRO',
+                    isPro: true,
+                    entitlementSource: 'GOOGLE_PLAY',
+                    isReviewerAccess: false
+                };
             }
         } catch (_) {
             // Fail closed: never grant Pro on verification failure
         }
     }
-    return 'FREE';
+
+    return {
+        tier: 'FREE',
+        isPro: false,
+        entitlementSource: 'NONE',
+        isReviewerAccess: false
+    };
+}
+
+async function resolveVerifiedSubscriptionTier(proPurchaseToken, proProductId, verifiedUser = null) {
+    const entitlement = await resolveVerifiedEntitlement(proPurchaseToken, proProductId, verifiedUser);
+    return entitlement.tier;
+}
+
+function attachEntitlementToQuota(quota, entitlement) {
+    if (!quota) return quota;
+    return {
+        ...quota,
+        entitlementSource: entitlement?.entitlementSource || 'NONE',
+        isReviewerAccess: Boolean(entitlement?.isReviewerAccess)
+    };
 }
 
 function mapProviderFailureResponse(result) {
@@ -305,6 +342,7 @@ app.get('/ready', (req, res) => {
         firebaseInitialized: isFirebaseInitialized(),
         firestoreConnected,
         ssvConfigured: admobSsvService.isConfigured(),
+        reviewerProConfigured: isReviewerAccessConfigured(),
         quotaStoreMode: dailyQuotaService.mode === 'unavailable' ? 'firestore_unavailable' : dailyQuotaService.mode
     });
 });
@@ -447,12 +485,12 @@ async function handleGetQuota(req, res) {
     try {
         const proPurchaseToken = req.body?.proPurchaseToken || req.headers['x-pro-purchase-token'];
         const proProductId = req.body?.proProductId || req.headers['x-pro-product-id'];
-        // Security: never trust client-provided isPro / tier fields
-        const tier = await resolveVerifiedSubscriptionTier(proPurchaseToken, proProductId);
-        const quota = await dailyQuotaService.getQuotaStatus({ userId: req.userId, tier });
+        // Security: never trust client-provided isPro / tier / email fields
+        const entitlement = await resolveVerifiedEntitlement(proPurchaseToken, proProductId, req.user);
+        const quota = await dailyQuotaService.getQuotaStatus({ userId: req.userId, tier: entitlement.tier });
         return res.json({
             success: true,
-            quota
+            quota: attachEntitlementToQuota(quota, entitlement)
         });
     } catch (err) {
         const statusCode = err.statusCode || 500;
@@ -622,8 +660,9 @@ app.post('/api/ai/bible',
         const { message, language, clientRequestId, rewardNonce, proPurchaseToken, proProductId } = req.body || {};
         const rawIdempotencyKey = clientRequestId || req.headers['idempotency-key'] || `${message}`;
         const idempotencyKey = `${req.userId}:${rawIdempotencyKey}`;
-        const tier = await resolveVerifiedSubscriptionTier(proPurchaseToken, proProductId);
-        const isPriority = tier === 'PRO';
+        const entitlement = await resolveVerifiedEntitlement(proPurchaseToken, proProductId, req.user);
+        const tier = entitlement.tier;
+        const isPriority = entitlement.isPro;
 
         let reservation = null;
         try {
@@ -734,9 +773,10 @@ app.post(['/api/v1/chat', '/api/ai/chat'],
         const rawIdempotencyKey = clientMessageId || req.headers['idempotency-key'] || req.headers['x-client-request-id'] || `${conversationId}:${message}`;
         const idempotencyKey = `${req.userId}:${rawIdempotencyKey}`;
 
-        // Security: tier is strictly derived from verified Google Play purchase token (never client Pro flags)
-        const tier = await resolveVerifiedSubscriptionTier(proPurchaseToken, proProductId);
-        const isPriority = tier === 'PRO';
+        // Security: tier is strictly derived from verified reviewer UID or verified Google Play purchase token (never client Pro flags)
+        const entitlement = await resolveVerifiedEntitlement(proPurchaseToken, proProductId, req.user);
+        const tier = entitlement.tier;
+        const isPriority = entitlement.isPro;
 
         let reservation = null;
         try {
@@ -763,14 +803,14 @@ app.post(['/api/v1/chat', '/api/ai/chat'],
                         requestId: req.requestId,
                         priorityProcessed: isPriority,
                         cacheHit: true,
-                        quota: reservation.quota
+                        quota: attachEntitlementToQuota(reservation.quota, entitlement)
                     });
                 }
                 return res.status(409).json({
                     success: false,
                     errorCode: 'DUPLICATE_REQUEST_COMPLETED',
                     message: 'This question was already answered.',
-                    quota: reservation.quota
+                    quota: attachEntitlementToQuota(reservation.quota, entitlement)
                 });
             }
 
@@ -819,7 +859,7 @@ app.post(['/api/v1/chat', '/api/ai/chat'],
                 requestId: req.requestId,
                 priorityProcessed: isPriority,
                 cacheHit: result.body.cacheHit || false,
-                quota: updatedQuota
+                quota: attachEntitlementToQuota(updatedQuota, entitlement)
             };
 
             return res.json(responsePayload);
@@ -843,7 +883,7 @@ app.post(['/api/v1/chat', '/api/ai/chat'],
                 errorCode,
                 error: safeMessage,
                 message: safeMessage,
-                quota: e.quota || undefined
+                quota: e.quota ? attachEntitlementToQuota(e.quota, entitlement) : undefined
             });
         }
     }
