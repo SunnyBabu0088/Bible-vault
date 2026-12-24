@@ -69,8 +69,26 @@ const rewardIntentLimiter = rateLimit({
     validate: { xForwardedForHeader: false }
 });
 
+/**
+ * AI report limiter: prevents spam/flooding of Firestore ai_reports (10 req / 15 min per user/IP)
+ */
+const reportLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: parseInt(process.env.AI_REPORT_LIMIT_15M, 10) || 10,
+    keyGenerator: userKeyGenerator,
+    message: {
+        success: false,
+        errorCode: 'AI_RATE_LIMIT',
+        message: 'Too many reports submitted. Please try again later.'
+    },
+    standardHeaders: true,
+    legacyHeaders: false,
+    validate: { xForwardedForHeader: false }
+});
+
 module.exports = {
     generalLimiter,
     aiLimiter,
-    rewardIntentLimiter
+    rewardIntentLimiter,
+    reportLimiter
 };

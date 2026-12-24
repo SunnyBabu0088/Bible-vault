@@ -72,9 +72,23 @@ const config = {
     host: process.env.HOST || '0.0.0.0',
     nodeEnv: process.env.NODE_ENV || 'development',
 
-    // AI Provider Configuration (Primary: DeepSeek, Fallback: Gemini)
-    primaryProvider: process.env.AI_PRIMARY_PROVIDER || 'deepseek',
-    fallbackProvider: process.env.AI_FALLBACK_PROVIDER || 'gemini',
+    // AI Provider Configuration
+    primaryProvider: (process.env.AI_PRIMARY_PROVIDER || 'deepseek').trim().toLowerCase(),
+    fallbackProvider: (process.env.AI_FALLBACK_PROVIDER || 'gemini').trim().toLowerCase(),
+
+    // Mixed-Audience & Per-Provider Enable/Disable Flags
+    // When MIXED_AUDIENCE_MODE=true, Gemini Developer API is unconditionally disabled
+    // across all routing, fallback, retry, and health-check paths (18+ ToS restriction).
+    mixedAudienceMode: process.env.MIXED_AUDIENCE_MODE === 'true',
+    allowGemini: process.env.AI_ALLOW_GEMINI !== 'false' && process.env.MIXED_AUDIENCE_MODE !== 'true',
+    allowGroq: process.env.AI_ALLOW_GROQ !== 'false',
+    allowDeepseek: process.env.AI_ALLOW_DEEPSEEK !== 'false',
+    // Never assume Groq/DeepSeek/Gemini permit 13-17 end users without verified applicable terms
+    providerTeenEligible: {
+        gemini: false, // Gemini Developer API ToS strictly forbids <18 API clients
+        groq: process.env.GROQ_TEEN_TERMS_VERIFIED === 'true',
+        deepseek: process.env.DEEPSEEK_TEEN_TERMS_VERIFIED === 'true'
+    },
 
     deepseekModel: process.env.DEEPSEEK_MODEL || 'deepseek-chat',
     deepseekFallbackModels: ['deepseek-reasoner'],
@@ -98,15 +112,40 @@ const config = {
     aiQueueMaxSize: parseInt(process.env.AI_QUEUE_MAX_SIZE, 10) || 500,
     aiQueueTimeoutMs: parseInt(process.env.AI_QUEUE_TIMEOUT_MS, 10) || 30000,
     aiRequestTimeoutMs: parseInt(process.env.AI_REQUEST_TIMEOUT_MS, 10) || 25000,
+    aiMaxQueuedPerUser: parseInt(process.env.AI_MAX_QUEUED_PER_USER, 10) || 2,
+    aiProStarvationLimit: parseInt(process.env.AI_PRO_STARVATION_LIMIT, 10) || 3,
+    aiAdCapacityReserveMs: parseInt(process.env.AI_AD_CAPACITY_RESERVE_MS, 10) || 120000,
+    aiSafetyPolicyVersion: (process.env.AI_SAFETY_POLICY_VERSION || 'v2-option2').trim(),
     aiRpmLimit: parseInt(process.env.AI_RPM_LIMIT, 10) || 60,
     aiDailyLimit: parseInt(process.env.AI_DAILY_LIMIT, 10) || 200,
     freeDailyAiLimit: parseInt(process.env.FREE_DAILY_AI_LIMIT, 10) || 3,
     proDailyAiLimit: parseInt(process.env.PRO_DAILY_AI_LIMIT, 10) || 30,
+    providerLimits: {
+        groq: {
+            rpm: parseInt(process.env.GROQ_RPM_LIMIT, 10) || 10,
+            tpm: parseInt(process.env.GROQ_TPM_LIMIT, 10) || 8000,
+            rpd: parseInt(process.env.GROQ_RPD_LIMIT, 10) || 100,
+            tpd: parseInt(process.env.GROQ_TPD_LIMIT, 10) || 200000
+        },
+        deepseek: {
+            rpm: parseInt(process.env.DEEPSEEK_RPM_LIMIT, 10) || 30,
+            tpm: parseInt(process.env.DEEPSEEK_TPM_LIMIT, 10) || 60000,
+            rpd: parseInt(process.env.DEEPSEEK_RPD_LIMIT, 10) || (parseInt(process.env.DEEPSEEK_DAILY_LIMIT, 10) || 200),
+            tpd: parseInt(process.env.DEEPSEEK_TPD_LIMIT, 10) || 400000
+        },
+        gemini: {
+            rpm: parseInt(process.env.GEMINI_RPM_LIMIT, 10) || 10,
+            tpm: parseInt(process.env.GEMINI_TPM_LIMIT, 10) || 100000,
+            rpd: parseInt(process.env.GEMINI_RPD_LIMIT, 10) || (parseInt(process.env.GEMINI_DAILY_LIMIT, 10) || 200),
+            tpd: parseInt(process.env.GEMINI_TPD_LIMIT, 10) || 500000
+        }
+    },
     providerDailyLimits: {
         deepseek: parseInt(process.env.DEEPSEEK_DAILY_LIMIT, 10) || (parseInt(process.env.AI_DAILY_LIMIT, 10) || 200),
         gemini: parseInt(process.env.GEMINI_DAILY_LIMIT, 10) || (parseInt(process.env.AI_DAILY_LIMIT, 10) || 200),
-        groq: parseInt(process.env.GROQ_DAILY_LIMIT, 10) || (parseInt(process.env.AI_DAILY_LIMIT, 10) || 200)
+        groq: parseInt(process.env.GROQ_RPD_LIMIT, 10) || parseInt(process.env.GROQ_DAILY_LIMIT, 10) || 100
     },
+    providerCapacityStorePath: process.env.PROVIDER_CAPACITY_STORE_PATH || path.join(__dirname, 'data', 'provider_capacity.json'),
     quotaStoreMode: (process.env.QUOTA_STORE || 'auto').trim().toLowerCase(),
     quotaStorePath: process.env.QUOTA_STORE_PATH || path.join(__dirname, 'data', 'quota_state.json'),
     aiCacheTtlMs: parseInt(process.env.AI_CACHE_TTL_MS, 10) || 3600000, // 1 hour
@@ -203,6 +242,10 @@ function getDiagnostics() {
         quotaStoreMode: config.quotaStoreMode,
         requireAppCheck: config.requireAppCheck,
         requireAuth: config.requireAuth,
+        mixedAudienceMode: config.mixedAudienceMode,
+        allowGemini: config.allowGemini,
+        allowGroq: config.allowGroq,
+        allowDeepseek: config.allowDeepseek,
         reviewerProConfigured: config.reviewerProUids.length > 0,
         googlePlayPackageName: config.googlePlayPackageName
     };

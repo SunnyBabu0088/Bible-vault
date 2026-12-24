@@ -221,8 +221,75 @@ async function deleteFirebaseUser(uid) {
     }
 }
 
+function isVerifiedAuthenticatedUser(req) {
+    return Boolean(
+        req &&
+        req.user &&
+        typeof req.user.uid === 'string' &&
+        req.user.uid.trim().length > 0 &&
+        !req.user.isDev &&
+        !req.user.isAnonymous
+    );
+}
+
+/**
+ * Strict Firebase ID Token Verification Middleware.
+ * Always requires a valid, verified Firebase ID token even when global REQUIRE_AUTH=false.
+ * Used for sensitive UID-bound records such as age policy and correction requests.
+ */
+async function requireVerifiedFirebaseUser(req, res, next) {
+    const authHeader = req.headers.authorization;
+    if (!authHeader || !authHeader.startsWith('Bearer ')) {
+        return res.status(401).json({
+            success: false,
+            errorCode: 'AI_AUTH_ERROR',
+            message: 'Please sign in to manage account age settings.'
+        });
+    }
+
+    const token = authHeader.split('Bearer ')[1].trim();
+    if (!token) {
+        return res.status(401).json({
+            success: false,
+            errorCode: 'AI_AUTH_ERROR',
+            message: 'Please sign in to manage account age settings.'
+        });
+    }
+
+    if (!firebaseInitialized || !firebaseApp) {
+        return res.status(503).json({
+            success: false,
+            errorCode: 'AI_CONFIGURATION_ERROR',
+            message: 'Authentication service is not configured on backend.'
+        });
+    }
+
+    try {
+        const decodedToken = await getAuth(firebaseApp).verifyIdToken(token);
+        if (!decodedToken || !decodedToken.uid) {
+            return res.status(401).json({
+                success: false,
+                errorCode: 'AI_AUTH_ERROR',
+                message: 'Please sign in again.'
+            });
+        }
+        req.user = decodedToken;
+        req.userId = decodedToken.uid;
+        return next();
+    } catch (err) {
+        console.warn(`[Auth] [${req.requestId}] Strict token verification failed: ${err.message}`);
+        return res.status(401).json({
+            success: false,
+            errorCode: 'AI_AUTH_ERROR',
+            message: 'Please sign in again.'
+        });
+    }
+}
+
 module.exports = {
     authenticateFirebaseToken,
+    requireVerifiedFirebaseUser,
+    isVerifiedAuthenticatedUser,
     verifyAppCheck,
     initFirebase,
     getFirebaseApp,

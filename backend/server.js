@@ -39,9 +39,12 @@ const { AICache } = require('./services/aiCache');
 const { aiMetrics } = require('./services/aiMetrics');
 const { AdMobSsvService } = require('./services/admobSsvService');
 const { DailyQuotaService, QuotaError } = require('./services/dailyQuotaService');
+const { AiReportService } = require('./services/aiReportService');
+const { AgePolicyService, buildDefaultPolicy } = require('./services/agePolicyService');
+const { ProviderRateScheduler, estimateTokens } = require('./services/providerRateScheduler');
 const { isVerifiedReviewerUser, isReviewerAccessConfigured } = require('./services/reviewerEntitlementService');
-const { authenticateFirebaseToken, verifyAppCheck, isFirebaseInitialized, getFirebaseApp, deleteFirebaseUser } = require('./middleware/auth');
-const { generalLimiter, aiLimiter, rewardIntentLimiter } = require('./middleware/rateLimiters');
+const { authenticateFirebaseToken, requireVerifiedFirebaseUser, isVerifiedAuthenticatedUser, verifyAppCheck, isFirebaseInitialized, getFirebaseApp, deleteFirebaseUser } = require('./middleware/auth');
+const { generalLimiter, aiLimiter, rewardIntentLimiter, reportLimiter } = require('./middleware/rateLimiters');
 
 const app = express();
 const PORT = config.port;
@@ -128,6 +131,8 @@ const bibleAgent = new BibleAgent(aiRouter, bibleSearchService, { cache: aiCache
 const aiQueue = new AIQueue({
     maxConcurrent: config.aiMaxConcurrentRequests || 10,
     maxQueueSize: config.aiQueueMaxSize || 500,
+    maxQueuedPerUser: config.aiMaxQueuedPerUser || 2,
+    proStarvationLimit: config.aiProStarvationLimit || 3,
     queueTimeoutMs: config.aiQueueTimeoutMs || 30000
 });
 
@@ -183,6 +188,37 @@ const dailyQuotaService = new DailyQuotaService({
     storePath: config.quotaStorePath,
     firestoreDb: quotaFirestoreDb
 });
+
+const aiReportService = new AiReportService({
+    mode: quotaFirestoreDb ? 'firestore' : (process.env.NODE_ENV === 'test' ? 'memory' : 'unavailable'),
+    firestoreDb: quotaFirestoreDb
+});
+
+const agePolicyService = new AgePolicyService({
+    mode: quotaFirestoreDb ? 'firestore' : (process.env.NODE_ENV === 'test' ? 'memory' : 'unavailable'),
+    firestoreDb: quotaFirestoreDb
+});
+
+const providerRateScheduler = new ProviderRateScheduler({
+    mode: quotaFirestoreDb ? 'firestore' : (process.env.NODE_ENV === 'test' ? 'memory' : 'file'),
+    firestoreDb: quotaFirestoreDb,
+    storePath: config.providerCapacityStorePath,
+    providerLimits: config.providerLimits,
+    defaultReservationTtlMs: config.aiAdCapacityReserveMs || 120000
+});
+aiRouter.setScheduler(providerRateScheduler);
+
+/**
+ * Resolves authoritative server-side age eligibility strictly from verified Firebase UID.
+ * Security: NEVER reads or trusts client-supplied ageBand in body, query, or headers.
+ * Missing, unauthenticated, unverified, or unavailable records ALWAYS fail closed to UNKNOWN.
+ */
+async function resolveServerAgeEligibility(req) {
+    if (!isVerifiedAuthenticatedUser(req)) {
+        return { ...buildDefaultPolicy(null), storeUnavailable: false };
+    }
+    return agePolicyService.resolveEffectivePolicySafe(req.user.uid);
+}
 
 if (effectiveQuotaMode === 'unavailable') {
     console.error('[DailyQuota] ERROR: QUOTA_STORE=firestore is explicitly required, but Firebase/Firestore is unavailable. Quota requests will fail closed with 503 QUOTA_STORE_UNAVAILABLE.');
@@ -343,6 +379,11 @@ app.get('/ready', (req, res) => {
         firestoreConnected,
         ssvConfigured: admobSsvService.isConfigured(),
         reviewerProConfigured: isReviewerAccessConfigured(),
+        mixedAudienceMode: config.mixedAudienceMode,
+        eligibleTeenProviders: aiRouter.getProviderOrder('AGE_13_15'),
+        eligibleAdultProviders: aiRouter.getProviderOrder('ADULT_18_PLUS'),
+        reportStoreMode: aiReportService.mode,
+        agePolicyStoreMode: agePolicyService.mode,
         quotaStoreMode: dailyQuotaService.mode === 'unavailable' ? 'firestore_unavailable' : dailyQuotaService.mode
     });
 });
@@ -485,12 +526,42 @@ async function handleGetQuota(req, res) {
     try {
         const proPurchaseToken = req.body?.proPurchaseToken || req.headers['x-pro-purchase-token'];
         const proProductId = req.body?.proProductId || req.headers['x-pro-product-id'];
-        // Security: never trust client-provided isPro / tier / email fields
+        // Security: never trust client-provided isPro / tier / email / ageBand fields
+        const agePolicy = await resolveServerAgeEligibility(req);
+        const effectiveBand = agePolicy.effectiveEligibilityBand;
         const entitlement = await resolveVerifiedEntitlement(proPurchaseToken, proProductId, req.user);
         const quota = await dailyQuotaService.getQuotaStatus({ userId: req.userId, tier: entitlement.tier });
+        const hasProvider = effectiveBand === 'ADULT_18_PLUS' && aiRouter.hasEligibleProvider(effectiveBand);
+        const freeAdEligible = entitlement.isPro || Boolean(agePolicy.adAgeEligible);
+        const aiEligible = Boolean(hasProvider && freeAdEligible);
+        const activeProvider = aiRouter.getProviderOrder(effectiveBand)[0] || config.primaryProvider || 'groq';
+        const capStatus = await providerRateScheduler.getStatus(activeProvider).catch(() => null);
+        const capBlocked = Boolean(
+            capStatus && (
+                capStatus.cooldownRemainingMs > 0 ||
+                capStatus.usage.dayRequests + capStatus.usage.reservedRequests >= capStatus.limits.rpd ||
+                capStatus.usage.dayTokens + capStatus.usage.reservedTokens >= capStatus.limits.tpd
+            )
+        );
+        const aiAccessReason =
+            effectiveBand !== 'ADULT_18_PLUS' ? 'age_restricted' :
+                !hasProvider ? 'provider_unavailable' :
+                    (!entitlement.isPro && !agePolicy.adAgeEligible) ? 'ad_consent_required' :
+                        capBlocked ? 'capacity_exhausted' :
+                            entitlement.isPro ? 'pro_ad_free' : 'ok';
         return res.json({
             success: true,
-            quota: attachEntitlementToQuota(quota, entitlement)
+            quota: {
+                ...attachEntitlementToQuota(quota, entitlement),
+                providerAvailable: Boolean(quota.providerAvailable && aiEligible && !capBlocked),
+                aiEligible,
+                adAgeEligible: Boolean(agePolicy.adAgeEligible),
+                aiAccessReason,
+                declaredAgeBand: agePolicy.declaredAgeBand,
+                effectiveEligibilityBand: effectiveBand,
+                ageVerificationStatus: agePolicy.verificationStatus,
+                isAgeVerified: agePolicy.isAgeVerified
+            }
         });
     } catch (err) {
         const statusCode = err.statusCode || 500;
@@ -504,6 +575,77 @@ async function handleGetQuota(req, res) {
 
 app.post(['/api/v1/ai/quota', '/api/ai/quota'], generalLimiter, verifyAppCheck, authenticateFirebaseToken, handleGetQuota);
 app.get(['/api/v1/ai/quota', '/api/ai/quota'], generalLimiter, verifyAppCheck, authenticateFirebaseToken, handleGetQuota);
+
+// ── Server-Side Age Policy Endpoints (strict verified Firebase UID required) ─
+app.get('/api/v1/age-policy',
+    generalLimiter,
+    verifyAppCheck,
+    requireVerifiedFirebaseUser,
+    async (req, res) => {
+        try {
+            const policy = await agePolicyService.getPolicy(req.user.uid);
+            return res.json({ success: true, agePolicy: policy });
+        } catch (err) {
+            return res.status(err.statusCode || 500).json({
+                success: false,
+                errorCode: err.errorCode || 'AGE_POLICY_ERROR',
+                message: err.message || 'Unable to load age policy.'
+            });
+        }
+    }
+);
+
+app.post('/api/v1/age-policy',
+    generalLimiter,
+    verifyAppCheck,
+    requireVerifiedFirebaseUser,
+    async (req, res) => {
+        try {
+            // Security: ONLY accept self-declared coarse band; ignore any client-supplied
+            // uid, verifiedAgeBand, verificationStatus, verificationSource, or effectiveEligibilityBand.
+            const declaredAgeBand = req.body?.declaredAgeBand;
+            const policy = await agePolicyService.setDeclaredAgeBand({
+                userId: req.user.uid,
+                declaredAgeBand
+            });
+            return res.json({ success: true, agePolicy: policy });
+        } catch (err) {
+            return res.status(err.statusCode || 500).json({
+                success: false,
+                errorCode: err.errorCode || 'AGE_POLICY_ERROR',
+                message: err.message || 'Unable to update age policy.'
+            });
+        }
+    }
+);
+
+app.post('/api/v1/age-policy/correction-request',
+    reportLimiter,
+    verifyAppCheck,
+    requireVerifiedFirebaseUser,
+    async (req, res) => {
+        try {
+            const { requestedAgeBand, reason } = req.body || {};
+            const saved = await agePolicyService.submitCorrectionRequest({
+                userId: req.user.uid,
+                requestedAgeBand,
+                reason
+            });
+            return res.status(200).json({
+                success: true,
+                requestId: saved.requestId,
+                status: saved.status,
+                message: 'Age correction request recorded for review. Current access limits remain active until verified.'
+            });
+        } catch (err) {
+            return res.status(err.statusCode || 500).json({
+                success: false,
+                errorCode: err.errorCode || 'AGE_CORRECTION_ERROR',
+                message: err.message || 'Unable to submit age correction request.'
+            });
+        }
+    }
+);
 
 // GET /api/v1/ads/ssv-status — Sanitized SSV readiness diagnostic (no secrets)
 app.get('/api/v1/ads/ssv-status', (req, res) => {
@@ -521,11 +663,69 @@ app.post('/api/v1/ads/reward-intent',
     async (req, res) => {
         try {
             const { clientMessageId, message } = req.body || {};
-            const intent = await dailyQuotaService.createRewardIntent({
-                userId: req.userId,
-                clientMessageId,
-                message
+            const agePolicy = await resolveServerAgeEligibility(req);
+            const ageBand = agePolicy.effectiveEligibilityBand;
+            if (ageBand !== 'ADULT_18_PLUS') {
+                return res.status(403).json({
+                    success: false,
+                    errorCode: 'AI_AGE_RESTRICTED',
+                    message: 'Ask AI is restricted to age-verified adult accounts (18+). Offline Bible reading remains fully available.'
+                });
+            }
+            // Prevent impossible rewarded-ad loops when AI is verified but ad eligibility is OFF
+            if (!agePolicy.adAgeEligible) {
+                return res.status(403).json({
+                    success: false,
+                    errorCode: 'AD_ELIGIBILITY_REQUIRED',
+                    message: 'Free ad-supported AI answers require advertising eligibility on this account. Upgrade to Pro for ad-free Ask AI, or continue reading the offline Bible for free.'
+                });
+            }
+            // Never require rewarded ads when no eligible AI provider is configured for this audience
+            if (!aiRouter.hasEligibleProvider(ageBand)) {
+                return res.status(503).json({
+                    success: false,
+                    errorCode: 'AI_NO_ELIGIBLE_PROVIDER',
+                    message: 'BibleNova AI is currently unavailable for your account age group. No ad is required.'
+                });
+            }
+            // Reserve expiring provider capacity BEFORE issuing a reward nonce so users
+            // are NEVER shown a wasted rewarded ad when AI capacity is exhausted!
+            const eligibleProviders = aiRouter.getProviderOrder(ageBand);
+            const primaryEligible = eligibleProviders[0];
+            const estTokens = estimateTokens(message);
+            const capResId = `adcap_${req.userId}_${String(clientMessageId || Date.now()).slice(0, 40)}`;
+            const capReservation = await providerRateScheduler.reserveCapacity({
+                provider: primaryEligible,
+                reservationId: capResId,
+                estimatedTokens: estTokens,
+                ttlMs: config.aiAdCapacityReserveMs || 120000,
+                purpose: 'reward_intent'
             });
+            if (!capReservation.admitted) {
+                const retryAfterSec = Math.max(1, Math.ceil((capReservation.retryAfterMs || 5000) / 1000));
+                res.set('Retry-After', String(retryAfterSec));
+                return res.status(503).json({
+                    success: false,
+                    errorCode: 'AI_PROVIDER_QUOTA_EXHAUSTED',
+                    message: 'BibleNova AI is temporarily at capacity. Please wait a moment before watching an ad.',
+                    retryAfterSeconds: retryAfterSec
+                });
+            }
+
+            let intent;
+            try {
+                intent = await dailyQuotaService.createRewardIntent({
+                    userId: req.userId,
+                    clientMessageId,
+                    message
+                });
+            } catch (intentErr) {
+                await providerRateScheduler.releaseReservation({
+                    provider: primaryEligible,
+                    reservationId: capResId
+                }).catch(() => {});
+                throw intentErr;
+            }
             return res.json({
                 success: true,
                 ...intent
@@ -658,11 +858,34 @@ app.post('/api/ai/bible',
     authenticateFirebaseToken,
     async (req, res) => {
         const { message, language, clientRequestId, rewardNonce, proPurchaseToken, proProductId } = req.body || {};
+        const agePolicy = await resolveServerAgeEligibility(req);
+        const ageBand = agePolicy.effectiveEligibilityBand;
+        if (ageBand !== 'ADULT_18_PLUS') {
+            return res.status(403).json({
+                success: false,
+                errorCode: 'AI_AGE_RESTRICTED',
+                message: 'Ask AI is restricted to age-verified adult accounts (18+). Offline Bible reading remains fully available.'
+            });
+        }
+        if (!aiRouter.hasEligibleProvider(ageBand)) {
+            return res.status(503).json({
+                success: false,
+                errorCode: 'AI_NO_ELIGIBLE_PROVIDER',
+                message: 'BibleNova AI is currently unavailable for your account age group. Your daily quota was not charged.'
+            });
+        }
         const rawIdempotencyKey = clientRequestId || req.headers['idempotency-key'] || `${message}`;
         const idempotencyKey = `${req.userId}:${rawIdempotencyKey}`;
         const entitlement = await resolveVerifiedEntitlement(proPurchaseToken, proProductId, req.user);
         const tier = entitlement.tier;
         const isPriority = entitlement.isPro;
+        if (!entitlement.isPro && !agePolicy.adAgeEligible) {
+            return res.status(403).json({
+                success: false,
+                errorCode: 'AD_ELIGIBILITY_REQUIRED',
+                message: 'Free ad-supported AI answers require advertising eligibility on this account. Upgrade to Pro for ad-free Ask AI.'
+            });
+        }
 
         let reservation = null;
         try {
@@ -697,8 +920,22 @@ app.post('/api/ai/bible',
                 });
             }
 
+            const primaryForRelease = aiRouter.getProviderOrder(ageBand)[0];
+            if (primaryForRelease && clientRequestId) {
+                await providerRateScheduler.releaseReservation({
+                    provider: primaryForRelease,
+                    reservationId: `adcap_${req.userId}_${String(clientRequestId).slice(0, 40)}`
+                }).catch(() => {});
+            }
+            const singleFlightKey = bibleAgent.buildSingleFlightKey({
+                message,
+                language,
+                ageBand
+            });
             const result = await aiQueue.enqueue({
                 idempotencyKey,
+                singleFlightKey,
+                userId: req.userId,
                 requestId: req.requestId,
                 priority: isPriority,
                 task: async () => {
@@ -707,7 +944,8 @@ app.post('/api/ai/bible',
                         userId: req.userId,
                         endpoint: '/api/ai/bible',
                         message,
-                        language
+                        language,
+                        ageBand
                     });
                 }
             });
@@ -770,6 +1008,22 @@ app.post(['/api/v1/chat', '/api/ai/chat'],
     authenticateFirebaseToken,
     async (req, res) => {
         const { conversationId, message, bibleContext, history, clientMessageId, language, proPurchaseToken, proProductId, rewardNonce } = req.body || {};
+        const agePolicy = await resolveServerAgeEligibility(req);
+        const ageBand = agePolicy.effectiveEligibilityBand;
+        if (ageBand !== 'ADULT_18_PLUS') {
+            return res.status(403).json({
+                success: false,
+                errorCode: 'AI_AGE_RESTRICTED',
+                message: 'Ask AI is restricted to age-verified adult accounts (18+). Offline Bible reading remains fully available.'
+            });
+        }
+        if (!aiRouter.hasEligibleProvider(ageBand)) {
+            return res.status(503).json({
+                success: false,
+                errorCode: 'AI_NO_ELIGIBLE_PROVIDER',
+                message: 'BibleNova AI is currently unavailable for your account age group. Your daily quota was not charged.'
+            });
+        }
         const rawIdempotencyKey = clientMessageId || req.headers['idempotency-key'] || req.headers['x-client-request-id'] || `${conversationId}:${message}`;
         const idempotencyKey = `${req.userId}:${rawIdempotencyKey}`;
 
@@ -777,6 +1031,13 @@ app.post(['/api/v1/chat', '/api/ai/chat'],
         const entitlement = await resolveVerifiedEntitlement(proPurchaseToken, proProductId, req.user);
         const tier = entitlement.tier;
         const isPriority = entitlement.isPro;
+        if (!entitlement.isPro && !agePolicy.adAgeEligible) {
+            return res.status(403).json({
+                success: false,
+                errorCode: 'AD_ELIGIBILITY_REQUIRED',
+                message: 'Free ad-supported AI answers require advertising eligibility on this account. Upgrade to Pro for ad-free Ask AI.'
+            });
+        }
 
         let reservation = null;
         try {
@@ -814,8 +1075,24 @@ app.post(['/api/v1/chat', '/api/ai/chat'],
                 });
             }
 
+            const primaryForRelease = aiRouter.getProviderOrder(ageBand)[0];
+            if (primaryForRelease && clientMessageId) {
+                await providerRateScheduler.releaseReservation({
+                    provider: primaryForRelease,
+                    reservationId: `adcap_${req.userId}_${String(clientMessageId).slice(0, 40)}`
+                }).catch(() => {});
+            }
+            const singleFlightKey = bibleAgent.buildSingleFlightKey({
+                message,
+                bibleContext,
+                history,
+                language: language || (bibleContext && bibleContext.language),
+                ageBand
+            });
             const result = await aiQueue.enqueue({
                 idempotencyKey,
+                singleFlightKey,
+                userId: req.userId,
                 requestId: req.requestId,
                 priority: isPriority,
                 task: async () => {
@@ -827,7 +1104,8 @@ app.post(['/api/v1/chat', '/api/ai/chat'],
                         message,
                         bibleContext,
                         history,
-                        language: language || (bibleContext && bibleContext.language)
+                        language: language || (bibleContext && bibleContext.language),
+                        ageBand
                     });
                 }
             });
@@ -1070,22 +1348,20 @@ app.post(['/api/v1/billing/verify', '/api/billing/verify'], generalLimiter, auth
     }
 });
 
-// ── Cloud Backup & Restore Endpoints ─────────────────────────────────────────
+// ── Cloud Backup & Restore Endpoints (Honest Status — Local SAF Backup Used) ─
 app.post(['/api/v1/backup/export', '/api/backup/export'], generalLimiter, authenticateFirebaseToken, (req, res) => {
-    res.json({
-        success: true,
-        message: 'Backup exported successfully',
-        timestamp: new Date().toISOString(),
-        backupId: `bkp-${Date.now().toString(36)}`
+    return res.status(501).json({
+        success: false,
+        errorCode: 'CLOUD_BACKUP_NOT_AVAILABLE',
+        message: 'Server-side cloud backup is not enabled. Use local device Backup Export/Import in Settings.'
     });
 });
 
 app.post(['/api/v1/backup/restore', '/api/backup/restore'], generalLimiter, authenticateFirebaseToken, (req, res) => {
-    res.json({
-        success: true,
-        message: 'Backup restored successfully',
-        restoredCount: req.body?.items?.length || 0,
-        timestamp: new Date().toISOString()
+    return res.status(501).json({
+        success: false,
+        errorCode: 'CLOUD_BACKUP_NOT_AVAILABLE',
+        message: 'Server-side cloud restore is not enabled. Use local device Backup Export/Import in Settings.'
     });
 });
 
@@ -1129,7 +1405,7 @@ app.post(['/api/v1/feedback', '/api/feedback'], generalLimiter, (req, res) => {
             timestamp: new Date().toISOString(),
             deviceModel: deviceModel || 'Unknown Device',
             androidVersion: androidVersion || 'Unknown Android Version',
-            appVersion: appVersion || '1.0.1 (2)',
+            appVersion: appVersion || '1.0.2 (3)',
             featureTested: featureTested || 'General',
             stepsToReproduce: stepsToReproduce || '',
             expectedResult: expectedResult || '',
@@ -1156,45 +1432,60 @@ app.post(['/api/v1/feedback', '/api/feedback'], generalLimiter, (req, res) => {
 });
 
 // ── AI Response Flagging / Reporting (Google Play Generative AI Policy) ────────
-const aiReportsStore = [];
+app.post(['/api/v1/report-ai', '/api/report-ai'],
+    reportLimiter,
+    verifyAppCheck,
+    authenticateFirebaseToken,
+    async (req, res) => {
+        try {
+            if (!req.userId || req.user?.isDev || req.user?.isAnonymous) {
+                return res.status(401).json({
+                    success: false,
+                    errorCode: 'AI_AUTH_ERROR',
+                    message: 'Please sign in to submit an AI response report.'
+                });
+            }
 
-app.post(['/api/v1/report-ai', '/api/report-ai'], generalLimiter, (req, res) => {
-    try {
-        const {
-            messageId,
-            query,
-            responseSnippet,
-            reason,
-            details
-        } = req.body || {};
+            const {
+                messageId,
+                query,
+                responseSnippet,
+                reason,
+                details
+            } = req.body || {};
 
-        const flagId = `flag-${Date.now().toString(36)}`;
-        const report = {
-            flagId,
-            timestamp: new Date().toISOString(),
-            messageId: messageId || 'unknown-msg',
-            query: query || '',
-            responseSnippet: responseSnippet || '',
-            reason: reason || 'Inaccurate theology',
-            details: details || ''
-        };
+            const saved = await aiReportService.submitReport({
+                userId: req.userId,
+                messageId,
+                reason,
+                details,
+                query,
+                responseSnippet
+            });
 
-        aiReportsStore.push(report);
-        console.log(`[AI Policy] Message flagged [${flagId}]: Reason: "${report.reason}"`);
+            // Privacy-safe log: never log private user prompts or AI response text
+            if (process.env.SILENT_LOGS !== 'true') {
+                console.log(`[AI Policy] requestId=${req.requestId} reportId=${saved.reportId} status=${saved.status}`);
+            }
 
-        return res.json({
-            success: true,
-            flagId,
-            message: 'AI response report received. Thank you for helping keep BibleNova AI doctrinally sound and safe.'
-        });
-    } catch (e) {
-        console.error(`[AI Report Error] ${e.message}`);
-        return res.status(500).json({
-            success: false,
-            message: 'Failed to record report.'
-        });
+            return res.status(200).json({
+                success: true,
+                flagId: saved.reportId,
+                status: saved.status,
+                message: 'Report saved for moderation and theological review. Thank you.'
+            });
+        } catch (e) {
+            const statusCode = e.statusCode || 500;
+            const errorCode = e.errorCode || 'REPORT_SAVE_FAILED';
+            console.warn(`[AI Report] requestId=${req.requestId} outcome=failed code=${errorCode} status=${statusCode}`);
+            return res.status(statusCode).json({
+                success: false,
+                errorCode,
+                message: e.message || 'Unable to submit report right now. Please try again.'
+            });
+        }
     }
-});
+);
 
 // ── Account / Data Deletion Endpoint (Google Play Compliance) ─────────────────
 // POST /api/v1/user/delete
@@ -1214,6 +1505,7 @@ app.post('/api/v1/user/delete',
             }
             console.log(`[Account] Deletion requested for user: ${userId}`);
             dataDeletion = await dailyQuotaService.deleteUserData(userId);
+            const ageDeletion = await agePolicyService.deleteUserData(userId);
             let firebaseAuthDeleted = false;
             if (isFirebaseInitialized()) {
                 firebaseAuthDeleted = await deleteFirebaseUser(userId);
@@ -1226,7 +1518,9 @@ app.post('/api/v1/user/delete',
                     userQuotaDeleted: dataDeletion.deletedUserQuota,
                     rewardIntentsDeleted: dataDeletion.deletedRewardCount,
                     transactionsDeleted: dataDeletion.deletedTransactionCount,
-                    antiReplayHashesRetained: dataDeletion.antiReplayHashesRetained
+                    antiReplayHashesRetained: dataDeletion.antiReplayHashesRetained,
+                    agePolicyDeleted: ageDeletion.deletedAgePolicy,
+                    ageCorrectionRequestsDeleted: ageDeletion.deletedCorrectionRequests
                 }
             });
         } catch (e) {
@@ -1368,5 +1662,7 @@ module.exports = {
     aiMetrics,
     admobSsvService,
     dailyQuotaService,
+    agePolicyService,
+    providerRateScheduler,
     verifyFirestoreConnectivity
 };

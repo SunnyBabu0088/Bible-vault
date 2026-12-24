@@ -1,0 +1,32 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // All server-managed collections are strictly denied to direct mobile/web clients.
+    // Reads and writes occur exclusively through the authenticated backend using Firebase Admin SDK.
+
+    match /user_age_policies/{userId} {
+      allow read, write: if false;
+    }
+
+    match /age_policy_requests/{requestId} {
+      allow read, write: if false;
+    }
+
+    match /ai_reports/{reportId} {
+      allow read, write: if false;
+    }
+
+    match /biblenova_quota_state/{docId} {
+      allow read, write: if false;
+    }
+
+    match /biblenova_provider_capacity/{providerId} {
+      allow read, write: if false;
+    }
+
+    // Default deny for every other collection and subcollection
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

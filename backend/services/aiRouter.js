@@ -18,6 +18,7 @@ const { BaseAIProvider } = require('./aiProvider');
 const { ProviderKeyPool } = require('./providerPool');
 const { CircuitBreaker } = require('./circuitBreaker');
 const { config } = require('../config');
+const { estimateTokens, parseDurationHeaderMs } = require('./providerRateScheduler');
 
 const SYSTEM_PROMPT = `You are BibleNova AI, an authoritative, reverent, and deeply knowledgeable Christian Scripture assistant.
 Your answers must strictly adhere to the following principles:
@@ -100,7 +101,13 @@ class GeminiProvider extends BaseAIProvider {
                 const genAI = new GoogleGenerativeAI(keyValue);
                 const model = genAI.getGenerativeModel({
                     model: currentModel,
-                    systemInstruction: SYSTEM_PROMPT
+                    systemInstruction: SYSTEM_PROMPT,
+                    safetySettings: [
+                        { category: 'HARM_CATEGORY_HARASSMENT', threshold: 'BLOCK_LOW_AND_ABOVE' },
+                        { category: 'HARM_CATEGORY_HATE_SPEECH', threshold: 'BLOCK_LOW_AND_ABOVE' },
+                        { category: 'HARM_CATEGORY_SEXUALLY_EXPLICIT', threshold: 'BLOCK_LOW_AND_ABOVE' },
+                        { category: 'HARM_CATEGORY_DANGEROUS_CONTENT', threshold: 'BLOCK_LOW_AND_ABOVE' }
+                    ]
                 });
 
                 const payload = contents && contents.length > 0 ? { contents } : prompt;
@@ -337,7 +344,13 @@ class GroqProvider extends BaseAIProvider {
                     const errData = await response.json().catch(() => ({}));
                     const errMsg = errData.error?.message || response.statusText;
                     const errCode = response.status;
-                    throw new Error(`Groq API HTTP ${errCode}: ${errMsg}`);
+                    const retryAfterHeader = response.headers?.get?.('retry-after');
+                    const retryAfterMs = parseDurationHeaderMs(retryAfterHeader);
+                    const httpErr = new Error(`Groq API HTTP ${errCode}: ${errMsg}`);
+                    httpErr.httpStatus = errCode;
+                    httpErr.headers = response.headers;
+                    httpErr.retryAfterMs = retryAfterMs;
+                    throw httpErr;
                 }
 
                 const data = await response.json();
@@ -350,6 +363,7 @@ class GroqProvider extends BaseAIProvider {
                 this.keyPool.recordSuccess(keyId);
                 this.circuitBreaker.recordSuccess();
                 const durationMs = Date.now() - start;
+                const totalTokens = Number.isFinite(data.usage?.total_tokens) ? data.usage.total_tokens : null;
                 console.log(`[AIProviderRouter] [${requestId}] Groq SUCCESS (keyId: ${keyId}, model: ${currentModel}, ${durationMs}ms)`);
 
                 return {
@@ -363,11 +377,15 @@ class GroqProvider extends BaseAIProvider {
                     provider: 'groq',
                     model: currentModel,
                     keyId,
-                    durationMs
+                    durationMs,
+                    totalTokens,
+                    responseHeaders: response.headers
                 };
             } catch (err) {
                 clearTimeout(timer);
                 const mapped = this.mapError(err);
+                mapped.headers = err?.headers || null;
+                mapped.retryAfterMs = err?.retryAfterMs || 0;
                 lastError = mapped;
 
                 if (mapped.errorCode === 'MODEL_ERROR') {
@@ -377,6 +395,10 @@ class GroqProvider extends BaseAIProvider {
 
                 this.keyPool.recordFailure(keyId, mapped.isTransient);
                 this.circuitBreaker.recordFailure(mapped.isTransient);
+                // Prevent retry storms on HTTP 429: stop trying other models on the same exhausted provider!
+                if (mapped.httpStatus === 429) {
+                    break;
+                }
                 console.warn(`[AIProviderRouter] [${requestId}] Groq failure with ${keyId} (${mapped.errorCode}): ${mapped.errorMessage}`);
                 break;
             }
@@ -390,6 +412,8 @@ class GroqProvider extends BaseAIProvider {
             errorStatus: lastError.errorStatus,
             errorMessage: lastError.errorMessage,
             isTransient: lastError.isTransient,
+            retryAfterMs: lastError.retryAfterMs || 0,
+            responseHeaders: lastError.headers || null,
             provider: 'groq',
             keyId
         };
@@ -681,26 +705,76 @@ class DeepSeekProvider extends BaseAIProvider {
 }
 
 class AIProviderRouter {
-    constructor() {
+    constructor(options = {}) {
         this.deepseekPool = new ProviderKeyPool('DeepSeek', config.deepseekKeys);
         this.geminiPool = new ProviderKeyPool('Gemini', config.geminiKeys);
         this.groqPool = new ProviderKeyPool('Groq', config.groqKeys);
+        this.scheduler = options.scheduler || null;
 
         this.deepseek = new DeepSeekProvider(this.deepseekPool, config.deepseekModel, config.deepseekFallbackModels);
         this.gemini = new GeminiProvider(this.geminiPool, config.geminiModel, config.geminiFallbackModels);
         this.groq = new GroqProvider(this.groqPool, config.groqModel, config.groqFallbackModels);
     }
 
+    setScheduler(scheduler) {
+        this.scheduler = scheduler;
+    }
+
+    isProviderEnabled(name, ageBand = 'UNKNOWN') {
+        const key = String(name || '').toLowerCase();
+        const teenOrUnknown = ageBand !== 'ADULT_18_PLUS';
+
+        if (key === 'gemini') {
+            if (config.mixedAudienceMode || !config.allowGemini) return false;
+            if (teenOrUnknown) return false; // Gemini Developer API ToS strictly forbids <18 API clients
+            return this.gemini.isConfigured();
+        }
+        if (key === 'groq') {
+            if (!config.allowGroq) return false;
+            if (teenOrUnknown && !config.providerTeenEligible?.groq) return false;
+            return this.groq.isConfigured();
+        }
+        if (key === 'deepseek') {
+            if (!config.allowDeepseek) return false;
+            if (teenOrUnknown && !config.providerTeenEligible?.deepseek) return false;
+            return this.deepseek.isConfigured();
+        }
+        return false;
+    }
+
+    getProviderOrder(ageBand = 'UNKNOWN') {
+        const candidates = [config.primaryProvider, config.fallbackProvider, 'groq', 'deepseek', 'gemini']
+            .map(p => String(p || '').trim().toLowerCase())
+            .filter(Boolean);
+        const unique = [];
+        for (const name of candidates) {
+            if (!unique.includes(name) && this.isProviderEnabled(name, ageBand)) {
+                unique.push(name);
+            }
+        }
+        return unique;
+    }
+
+    hasEligibleProvider(ageBand = 'UNKNOWN') {
+        return this.getProviderOrder(ageBand).length > 0;
+    }
+
     getDiagnostics() {
         return {
             primaryProvider: config.primaryProvider,
             fallbackProvider: config.fallbackProvider,
+            mixedAudienceMode: config.mixedAudienceMode,
+            allowGemini: config.allowGemini,
+            allowGroq: config.allowGroq,
+            allowDeepseek: config.allowDeepseek,
             deepseekConfigured: this.deepseek.isConfigured(),
             deepseekKeyCount: this.deepseekPool.getKeyCount(),
             geminiConfigured: this.gemini.isConfigured(),
             geminiKeyCount: this.geminiPool.getKeyCount(),
             groqConfigured: this.groq.isConfigured(),
             groqKeyCount: this.groqPool.getKeyCount(),
+            eligibleAdultProviders: this.getProviderOrder('ADULT_18_PLUS'),
+            eligibleTeenProviders: this.getProviderOrder('AGE_13_15'),
             deepseekCircuit: this.deepseek.circuitBreaker.getStatus(),
             geminiCircuit: this.gemini.circuitBreaker.getStatus(),
             groqCircuit: this.groq.circuitBreaker.getStatus(),
@@ -714,6 +788,9 @@ class AIProviderRouter {
      * Direct test for DeepSeek: Expects exact phrase
      */
     async testDeepSeekDirect() {
+        if (config.mixedAudienceMode || !config.allowDeepseek) {
+            return { success: false, httpStatus: 503, errorCode: 'PROVIDER_DISABLED', errorMessage: 'DeepSeek provider is disabled.', provider: 'deepseek' };
+        }
         return this.deepseek.generate({
             prompt: 'Reply with exactly: BibleVault AI connection OK',
             timeoutMs: 15000,
@@ -725,6 +802,9 @@ class AIProviderRouter {
      * Direct test for Gemini: Expects exact phrase
      */
     async testGeminiDirect() {
+        if (config.mixedAudienceMode || !config.allowGemini) {
+            return { success: false, httpStatus: 503, errorCode: 'PROVIDER_DISABLED', errorMessage: 'Gemini Developer API is disabled.', provider: 'gemini' };
+        }
         return this.gemini.generate({
             prompt: 'Reply with exactly: BibleVault Gemini connection OK',
             timeoutMs: 15000,
@@ -736,6 +816,9 @@ class AIProviderRouter {
      * Direct test for Groq
      */
     async testGroqDirect() {
+        if (!config.allowGroq) {
+            return { success: false, httpStatus: 503, errorCode: 'PROVIDER_DISABLED', errorMessage: 'Groq provider is disabled.', provider: 'groq' };
+        }
         return this.groq.generate({
             prompt: 'Reply exactly: BIBLEVAULT_GROQ_OK',
             timeoutMs: 15000,
@@ -744,10 +827,9 @@ class AIProviderRouter {
     }
 
     /**
-     * Execute chat generation with sequential primary -> fallback routing.
-     * Flow: DeepSeek (Primary) -> Gemini (Fallback) -> Groq (Secondary Fallback)
+     * Execute chat generation with strict enable/disable & age-eligibility provider routing.
      */
-    async routeChat({ userMessage, bibleContext, conversationHistory, requestId, timeoutMs = 30000 }) {
+    async routeChat({ userMessage, bibleContext, conversationHistory, requestId, timeoutMs = 30000, ageBand = 'UNKNOWN' }) {
         if (process.env.MOCK_AI === 'true') {
             await new Promise(r => setTimeout(r, 40 + Math.random() * 60));
             return {
@@ -757,6 +839,19 @@ class AIProviderRouter {
                 provider: 'mock-gemini',
                 model: config.geminiModel,
                 durationMs: 50
+            };
+        }
+
+        const providerOrder = this.getProviderOrder(ageBand);
+        if (providerOrder.length === 0) {
+            return {
+                success: false,
+                reply: null,
+                httpStatus: 503,
+                errorCode: 'AI_NO_ELIGIBLE_PROVIDER',
+                errorStatus: 'UNAVAILABLE',
+                errorMessage: 'BibleNova AI is currently unavailable for your account age group because no eligible AI provider is enabled.',
+                provider: 'none'
             };
         }
 
@@ -787,23 +882,7 @@ class AIProviderRouter {
         }));
         standardMessages.push({ role: 'user', content: enrichedMessage });
 
-        const primary = config.primaryProvider || 'deepseek';
-        const fallback = config.fallbackProvider || 'gemini';
-
-        // Build prioritized provider sequence
-        const providerOrder = [];
-        if (primary === 'deepseek') {
-            providerOrder.push('deepseek');
-            if (fallback === 'gemini') providerOrder.push('gemini');
-        } else {
-            providerOrder.push('gemini');
-            if (fallback === 'deepseek') providerOrder.push('deepseek');
-        }
-
-        // Add Groq as final failover if available
-        if (!providerOrder.includes('groq') && this.groq.isConfigured()) {
-            providerOrder.push('groq');
-        }
+        const primary = providerOrder[0];
 
         const effectiveTimeout = Math.min(timeoutMs, config.aiRequestTimeoutMs || 25000);
         let lastResult = null;
@@ -826,6 +905,28 @@ class AIProviderRouter {
                     continue;
                 }
 
+                const estTokens = estimateTokens(enrichedMessage);
+                let capResId = null;
+                if (this.scheduler) {
+                    const adm = await this.scheduler.reserveCapacity({
+                        provider: 'deepseek',
+                        reservationId: `disp_${requestId}_deepseek`,
+                        estimatedTokens: estTokens,
+                        purpose: 'dispatch'
+                    });
+                    if (!adm.admitted) {
+                        lastResult = {
+                            success: false, reply: null, httpStatus: adm.reason.includes('PD') ? 503 : 429,
+                            errorCode: adm.reason.includes('PD') ? 'AI_PROVIDER_QUOTA_EXHAUSTED' : 'AI_RATE_LIMIT',
+                            errorStatus: 'RESOURCE_EXHAUSTED',
+                            errorMessage: 'BibleNova AI is temporarily at capacity. Your quota was not charged.',
+                            retryAfterMs: adm.retryAfterMs, provider: 'deepseek'
+                        };
+                        continue;
+                    }
+                    capResId = adm.reservationId;
+                }
+
                 console.log(`[AIProviderRouter] [${requestId}] Routing to DeepSeek (${config.deepseekModel})${isFallbackAttempt ? ' [FALLBACK]' : ''}...`);
                 const result = await this.deepseek.generate({
                     messages: standardMessages,
@@ -833,13 +934,22 @@ class AIProviderRouter {
                     requestId
                 });
 
+                if (this.scheduler) {
+                    await this.scheduler.reconcileUsage({
+                        provider: 'deepseek',
+                        reservationId: capResId,
+                        actualTokens: result.totalTokens || null,
+                        succeeded: Boolean(result.success),
+                        estimatedTokens: estTokens
+                    });
+                }
+
                 if (result.success) {
                     console.log(`[AI] Production API host: ${config.host} | Endpoint: /api/ai/chat | Request ID: ${requestId} | HTTP status: 200 | Provider: deepseek | Fallback used: ${fallbackUsed}`);
                     return result;
                 }
 
                 lastResult = result;
-                // If safety policy violation by user prompt, do not retry other providers
                 if (result.errorCode === 'SAFETY_BLOCKED') {
                     return result;
                 }
@@ -850,12 +960,44 @@ class AIProviderRouter {
                     continue;
                 }
 
+                const estTokens = estimateTokens(enrichedMessage);
+                let capResId = null;
+                if (this.scheduler) {
+                    const adm = await this.scheduler.reserveCapacity({
+                        provider: 'gemini',
+                        reservationId: `disp_${requestId}_gemini`,
+                        estimatedTokens: estTokens,
+                        purpose: 'dispatch'
+                    });
+                    if (!adm.admitted) {
+                        lastResult = {
+                            success: false, reply: null, httpStatus: adm.reason.includes('PD') ? 503 : 429,
+                            errorCode: adm.reason.includes('PD') ? 'AI_PROVIDER_QUOTA_EXHAUSTED' : 'AI_RATE_LIMIT',
+                            errorStatus: 'RESOURCE_EXHAUSTED',
+                            errorMessage: 'BibleNova AI is temporarily at capacity. Your quota was not charged.',
+                            retryAfterMs: adm.retryAfterMs, provider: 'gemini'
+                        };
+                        continue;
+                    }
+                    capResId = adm.reservationId;
+                }
+
                 console.log(`[AIProviderRouter] [${requestId}] Routing to Gemini (${config.geminiModel})${isFallbackAttempt ? ' [FALLBACK]' : ''}...`);
                 const result = await this.gemini.generate({
                     contents: geminiContents,
                     timeoutMs: effectiveTimeout,
                     requestId
                 });
+
+                if (this.scheduler) {
+                    await this.scheduler.reconcileUsage({
+                        provider: 'gemini',
+                        reservationId: capResId,
+                        actualTokens: result.totalTokens || null,
+                        succeeded: Boolean(result.success),
+                        estimatedTokens: estTokens
+                    });
+                }
 
                 if (result.success) {
                     console.log(`[AI] Production API host: ${config.host} | Endpoint: /api/ai/chat | Request ID: ${requestId} | HTTP status: 200 | Provider: gemini | Fallback used: ${fallbackUsed}`);
@@ -872,15 +1014,53 @@ class AIProviderRouter {
                     continue;
                 }
 
-                console.log(`[AIProviderRouter] [${requestId}] Routing to Groq (${config.groqModel}) [FAILOVER]...`);
+                const estTokens = estimateTokens(enrichedMessage);
+                let capResId = null;
+                if (this.scheduler) {
+                    const adm = await this.scheduler.reserveCapacity({
+                        provider: 'groq',
+                        reservationId: `disp_${requestId}_groq`,
+                        estimatedTokens: estTokens,
+                        purpose: 'dispatch'
+                    });
+                    if (!adm.admitted) {
+                        lastResult = {
+                            success: false, reply: null,
+                            httpStatus: adm.reason.includes('PD') ? 503 : 429,
+                            errorCode: adm.reason.includes('PD') ? 'AI_PROVIDER_QUOTA_EXHAUSTED' : 'AI_RATE_LIMIT',
+                            errorStatus: 'RESOURCE_EXHAUSTED',
+                            errorMessage: 'BibleNova AI is temporarily at capacity. Your quota was not charged.',
+                            retryAfterMs: adm.retryAfterMs, provider: 'groq'
+                        };
+                        continue;
+                    }
+                    capResId = adm.reservationId;
+                }
+
+                console.log(`[AIProviderRouter] [${requestId}] Routing to Groq (${config.groqModel})${isFallbackAttempt ? ' [FAILOVER]' : ''}...`);
                 const result = await this.groq.generate({
                     messages: standardMessages,
                     timeoutMs: effectiveTimeout,
                     requestId
                 });
 
+                if (this.scheduler) {
+                    await this.scheduler.applyUpstreamHeaders({
+                        provider: 'groq',
+                        headers: result.responseHeaders,
+                        statusCode: result.httpStatus
+                    });
+                    await this.scheduler.reconcileUsage({
+                        provider: 'groq',
+                        reservationId: capResId,
+                        actualTokens: result.totalTokens || null,
+                        succeeded: Boolean(result.success),
+                        estimatedTokens: estTokens
+                    });
+                }
+
                 if (result.success) {
-                    console.log(`[AI] Production API host: ${config.host} | Endpoint: /api/ai/chat | Request ID: ${requestId} | HTTP status: 200 | Provider: groq | Fallback used: true`);
+                    console.log(`[AI] Production API host: ${config.host} | Endpoint: /api/ai/chat | Request ID: ${requestId} | HTTP status: 200 | Provider: groq | Fallback used: ${fallbackUsed}`);
                     return result;
                 }
 

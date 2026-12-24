@@ -28,6 +28,7 @@
 const { v4: uuidv4 } = require('uuid');
 const { AICache } = require('./aiCache');
 const { aiMetrics } = require('./aiMetrics');
+const { moderateInput, moderateOutput } = require('./aiModerationService');
 const { config } = require('../config');
 
 class BibleAgent {
@@ -177,6 +178,60 @@ class BibleAgent {
             };
         }
 
+        // 1.5 Age band normalization & Language Detection (before moderation)
+        const ageBand = ['UNDER_13', 'AGE_13_15', 'AGE_16_17', 'ADULT_18_PLUS'].includes(request.ageBand)
+            ? request.ageBand
+            : 'UNKNOWN';
+
+        if (ageBand !== 'ADULT_18_PLUS') {
+            return {
+                status: 403,
+                body: {
+                    success: false,
+                    errorCode: 'AI_AGE_RESTRICTED',
+                    error: 'Ask AI is restricted to age-verified adult accounts (18+). Offline Bible reading remains fully available.',
+                    message: 'Ask AI is restricted to age-verified adult accounts (18+). Offline Bible reading remains fully available.'
+                }
+            };
+        }
+
+        const detectedLanguage = request.language ||
+            (request.bibleContext && (request.bibleContext.language === 'te' || request.bibleContext.translation === 'TELUGU') ? 'te' :
+            (request.bibleContext && (request.bibleContext.language === 'en' || request.bibleContext.translation === 'KJV') ? 'en' :
+            this.bible.detectLanguage(userMessage)));
+
+        // 1.6 Multilingual Input Moderation (runs BEFORE cache lookup and BEFORE any provider call!)
+        const inputMod = moderateInput(userMessage, { ageBand, language: detectedLanguage });
+        if (!inputMod.allowed) {
+            if (inputMod.isCrisisSupport && inputMod.safeReply) {
+                return {
+                    status: 200,
+                    body: {
+                        id: requestId,
+                        conversationId,
+                        reply: inputMod.safeReply,
+                        references: [],
+                        intent: 'CRISIS_SUPPORT',
+                        language: detectedLanguage,
+                        confidence: 'safety',
+                        provider: 'safety-moderation',
+                        model: 'policy-guard',
+                        cacheHit: false,
+                        latencyMs: Date.now() - startTime
+                    }
+                };
+            }
+            return {
+                status: inputMod.httpStatus || 400,
+                body: {
+                    success: false,
+                    errorCode: inputMod.errorCode || 'SAFETY_BLOCKED',
+                    error: inputMod.message,
+                    message: inputMod.message
+                }
+            };
+        }
+
         // 2. Cache Check (Deterministic common questions without conversational history)
         const isCacheable = this.cache.isCacheable({
             message: userMessage,
@@ -186,46 +241,84 @@ class BibleAgent {
 
         let cacheKey = null;
         if (isCacheable) {
-            const contextStr = request.bibleContext ? `${request.bibleContext.bookId || ''}:${request.bibleContext.chapterNumber || ''}` : '';
-            cacheKey = this.cache.generateKey(userMessage, config.geminiModel, contextStr);
+            cacheKey = this.buildCacheKey({
+                message: userMessage,
+                bibleContext: request.bibleContext,
+                ageBand,
+                language: detectedLanguage
+            });
             const cachedResult = this.cache.get(cacheKey);
 
             if (cachedResult) {
-                const latencyMs = Date.now() - startTime;
-                aiMetrics.recordRequest({
-                    requestId,
-                    userId,
-                    endpoint,
-                    model: cachedResult.model || config.geminiModel,
-                    status: 200,
-                    latencyMs,
-                    cacheHit: true
-                });
+                // Re-verify cached output against moderation & provider eligibility
+                const cachedMod = moderateOutput(cachedResult.reply, { ageBand, language: detectedLanguage });
+                const cachedProviderAllowed = cachedResult.provider === 'safety-moderation' ||
+                    (typeof this.aiRouter.isProviderEnabled !== 'function') ||
+                    this.aiRouter.isProviderEnabled(cachedResult.provider, ageBand);
 
-                return {
-                    status: 200,
-                    body: {
-                        id: requestId,
-                        conversationId,
-                        reply: cachedResult.reply,
-                        references: cachedResult.references,
-                        intent: cachedResult.intent,
-                        language: cachedResult.language,
-                        confidence: 'supported',
-                        provider: cachedResult.provider,
-                        model: cachedResult.model,
-                        cacheHit: true,
-                        latencyMs
+                if (!cachedMod.allowed) {
+                    if (cachedMod.isCrisisSupport && cachedMod.safeReply) {
+                        return {
+                            status: 200,
+                            body: {
+                                id: requestId,
+                                conversationId,
+                                reply: cachedMod.safeReply,
+                                references: [],
+                                intent: 'CRISIS_SUPPORT',
+                                language: detectedLanguage,
+                                confidence: 'safety',
+                                provider: 'safety-moderation',
+                                model: 'policy-guard',
+                                cacheHit: false,
+                                latencyMs: Date.now() - startTime
+                            }
+                        };
                     }
-                };
+                    // Evict unsafe cached entry and return block
+                    this.cache.cache?.delete(cacheKey);
+                    return {
+                        status: 400,
+                        body: {
+                            success: false,
+                            errorCode: 'SAFETY_BLOCKED',
+                            error: cachedMod.message,
+                            message: cachedMod.message
+                        }
+                    };
+                }
+
+                if (cachedProviderAllowed) {
+                    const latencyMs = Date.now() - startTime;
+                    aiMetrics.recordRequest({
+                        requestId,
+                        userId,
+                        endpoint,
+                        model: cachedResult.model || config.geminiModel,
+                        status: 200,
+                        latencyMs,
+                        cacheHit: true
+                    });
+
+                    return {
+                        status: 200,
+                        body: {
+                            id: requestId,
+                            conversationId,
+                            reply: cachedResult.reply,
+                            references: cachedResult.references,
+                            intent: cachedResult.intent,
+                            language: cachedResult.language,
+                            confidence: 'supported',
+                            provider: cachedResult.provider,
+                            model: cachedResult.model,
+                            cacheHit: true,
+                            latencyMs
+                        }
+                    };
+                }
             }
         }
-
-        // 3. Language Detection
-        const detectedLanguage = request.language ||
-            (request.bibleContext && (request.bibleContext.language === 'te' || request.bibleContext.translation === 'TELUGU') ? 'te' :
-            (request.bibleContext && (request.bibleContext.language === 'en' || request.bibleContext.translation === 'KJV') ? 'en' :
-            this.bible.detectLanguage(userMessage)));
 
         // 4. Retrieval Pipeline with bounded timeout
         const searchResult = this.bible.search(userMessage);
@@ -263,13 +356,14 @@ class BibleAgent {
         // 5. Intent Classification
         const intent = this.classifyIntent(userMessage, searchResult.references);
 
-        // 6. Call AI Router (Gemini with multi-key pool, Groq fallback)
+        // 6. Call AI Router (strictly respects enable/disable flags and age eligibility)
         const aiResult = await this.aiRouter.routeChat({
             userMessage,
             bibleContext: contextText,
             conversationHistory: request.history || [],
             requestId,
-            timeoutMs: config.aiRequestTimeoutMs || 25000
+            timeoutMs: config.aiRequestTimeoutMs || 25000,
+            ageBand
         });
 
         const latencyMs = Date.now() - startTime;
@@ -294,6 +388,39 @@ class BibleAgent {
                     errorStatus: aiResult.errorStatus,
                     error: aiResult.errorMessage || 'Bible AI failed to generate a response.',
                     message: aiResult.errorMessage || 'Bible AI failed to generate a response.',
+                    requestId
+                }
+            };
+        }
+
+        // 6.5 Multilingual Output Moderation across ALL providers
+        const outputMod = moderateOutput(aiResult.reply, { ageBand, language: detectedLanguage });
+        if (!outputMod.allowed) {
+            if (outputMod.isCrisisSupport && outputMod.safeReply) {
+                return {
+                    status: 200,
+                    body: {
+                        id: requestId,
+                        conversationId,
+                        reply: outputMod.safeReply,
+                        references: [],
+                        intent: 'CRISIS_SUPPORT',
+                        language: detectedLanguage,
+                        confidence: 'safety',
+                        provider: 'safety-moderation',
+                        model: 'policy-guard',
+                        cacheHit: false,
+                        latencyMs
+                    }
+                };
+            }
+            return {
+                status: 400,
+                body: {
+                    success: false,
+                    errorCode: 'SAFETY_BLOCKED',
+                    error: outputMod.message,
+                    message: outputMod.message,
                     requestId
                 }
             };
@@ -344,6 +471,57 @@ class BibleAgent {
                 latencyMs
             }
         };
+    }
+
+    buildCacheKey({ message, bibleContext, ageBand = 'UNKNOWN', language = 'auto', provider = null, model = null }) {
+        const activeProvider = provider || config.primaryProvider || 'default';
+        const activeModel = model || (
+            activeProvider === 'groq' ? config.groqModel :
+                activeProvider === 'deepseek' ? config.deepseekModel :
+                    config.geminiModel
+        );
+        const contextStr = bibleContext
+            ? `${bibleContext.bookId || ''}:${bibleContext.chapterNumber || ''}:${bibleContext.verseNumber || ''}`
+            : '';
+        const translation = bibleContext?.translation || (language === 'te' ? 'TELUGU' : 'KJV');
+        return this.cache.generateKey(
+            message,
+            `${activeProvider}:${activeModel}:${ageBand}`,
+            contextStr,
+            {
+                language,
+                translation,
+                safetyPolicyVersion: config.aiSafetyPolicyVersion || 'v2-option2'
+            }
+        );
+    }
+
+    /**
+     * Builds a safe single-flight coalescing key ONLY for identical, non-personalized
+     * Bible-study questions (returns null for multi-turn or personalized queries).
+     */
+    buildSingleFlightKey(request) {
+        const userMessage = request?.message || '';
+        if (!this.cache.isCacheable({
+            message: userMessage,
+            history: request?.history,
+            bibleContext: request?.bibleContext
+        })) {
+            return null;
+        }
+        const ageBand = ['UNDER_13', 'AGE_13_15', 'AGE_16_17', 'ADULT_18_PLUS'].includes(request?.ageBand)
+            ? request.ageBand
+            : 'UNKNOWN';
+        const detectedLanguage = request?.language ||
+            (request?.bibleContext && (request.bibleContext.language === 'te' || request.bibleContext.translation === 'TELUGU') ? 'te' :
+                (request?.bibleContext && (request.bibleContext.language === 'en' || request.bibleContext.translation === 'KJV') ? 'en' :
+                    this.bible.detectLanguage(userMessage)));
+        return this.buildCacheKey({
+            message: userMessage,
+            bibleContext: request?.bibleContext,
+            ageBand,
+            language: detectedLanguage
+        });
     }
 }
 
