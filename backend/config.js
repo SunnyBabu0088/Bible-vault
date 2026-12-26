@@ -11,10 +11,10 @@
 const path = require('path');
 const dotenv = require('dotenv');
 
-// Load environment variables with explicit priority
-dotenv.config({ path: path.join(__dirname, '.env'), override: true });
-dotenv.config({ path: path.join(__dirname, '..', '.env'), override: true });
-dotenv.config({ override: true });
+// Load environment variables without overriding host/Render environment variables
+dotenv.config({ path: path.join(__dirname, '.env'), override: false });
+dotenv.config({ path: path.join(__dirname, '..', '.env'), override: false });
+dotenv.config({ override: false });
 
 function extractKeyPool(prefix, singleKeyName) {
     const keys = [];
@@ -83,6 +83,11 @@ const config = {
     allowGemini: process.env.AI_ALLOW_GEMINI !== 'false' && process.env.MIXED_AUDIENCE_MODE !== 'true',
     allowGroq: process.env.AI_ALLOW_GROQ !== 'false',
     allowDeepseek: process.env.AI_ALLOW_DEEPSEEK !== 'false',
+    // Intentional local-only mode: ONLY when all three AI_ALLOW_* flags are explicitly 'false'
+    allAiProvidersExplicitlyDisabled:
+        process.env.AI_ALLOW_GEMINI === 'false' &&
+        process.env.AI_ALLOW_GROQ === 'false' &&
+        process.env.AI_ALLOW_DEEPSEEK === 'false',
     // Never assume Groq/DeepSeek/Gemini permit 13-17 end users without verified applicable terms
     providerTeenEligible: {
         gemini: false, // Gemini Developer API ToS strictly forbids <18 API clients

@@ -362,18 +362,31 @@ app.get(['/health', '/api/health'], (req, res) => {
 app.get('/ready', (req, res) => {
     const diag = aiRouter.getDiagnostics();
     const aiReady = diag.deepseekConfigured || diag.geminiConfigured || diag.groqConfigured;
+    const localOnlyMode = Boolean(
+        config.allAiProvidersExplicitlyDisabled &&
+        process.env.AI_ALLOW_GEMINI === 'false' &&
+        process.env.AI_ALLOW_GROQ === 'false' &&
+        process.env.AI_ALLOW_DEEPSEEK === 'false'
+    );
+    const liveAiEnabled = !localOnlyMode && aiReady;
+    const mode = localOnlyMode ? 'local_only' : 'ai_enabled';
     const quotaStoreReady = dailyQuotaService.mode !== 'unavailable';
-    const isReady = aiReady && quotaStoreReady;
+    const firebaseRequired = config.nodeEnv === 'production' || config.quotaStoreMode === 'firestore';
+    const firebaseReady = !firebaseRequired || (isFirebaseInitialized() && firestoreConnected);
+    const isReady = quotaStoreReady && firebaseReady && (localOnlyMode || aiReady);
 
     res.status(isReady ? 200 : 503).json({
         status: isReady ? 'ready' : 'not_ready',
+        mode,
         backend: true,
         service: 'BibleVault API',
-        aiConfigured: aiReady,
+        aiConfigured: localOnlyMode ? false : aiReady,
+        liveAiEnabled,
         primaryProvider: diag.primaryProvider,
         fallbackProvider: diag.fallbackProvider,
         deepseekConfigured: diag.deepseekConfigured,
         geminiConfigured: diag.geminiConfigured,
+        groqConfigured: diag.groqConfigured,
         database: bibleSearchService.loaded,
         cache: true,
         queue: !aiQueue.isShuttingDown,
