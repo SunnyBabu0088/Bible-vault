@@ -218,7 +218,13 @@ class AdMobSsvService {
         const rawKeyId = extractRawQueryParam(originalUrl, 'key_id') ?? query?.key_id;
         const sanitizedKeyId = sanitizeKeyIdForLog(rawKeyId);
         const adUnitMatched = Boolean(adUnit && this.isAllowedAdUnit(adUnit));
-        const isVerificationProbe = !userId || !customData || !customData.startsWith('rwd_');
+        const isAiReward = customData.startsWith('rwd_');
+        const isLocalAnswerReward = customData.startsWith('loc_');
+        const isStoryReward = customData.startsWith('str_');
+        const rewardPurpose = isStoryReward
+            ? 'story_unlock'
+            : (isLocalAnswerReward ? 'local_answer' : (isAiReward ? 'ai_answer' : null));
+        const isVerificationProbe = !userId || !customData || !rewardPurpose;
 
         const baseDiag = (prefix = null, sigLen = 0, verificationMode = 'none') => ({
             probe: isVerificationProbe,
@@ -390,6 +396,7 @@ class AdMobSsvService {
             isVerificationProbe: false,
             reward: {
                 nonce: customData,
+                purpose: rewardPurpose,
                 userId,
                 transactionId,
                 adUnit: extractNumericAdUnitId(adUnit),

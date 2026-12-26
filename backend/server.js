@@ -39,6 +39,8 @@ const { AICache } = require('./services/aiCache');
 const { aiMetrics } = require('./services/aiMetrics');
 const { AdMobSsvService } = require('./services/admobSsvService');
 const { DailyQuotaService, QuotaError } = require('./services/dailyQuotaService');
+const { StoryEntitlementService, StoryQuotaError } = require('./services/storyEntitlementService');
+const { LocalAnswerEntitlementService } = require('./services/localAnswerEntitlementService');
 const { AiReportService } = require('./services/aiReportService');
 const { AgePolicyService, buildDefaultPolicy } = require('./services/agePolicyService');
 const { ProviderRateScheduler, estimateTokens } = require('./services/providerRateScheduler');
@@ -549,6 +551,10 @@ async function handleGetQuota(req, res) {
                     (!entitlement.isPro && !agePolicy.adAgeEligible) ? 'ad_consent_required' :
                         capBlocked ? 'capacity_exhausted' :
                             entitlement.isPro ? 'pro_ad_free' : 'ok';
+        const [localAnswersQuota, storiesQuota] = await Promise.all([
+            localAnswerEntitlementService.getQuota({ userId: req.userId, isPro: entitlement.isPro }),
+            storyEntitlementService.getQuota({ userId: req.userId, isPro: entitlement.isPro })
+        ]);
         return res.json({
             success: true,
             quota: {
@@ -560,7 +566,9 @@ async function handleGetQuota(req, res) {
                 declaredAgeBand: agePolicy.declaredAgeBand,
                 effectiveEligibilityBand: effectiveBand,
                 ageVerificationStatus: agePolicy.verificationStatus,
-                isAgeVerified: agePolicy.isAgeVerified
+                isAgeVerified: agePolicy.isAgeVerified,
+                localAnswers: localAnswersQuota,
+                stories: storiesQuota
             }
         });
     } catch (err) {
@@ -742,6 +750,22 @@ app.post('/api/v1/ads/reward-intent',
     }
 );
 
+// Separate Bible Stories quota, permanent rewarded unlocks & SSV ledger (zero AI capacity used)
+const storyEntitlementService = new StoryEntitlementService({
+    freeDailyLimit: config.freeDailyStoryLimit,
+    rewardTtlMs: config.admobSsvRewardTtlMs,
+    mode: effectiveQuotaMode === 'firestore' ? 'firestore' : (effectiveQuotaMode === 'memory' ? 'memory' : 'file'),
+    firestoreDb: quotaFirestoreDb
+});
+
+// Separate Prepared Bible Answers quota, permanent rewarded unlocks & SSV ledger (zero AI capacity used)
+const localAnswerEntitlementService = new LocalAnswerEntitlementService({
+    freeDailyLimit: config.freeDailyLocalAnswerLimit,
+    rewardTtlMs: config.admobSsvRewardTtlMs,
+    mode: effectiveQuotaMode === 'firestore' ? 'firestore' : (effectiveQuotaMode === 'memory' ? 'memory' : 'file'),
+    firestoreDb: quotaFirestoreDb
+});
+
 // GET /api/v1/ads/admob-ssv — Official Google AdMob Server-Side Verification callback
 app.get('/api/v1/ads/admob-ssv', async (req, res) => {
     try {
@@ -786,11 +810,16 @@ app.get('/api/v1/ads/admob-ssv', async (req, res) => {
             });
         }
 
-        const recorded = await dailyQuotaService.recordVerifiedSsvReward(verification.reward);
+        const rewardPurpose = verification.reward?.purpose || 'ai_answer';
+        const recorded = rewardPurpose === 'story_unlock'
+            ? await storyEntitlementService.recordVerifiedSsvReward(verification.reward)
+            : (rewardPurpose === 'local_answer'
+                ? await localAnswerEntitlementService.recordVerifiedSsvReward(verification.reward)
+                : await dailyQuotaService.recordVerifiedSsvReward(verification.reward));
         if (!recorded.accepted) {
             if (process.env.SILENT_LOGS !== 'true') {
                 console.warn(
-                    `[AdMob SSV] requestId=${req.requestId} outcome=reward_rejected status=${recorded.statusCode || 409} ` +
+                    `[AdMob SSV] requestId=${req.requestId} outcome=reward_rejected purpose=${rewardPurpose} status=${recorded.statusCode || 409} ` +
                     `reason=${recorded.errorCode || 'REWARD_REJECTED'}`
                 );
             }
@@ -804,7 +833,7 @@ app.get('/api/v1/ads/admob-ssv', async (req, res) => {
         if (process.env.SILENT_LOGS !== 'true') {
             const d = verification.diagnostics || {};
             console.log(
-                `[AdMob SSV] requestId=${req.requestId} outcome=reward_verified status=200 grantRecorded=true ` +
+                `[AdMob SSV] requestId=${req.requestId} outcome=reward_verified purpose=${rewardPurpose} status=200 grantRecorded=true ` +
                 `mode=${d.verificationMode || 'unknown'} keyId=${d.keyId || 'none'}`
             );
         }
@@ -1487,6 +1516,264 @@ app.post(['/api/v1/report-ai', '/api/report-ai'],
     }
 );
 
+// ── Bible Stories Quota, Entitlements & Rewarded SSV Endpoints ────────────────
+// Zero external AI API usage; completely separate from AI quota & AI reward intents.
+async function resolveStoryCallerTier(req) {
+    if (!req.userId || req.user?.isDev || req.user?.isAnonymous) {
+        return { authenticated: false, isPro: false };
+    }
+    if (isVerifiedReviewerUser(req.user)) {
+        return { authenticated: true, isPro: true };
+    }
+    const purchaseToken = req.body?.purchaseToken || req.query?.purchaseToken || null;
+    if (purchaseToken && googlePlayBillingService.isConfigured()) {
+        try {
+            const expectedPackage = config.googlePlayPackageName || 'com.biblevault.app';
+            const sub = await googlePlayBillingService.verifySubscriptionV2(expectedPackage, purchaseToken);
+            if (sub && sub.isProActive) return { authenticated: true, isPro: true };
+        } catch (_) {}
+    }
+    return { authenticated: true, isPro: false };
+}
+
+app.get('/api/v1/stories/quota',
+    generalLimiter,
+    verifyAppCheck,
+    authenticateFirebaseToken,
+    async (req, res) => {
+        try {
+            const tier = await resolveStoryCallerTier(req);
+            if (!tier.authenticated) {
+                return res.status(401).json({ success: false, errorCode: 'AI_AUTH_ERROR', message: 'Authentication required.' });
+            }
+            const quota = await storyEntitlementService.getQuota({ userId: req.userId, isPro: tier.isPro });
+            return res.json({ success: true, quota });
+        } catch (err) {
+            return res.status(err.statusCode || 500).json({ success: false, errorCode: err.errorCode || 'STORY_QUOTA_ERROR', message: err.message });
+        }
+    }
+);
+
+app.get('/api/v1/stories/entitlements',
+    generalLimiter,
+    verifyAppCheck,
+    authenticateFirebaseToken,
+    async (req, res) => {
+        try {
+            const tier = await resolveStoryCallerTier(req);
+            if (!tier.authenticated) {
+                return res.status(401).json({ success: false, errorCode: 'AI_AUTH_ERROR', message: 'Authentication required.' });
+            }
+            const data = await storyEntitlementService.getEntitlements({ userId: req.userId, isPro: tier.isPro });
+            return res.json({ success: true, ...data });
+        } catch (err) {
+            return res.status(err.statusCode || 500).json({ success: false, errorCode: err.errorCode || 'STORY_ENTITLEMENT_ERROR', message: err.message });
+        }
+    }
+);
+
+app.post('/api/v1/stories/reward-intent',
+    rewardIntentLimiter,
+    verifyAppCheck,
+    authenticateFirebaseToken,
+    async (req, res) => {
+        try {
+            const tier = await resolveStoryCallerTier(req);
+            if (!tier.authenticated) {
+                return res.status(401).json({ success: false, errorCode: 'AI_AUTH_ERROR', message: 'Authentication required.' });
+            }
+            const ageDecision = await agePolicyService.resolveEffectivePolicySafe(req.userId);
+            if (!tier.isPro && !ageDecision.adAgeEligible) {
+                return res.status(403).json({
+                    success: false,
+                    errorCode: 'AD_ELIGIBILITY_REQUIRED',
+                    message: 'Rewarded story unlocks require verified adult advertising eligibility.'
+                });
+            }
+            if (!tier.isPro && !admobSsvService.isConfigured()) {
+                return res.status(503).json({
+                    success: false,
+                    errorCode: 'REWARD_VERIFICATION_UNAVAILABLE',
+                    message: 'Story reward verification is temporarily unavailable.'
+                });
+            }
+            const result = await storyEntitlementService.createRewardIntent({
+                userId: req.userId,
+                storyId: req.body?.storyId,
+                isPro: tier.isPro
+            });
+            return res.json({ success: true, ...result });
+        } catch (err) {
+            return res.status(err.statusCode || 500).json({
+                success: false,
+                errorCode: err.errorCode || 'STORY_REWARD_INTENT_ERROR',
+                message: err.message,
+                quota: err.quota || undefined
+            });
+        }
+    }
+);
+
+app.post('/api/v1/stories/release-intent',
+    rewardIntentLimiter,
+    verifyAppCheck,
+    authenticateFirebaseToken,
+    async (req, res) => {
+        try {
+            if (!req.userId || req.user?.isDev || req.user?.isAnonymous) {
+                return res.status(401).json({ success: false, errorCode: 'AI_AUTH_ERROR', message: 'Authentication required.' });
+            }
+            const result = await storyEntitlementService.releaseRewardIntent({
+                userId: req.userId,
+                nonce: req.body?.rewardNonce || req.body?.nonce
+            });
+            return res.json({ success: true, ...result });
+        } catch (err) {
+            return res.status(err.statusCode || 500).json({ success: false, errorCode: err.errorCode || 'STORY_RELEASE_ERROR', message: err.message });
+        }
+    }
+);
+
+app.get('/api/v1/stories/reward-status',
+    rewardIntentLimiter,
+    verifyAppCheck,
+    authenticateFirebaseToken,
+    async (req, res) => {
+        try {
+            if (!req.userId || req.user?.isDev || req.user?.isAnonymous) {
+                return res.status(401).json({ success: false, errorCode: 'AI_AUTH_ERROR', message: 'Authentication required.' });
+            }
+            const status = await storyEntitlementService.getRewardStatus({
+                userId: req.userId,
+                nonce: req.query?.nonce || req.query?.rewardNonce
+            });
+            return res.json({ success: true, ...status });
+        } catch (err) {
+            return res.status(err.statusCode || 500).json({ success: false, errorCode: err.errorCode || 'STORY_STATUS_ERROR', message: err.message });
+        }
+    }
+);
+
+// ── Prepared Bible Answers Quota, Entitlements & Rewarded SSV Endpoints ───────
+// Zero external AI API usage; strictly independent from Live AI (2/day) & Stories (3/day).
+app.get('/api/v1/local-answers/quota',
+    generalLimiter,
+    verifyAppCheck,
+    authenticateFirebaseToken,
+    async (req, res) => {
+        try {
+            const tier = await resolveStoryCallerTier(req);
+            if (!tier.authenticated) {
+                return res.status(401).json({ success: false, errorCode: 'AI_AUTH_ERROR', message: 'Authentication required.' });
+            }
+            const quota = await localAnswerEntitlementService.getQuota({ userId: req.userId, isPro: tier.isPro });
+            return res.json({ success: true, quota });
+        } catch (err) {
+            return res.status(err.statusCode || 500).json({ success: false, errorCode: err.errorCode || 'LOCAL_ANSWER_QUOTA_ERROR', message: err.message });
+        }
+    }
+);
+
+app.get('/api/v1/local-answers/entitlements',
+    generalLimiter,
+    verifyAppCheck,
+    authenticateFirebaseToken,
+    async (req, res) => {
+        try {
+            const tier = await resolveStoryCallerTier(req);
+            if (!tier.authenticated) {
+                return res.status(401).json({ success: false, errorCode: 'AI_AUTH_ERROR', message: 'Authentication required.' });
+            }
+            const data = await localAnswerEntitlementService.getEntitlements({ userId: req.userId, isPro: tier.isPro });
+            return res.json({ success: true, ...data });
+        } catch (err) {
+            return res.status(err.statusCode || 500).json({ success: false, errorCode: err.errorCode || 'LOCAL_ANSWER_ENTITLEMENT_ERROR', message: err.message });
+        }
+    }
+);
+
+app.post('/api/v1/local-answers/reward-intent',
+    rewardIntentLimiter,
+    verifyAppCheck,
+    authenticateFirebaseToken,
+    async (req, res) => {
+        try {
+            const tier = await resolveStoryCallerTier(req);
+            if (!tier.authenticated) {
+                return res.status(401).json({ success: false, errorCode: 'AI_AUTH_ERROR', message: 'Authentication required.' });
+            }
+            const ageDecision = await agePolicyService.resolveEffectivePolicySafe(req.userId);
+            if (!tier.isPro && !ageDecision.adAgeEligible) {
+                return res.status(403).json({
+                    success: false,
+                    errorCode: 'AD_ELIGIBILITY_REQUIRED',
+                    message: 'Rewarded Bible answer unlocks require verified adult advertising eligibility.'
+                });
+            }
+            if (!tier.isPro && !admobSsvService.isConfigured()) {
+                return res.status(503).json({
+                    success: false,
+                    errorCode: 'REWARD_VERIFICATION_UNAVAILABLE',
+                    message: 'Reward verification is temporarily unavailable.'
+                });
+            }
+            const result = await localAnswerEntitlementService.createRewardIntent({
+                userId: req.userId,
+                answerId: req.body?.answerId,
+                isPro: tier.isPro
+            });
+            return res.json({ success: true, ...result });
+        } catch (err) {
+            return res.status(err.statusCode || 500).json({
+                success: false,
+                errorCode: err.errorCode || 'LOCAL_ANSWER_REWARD_INTENT_ERROR',
+                message: err.message,
+                quota: err.quota || undefined
+            });
+        }
+    }
+);
+
+app.post('/api/v1/local-answers/release-intent',
+    rewardIntentLimiter,
+    verifyAppCheck,
+    authenticateFirebaseToken,
+    async (req, res) => {
+        try {
+            if (!req.userId || req.user?.isDev || req.user?.isAnonymous) {
+                return res.status(401).json({ success: false, errorCode: 'AI_AUTH_ERROR', message: 'Authentication required.' });
+            }
+            const result = await localAnswerEntitlementService.releaseRewardIntent({
+                userId: req.userId,
+                nonce: req.body?.rewardNonce || req.body?.nonce
+            });
+            return res.json({ success: true, ...result });
+        } catch (err) {
+            return res.status(err.statusCode || 500).json({ success: false, errorCode: err.errorCode || 'LOCAL_ANSWER_RELEASE_ERROR', message: err.message });
+        }
+    }
+);
+
+app.get('/api/v1/local-answers/reward-status',
+    rewardIntentLimiter,
+    verifyAppCheck,
+    authenticateFirebaseToken,
+    async (req, res) => {
+        try {
+            if (!req.userId || req.user?.isDev || req.user?.isAnonymous) {
+                return res.status(401).json({ success: false, errorCode: 'AI_AUTH_ERROR', message: 'Authentication required.' });
+            }
+            const status = await localAnswerEntitlementService.getRewardStatus({
+                userId: req.userId,
+                nonce: req.query?.nonce || req.query?.rewardNonce
+            });
+            return res.json({ success: true, ...status });
+        } catch (err) {
+            return res.status(err.statusCode || 500).json({ success: false, errorCode: err.errorCode || 'LOCAL_ANSWER_STATUS_ERROR', message: err.message });
+        }
+    }
+);
+
 // ── Account / Data Deletion Endpoint (Google Play Compliance) ─────────────────
 // POST /api/v1/user/delete
 app.post('/api/v1/user/delete',
@@ -1505,6 +1792,8 @@ app.post('/api/v1/user/delete',
             }
             console.log(`[Account] Deletion requested for user: ${userId}`);
             dataDeletion = await dailyQuotaService.deleteUserData(userId);
+            const localAnswerDeletion = await localAnswerEntitlementService.deleteUserData(userId);
+            const storyDeletion = await storyEntitlementService.deleteUserData(userId);
             const ageDeletion = await agePolicyService.deleteUserData(userId);
             let firebaseAuthDeleted = false;
             if (isFirebaseInitialized()) {
@@ -1519,6 +1808,12 @@ app.post('/api/v1/user/delete',
                     rewardIntentsDeleted: dataDeletion.deletedRewardCount,
                     transactionsDeleted: dataDeletion.deletedTransactionCount,
                     antiReplayHashesRetained: dataDeletion.antiReplayHashesRetained,
+                    storyEntitlementsDeleted: storyDeletion.deletedUser,
+                    storyRewardsDeleted: storyDeletion.deletedRewards,
+                    storyAntiReplayHashesRetained: storyDeletion.antiReplayHashesRetained,
+                    localAnswersDeleted: localAnswerDeletion.deletedUserDoc,
+                    localAnswerRewardsDeleted: localAnswerDeletion.deletedRewards,
+                    localAnswerAntiReplayHashesRetained: localAnswerDeletion.preservedTxHashes,
                     agePolicyDeleted: ageDeletion.deletedAgePolicy,
                     ageCorrectionRequestsDeleted: ageDeletion.deletedCorrectionRequests
                 }
