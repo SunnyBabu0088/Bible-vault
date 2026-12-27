@@ -29,6 +29,22 @@ const { v4: uuidv4 } = require('uuid');
 const { AICache } = require('./aiCache');
 const { aiMetrics } = require('./aiMetrics');
 const { moderateInput, moderateOutput } = require('./aiModerationService');
+
+/**
+ * Strips common sensitive PII patterns before forwarding user text to external AI services
+ * (especially important for unpaid Gemini Developer API tiers where prompts may be reviewed).
+ */
+function redactSensitivePii(text) {
+    if (!text || typeof text !== 'string') return { sanitized: '', redacted: false };
+    let out = text;
+    // Email addresses
+    out = out.replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, '[redacted-email]');
+    // Payment card-like 13-19 digit groups
+    out = out.replace(/\b(?:\d[ -]*?){13,19}\b/g, '[redacted-card]');
+    // Aadhaar / SSN / long numeric IDs / phone numbers (10+ digits with optional separators)
+    out = out.replace(/(?:\+?\d[\d\s\-()]{8,}\d)/g, '[redacted-number]');
+    return { sanitized: out, redacted: out !== text };
+}
 const { config } = require('../config');
 
 class BibleAgent {
@@ -356,11 +372,21 @@ class BibleAgent {
         // 5. Intent Classification
         const intent = this.classifyIntent(userMessage, searchResult.references);
 
-        // 6. Call AI Router (strictly respects enable/disable flags and age eligibility)
+        // 6. Strip sensitive PII before forwarding to external provider (unpaid Gemini privacy safeguard)
+        const piiCleanMsg = redactSensitivePii(userMessage);
+        const sanitizedHistory = (request.history || []).map((item) => ({
+            ...item,
+            content: redactSensitivePii(item.content || '').sanitized
+        }));
+        if (piiCleanMsg.redacted) {
+            console.log(`[BibleAgent] [${requestId}] Redacted sensitive PII pattern before external AI call.`);
+        }
+
+        // 7. Call AI Router (strictly respects enable/disable flags and age eligibility)
         const aiResult = await this.aiRouter.routeChat({
-            userMessage,
+            userMessage: piiCleanMsg.sanitized,
             bibleContext: contextText,
-            conversationHistory: request.history || [],
+            conversationHistory: sanitizedHistory,
             requestId,
             timeoutMs: config.aiRequestTimeoutMs || 25000,
             ageBand

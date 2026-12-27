@@ -362,13 +362,13 @@ app.get(['/health', '/api/health'], (req, res) => {
 app.get('/ready', (req, res) => {
     const diag = aiRouter.getDiagnostics();
     const aiReady = diag.deepseekConfigured || diag.geminiConfigured || diag.groqConfigured;
-    const localOnlyMode = Boolean(
+    const localOnlyMode = !config.liveAiEnabled || Boolean(
         config.allAiProvidersExplicitlyDisabled &&
         process.env.AI_ALLOW_GEMINI === 'false' &&
         process.env.AI_ALLOW_GROQ === 'false' &&
         process.env.AI_ALLOW_DEEPSEEK === 'false'
     );
-    const liveAiEnabled = !localOnlyMode && aiReady;
+    const liveAiEnabled = Boolean(config.liveAiEnabled) && !localOnlyMode && aiReady;
     const mode = localOnlyMode ? 'local_only' : 'ai_enabled';
     const quotaStoreReady = dailyQuotaService.mode !== 'unavailable';
     const firebaseRequired = config.nodeEnv === 'production' || config.quotaStoreMode === 'firestore';
@@ -405,6 +405,18 @@ app.get('/ready', (req, res) => {
 
 // GET /health/ai & GET /api/ai/health — Deep AI readiness check
 async function handleAiHealth(req, res) {
+    if (!config.liveAiEnabled) {
+        return res.status(200).json({
+            status: 'disabled',
+            mode: 'local_only',
+            liveAiEnabled: false,
+            backend: 'ok',
+            service: 'BibleVault API',
+            providersReachable: false,
+            deepseekReachable: false,
+            geminiReachable: false
+        });
+    }
     const diag = aiRouter.getDiagnostics();
     const deepseekConfigured = diag.deepseekConfigured;
     const geminiConfigured = diag.geminiConfigured;
@@ -546,11 +558,13 @@ async function handleGetQuota(req, res) {
         const effectiveBand = agePolicy.effectiveEligibilityBand;
         const entitlement = await resolveVerifiedEntitlement(proPurchaseToken, proProductId, req.user);
         const quota = await dailyQuotaService.getQuotaStatus({ userId: req.userId, tier: entitlement.tier });
-        const hasProvider = effectiveBand === 'ADULT_18_PLUS' && aiRouter.hasEligibleProvider(effectiveBand);
+        const hasProvider = Boolean(config.liveAiEnabled) && effectiveBand === 'ADULT_18_PLUS' && aiRouter.hasEligibleProvider(effectiveBand);
         const freeAdEligible = entitlement.isPro || Boolean(agePolicy.adAgeEligible);
         const aiEligible = Boolean(hasProvider && freeAdEligible);
         const activeProvider = aiRouter.getProviderOrder(effectiveBand)[0] || config.primaryProvider || 'groq';
-        const capStatus = await providerRateScheduler.getStatus(activeProvider).catch(() => null);
+        const capStatus = config.liveAiEnabled
+            ? await providerRateScheduler.getStatus(activeProvider).catch(() => null)
+            : null;
         const capBlocked = Boolean(
             capStatus && (
                 capStatus.cooldownRemainingMs > 0 ||
@@ -559,11 +573,12 @@ async function handleGetQuota(req, res) {
             )
         );
         const aiAccessReason =
-            effectiveBand !== 'ADULT_18_PLUS' ? 'age_restricted' :
-                !hasProvider ? 'provider_unavailable' :
-                    (!entitlement.isPro && !agePolicy.adAgeEligible) ? 'ad_consent_required' :
-                        capBlocked ? 'capacity_exhausted' :
-                            entitlement.isPro ? 'pro_ad_free' : 'ok';
+            !config.liveAiEnabled ? 'live_ai_disabled' :
+                effectiveBand !== 'ADULT_18_PLUS' ? 'age_restricted' :
+                    !hasProvider ? 'provider_unavailable' :
+                        (!entitlement.isPro && !agePolicy.adAgeEligible) ? 'ad_consent_required' :
+                            capBlocked ? 'capacity_exhausted' :
+                                entitlement.isPro ? 'pro_ad_free' : 'ok';
         const [localAnswersQuota, storiesQuota] = await Promise.all([
             localAnswerEntitlementService.getQuota({ userId: req.userId, isPro: entitlement.isPro }),
             storyEntitlementService.getQuota({ userId: req.userId, isPro: entitlement.isPro })
@@ -572,7 +587,8 @@ async function handleGetQuota(req, res) {
             success: true,
             quota: {
                 ...attachEntitlementToQuota(quota, entitlement),
-                providerAvailable: Boolean(quota.providerAvailable && aiEligible && !capBlocked),
+                liveAiEnabled: Boolean(config.liveAiEnabled),
+                providerAvailable: Boolean(config.liveAiEnabled && quota.providerAvailable && aiEligible && !capBlocked),
                 aiEligible,
                 adAgeEligible: Boolean(agePolicy.adAgeEligible),
                 aiAccessReason,
@@ -682,6 +698,13 @@ app.post('/api/v1/ads/reward-intent',
     verifyAppCheck,
     authenticateFirebaseToken,
     async (req, res) => {
+        if (!config.liveAiEnabled) {
+            return res.status(503).json({
+                success: false,
+                errorCode: 'LIVE_AI_DISABLED',
+                message: 'Live AI explanations are temporarily unavailable in this release. No ad or quota is required.'
+            });
+        }
         try {
             const { clientMessageId, message } = req.body || {};
             const agePolicy = await resolveServerAgeEligibility(req);
@@ -899,6 +922,13 @@ app.post('/api/ai/bible',
     verifyAppCheck,
     authenticateFirebaseToken,
     async (req, res) => {
+        if (!config.liveAiEnabled) {
+            return res.status(503).json({
+                success: false,
+                errorCode: 'LIVE_AI_DISABLED',
+                message: 'Live AI explanations are temporarily unavailable in this release. Prepared Bible answers and Scripture reading remain available.'
+            });
+        }
         const { message, language, clientRequestId, rewardNonce, proPurchaseToken, proProductId } = req.body || {};
         const agePolicy = await resolveServerAgeEligibility(req);
         const ageBand = agePolicy.effectiveEligibilityBand;
@@ -1049,6 +1079,13 @@ app.post(['/api/v1/chat', '/api/ai/chat'],
     verifyAppCheck,
     authenticateFirebaseToken,
     async (req, res) => {
+        if (!config.liveAiEnabled) {
+            return res.status(503).json({
+                success: false,
+                errorCode: 'LIVE_AI_DISABLED',
+                message: 'Live AI explanations are temporarily unavailable in this release. Prepared Bible answers and Scripture reading remain available.'
+            });
+        }
         const { conversationId, message, bibleContext, history, clientMessageId, language, proPurchaseToken, proProductId, rewardNonce } = req.body || {};
         const agePolicy = await resolveServerAgeEligibility(req);
         const ageBand = agePolicy.effectiveEligibilityBand;

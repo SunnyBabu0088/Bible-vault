@@ -221,6 +221,7 @@ async function runTests() {
     // Group 5: aiRouter fail-closed default & MIXED_AUDIENCE_MODE Gemini suppression
     {
         const saved = {
+            liveAiEnabled: config.liveAiEnabled,
             mixedAudienceMode: config.mixedAudienceMode,
             allowGemini: config.allowGemini,
             allowGroq: config.allowGroq,
@@ -229,6 +230,9 @@ async function runTests() {
             groqKeys: config.groqKeys
         };
         try {
+            config.liveAiEnabled = true;
+            const savedLiveAi = config.liveAiEnabled;
+            config.liveAiEnabled = true;
             config.mixedAudienceMode = false;
             config.allowGemini = true;
             config.allowGroq = false;
@@ -284,6 +288,8 @@ async function runTests() {
             assert.strictEqual(unauthReq.body.errorCode, 'AI_AUTH_ERROR');
 
             // Configure Gemini for verified adults ONLY (no teen providers)
+            const savedLiveAi = config.liveAiEnabled;
+            config.liveAiEnabled = true;
             config.mixedAudienceMode = false;
             config.allowGemini = true;
             config.allowGroq = false;
@@ -334,6 +340,7 @@ async function runTests() {
             assert.strictEqual(spoofChat.status, 403);
             assert.strictEqual(spoofChat.body.errorCode, 'AI_AGE_RESTRICTED');
         } finally {
+            config.liveAiEnabled = false;
             config.mixedAudienceMode = savedMixed;
             config.allowGemini = savedGemini;
             config.allowGroq = savedGroq;

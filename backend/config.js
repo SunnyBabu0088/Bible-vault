@@ -56,7 +56,13 @@ function extractKeyPool(prefix, singleKeyName) {
     return keys;
 }
 
-const geminiKeys = extractKeyPool('GEMINI_API_KEY', 'GEMINI_API_KEY');
+const rawGeminiKeys = extractKeyPool('GEMINI_API_KEY', 'GEMINI_API_KEY');
+// Compliance safeguard: NEVER rotate multiple API keys to evade provider rate/quota limits.
+const allowKeyRotation = process.env.AI_ALLOW_KEY_ROTATION === 'true';
+if (!allowKeyRotation && rawGeminiKeys.length > 1) {
+    console.warn(`[Config] Ignoring ${rawGeminiKeys.length - 1} extra GEMINI_API_KEY entries (single-key compliance mode enforced to respect provider limits).`);
+}
+const geminiKeys = allowKeyRotation ? rawGeminiKeys : rawGeminiKeys.slice(0, 1);
 const deepseekKeys = extractKeyPool('DEEPSEEK_API_KEY', 'DEEPSEEK_API_KEY');
 const groqKeys = extractKeyPool('GROQ_API_KEY', 'GROQ_API_KEY');
 const aqKeys = extractKeyPool('AQ_API_KEY', 'AQ_API_KEY');
@@ -75,6 +81,10 @@ const config = {
     // AI Provider Configuration
     primaryProvider: (process.env.AI_PRIMARY_PROVIDER || 'deepseek').trim().toLowerCase(),
     fallbackProvider: (process.env.AI_FALLBACK_PROVIDER || 'gemini').trim().toLowerCase(),
+
+    // Central master switch for external Live AI across all routes, fallbacks, health checks, and rewarded ads.
+    // Defaults strictly to false (fail-closed) for staged local-first Google Play releases.
+    liveAiEnabled: process.env.LIVE_AI_ENABLED === 'true',
 
     // Mixed-Audience & Per-Provider Enable/Disable Flags
     // When MIXED_AUDIENCE_MODE=true, Gemini Developer API is unconditionally disabled
@@ -100,8 +110,9 @@ const config = {
     deepseekKeys,
     deepseekApiKey: deepseekKeys.length > 0 ? deepseekKeys[0].key : '',
 
-    geminiModel: process.env.GEMINI_MODEL || 'gemini-2.5-flash',
-    geminiFallbackModels: ['gemini-flash-latest', 'gemini-2.5-pro', 'gemini-pro-latest'],
+    // Gemini Developer API — updated off deprecated gemini-2.5-flash to official active model
+    geminiModel: process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite',
+    geminiFallbackModels: ['gemini-3.8-flash'],
     geminiKeys,
     geminiApiKey: geminiKeys.length > 0 ? geminiKeys[0].key : '',
 
@@ -250,6 +261,7 @@ function getDiagnostics() {
         requireAppCheck: config.requireAppCheck,
         requireAuth: config.requireAuth,
         mixedAudienceMode: config.mixedAudienceMode,
+        liveAiEnabled: config.liveAiEnabled,
         allowGemini: config.allowGemini,
         allowGroq: config.allowGroq,
         allowDeepseek: config.allowDeepseek,

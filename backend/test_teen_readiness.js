@@ -47,6 +47,7 @@ async function runTests() {
 
     // 1. aiRouter respects AI_PRIMARY_PROVIDER=groq
     await withConfigPatch({
+        liveAiEnabled: true,
         primaryProvider: 'groq',
         fallbackProvider: 'gemini',
         mixedAudienceMode: false,
@@ -65,6 +66,7 @@ async function runTests() {
 
     // 2. MIXED_AUDIENCE_MODE=true disables Gemini everywhere, even for ADULT_18_PLUS
     await withConfigPatch({
+        liveAiEnabled: true,
         primaryProvider: 'gemini',
         fallbackProvider: 'groq',
         mixedAudienceMode: true,

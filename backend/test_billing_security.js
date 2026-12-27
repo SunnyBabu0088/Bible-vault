@@ -104,6 +104,9 @@ async function runTests() {
             enqueueCalled = true;
             return { status: 200, body: { id: 'm1', reply: 'Should never run', references: [], provider: 'test' } };
         };
+        const billingCfg = require('./config').config;
+        const savedLiveAiBilling = billingCfg.liveAiEnabled;
+        billingCfg.liveAiEnabled = true;
         try {
             const unverifiedRes = await postJson(port, '/api/ai/chat', {
                 conversationId: 'c1',
@@ -119,6 +122,7 @@ async function runTests() {
             assert.strictEqual(enqueueCalled, false, 'AI queue must never execute for restricted/unverified callers');
             passed++;
         } finally {
+            billingCfg.liveAiEnabled = savedLiveAiBilling;
             require('./server').aiQueue.enqueue = origEnqueue;
         }
 

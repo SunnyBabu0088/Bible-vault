@@ -184,6 +184,8 @@ async function runWorkflowTests() {
             req.write(payload);
             req.end();
         });
+        const savedLiveAi = config.liveAiEnabled;
+        config.liveAiEnabled = true;
         try {
             // Unverified caller gets 403 AI_AGE_RESTRICTED (never silent free AI)
             const qUnver = await post('/api/v1/ai/quota', {});
@@ -194,6 +196,7 @@ async function runWorkflowTests() {
             assert.strictEqual(riUnver.status, 403);
             assert.strictEqual(riUnver.body.errorCode, 'AI_AGE_RESTRICTED');
         } finally {
+            config.liveAiEnabled = savedLiveAi;
             await new Promise((r) => srv.close(r));
         }
 

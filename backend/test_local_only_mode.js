@@ -105,11 +105,12 @@ runScenario(
     `
 );
 
-// 2. Misconfigured enabled provider (AI_ALLOW_GROQ=true, no keys) MUST return HTTP 503
+// 2. Misconfigured enabled provider (LIVE_AI_ENABLED=true, AI_ALLOW_GROQ=true, no keys) MUST return HTTP 503
 runScenario(
     'misconfigured_enabled_provider_returns_503',
     {
         __SKIP_DOTENV: '1',
+        LIVE_AI_ENABLED: 'true',
         AI_ALLOW_GEMINI: 'false',
         AI_ALLOW_GROQ: 'true',
         AI_ALLOW_DEEPSEEK: 'false',
@@ -128,11 +129,12 @@ runScenario(
     `
 );
 
-// 3. AI-enabled mode with dummy key MUST return HTTP 200 with liveAiEnabled=true
+// 3. AI-enabled mode with LIVE_AI_ENABLED=true and dummy key MUST return HTTP 200 with liveAiEnabled=true
 runScenario(
     'ai_enabled_with_key_returns_200',
     {
         __SKIP_DOTENV: '1',
+        LIVE_AI_ENABLED: 'true',
         MIXED_AUDIENCE_MODE: 'true',
         AI_ALLOW_GEMINI: 'false',
         AI_ALLOW_GROQ: 'true',
@@ -175,4 +177,54 @@ runScenario(
     `
 );
 
-console.log('ALL_LOCAL_ONLY_MODE_TESTS_PASSED (4 scenarios)');
+// 5. LIVE_AI_ENABLED=false (and default unset) blocks all Live AI & reward-intent routes even if keys exist
+runScenario(
+    'live_ai_disabled_blocks_external_routes_even_with_keys',
+    {
+        __SKIP_DOTENV: '1',
+        LIVE_AI_ENABLED: 'false',
+        REQUIRE_AUTH: 'false',
+        AI_ALLOW_GROQ: 'true',
+        GROQ_API_KEY_1: 'dummy_key_must_not_be_used'
+    },
+    `
+        function postJson(url, payload) {
+            return new Promise((resolve, reject) => {
+                const bodyStr = JSON.stringify(payload || {});
+                const req = http.request(url, {
+                    method: 'POST',
+                    agent: false,
+                    headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(bodyStr) }
+                }, (res) => {
+                    let data = '';
+                    res.on('data', (c) => { data += c; });
+                    res.on('end', () => resolve({ status: res.statusCode, json: () => Promise.resolve(JSON.parse(data)) }));
+                });
+                req.on('error', reject);
+                req.write(bodyStr);
+                req.end();
+            });
+        }
+        const ready = await getJson('http://127.0.0.1:' + port + '/ready');
+        const readyBody = await ready.json();
+        assert.strictEqual(ready.status, 200);
+        assert.strictEqual(readyBody.mode, 'local_only');
+        assert.strictEqual(readyBody.liveAiEnabled, false);
+        assert.deepStrictEqual(readyBody.eligibleAdultProviders, []);
+
+        const aiHealth = await getJson('http://127.0.0.1:' + port + '/api/ai/health');
+        const aiHealthBody = await aiHealth.json();
+        assert.strictEqual(aiHealth.status, 200);
+        assert.strictEqual(aiHealthBody.liveAiEnabled, false);
+        assert.strictEqual(aiHealthBody.status, 'disabled');
+
+        for (const p of ['/api/v1/ads/reward-intent', '/api/ai/bible', '/api/v1/chat', '/api/ai/chat']) {
+            const resp = await postJson('http://127.0.0.1:' + port + p, { message: 'John 3:16' });
+            const json = await resp.json();
+            assert.strictEqual(resp.status, 503, p + ' must return 503 when LIVE_AI_ENABLED=false');
+            assert.strictEqual(json.errorCode, 'LIVE_AI_DISABLED');
+        }
+    `
+);
+
+console.log('ALL_LOCAL_ONLY_MODE_TESTS_PASSED (5 scenarios)');

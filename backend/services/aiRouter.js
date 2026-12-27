@@ -49,7 +49,7 @@ Your answers must strictly adhere to the following principles:
    - Reverent, pastoral, spiritually encouraging, and doctrinally sound. Avoid secular filler, excessive greetings, and unnecessary preambles.`;
 
 class GeminiProvider extends BaseAIProvider {
-    constructor(keyPool, modelName = 'gemini-2.5-flash', fallbackModels = ['gemini-flash-latest', 'gemini-2.5-pro']) {
+    constructor(keyPool, modelName = 'gemini-3.5-flash-lite', fallbackModels = ['gemini-3.8-flash']) {
         super('gemini');
         this.keyPool = keyPool;
         this.modelName = modelName;
@@ -721,6 +721,7 @@ class AIProviderRouter {
     }
 
     isProviderEnabled(name, ageBand = 'UNKNOWN') {
+        if (!config.liveAiEnabled) return false;
         const key = String(name || '').toLowerCase();
         const teenOrUnknown = ageBand !== 'ADULT_18_PLUS';
 
@@ -761,6 +762,7 @@ class AIProviderRouter {
 
     getDiagnostics() {
         return {
+            liveAiEnabled: Boolean(config.liveAiEnabled),
             primaryProvider: config.primaryProvider,
             fallbackProvider: config.fallbackProvider,
             mixedAudienceMode: config.mixedAudienceMode,
