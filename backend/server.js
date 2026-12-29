@@ -553,6 +553,57 @@ app.get('/api/bible/search', (req, res) => {
 
 // ── Daily AI Quota & AdMob SSV Reward Endpoints ──────────────────────────────
 
+function classifyAgePolicyDenial(agePolicy) {
+    if (agePolicy?.storeUnavailable) {
+        return {
+            statusCode: 503,
+            errorCode: 'AGE_POLICY_STORE_UNAVAILABLE',
+            reason: 'database_unavailable',
+            message: 'Age verification database is temporarily unavailable. No ad or quota is required.'
+        };
+    }
+    const status = String(agePolicy?.verificationStatus || 'unverified').toLowerCase();
+    const declared = String(agePolicy?.declaredAgeBand || 'UNKNOWN').toUpperCase();
+    if (status === 'pending_review') {
+        return {
+            statusCode: 403,
+            errorCode: 'AGE_VERIFICATION_PENDING',
+            reason: 'verification_pending',
+            message: 'Your 18+ verification request is pending manual review. Local Scripture, Bible Q&A, and Stories remain available.'
+        };
+    }
+    if (status === 'rejected') {
+        return {
+            statusCode: 403,
+            errorCode: 'AGE_VERIFICATION_REJECTED',
+            reason: 'verification_rejected',
+            message: 'Your previous 18+ verification request was not approved. Submit a new request for review. Local Scripture, Bible Q&A, and Stories remain available.'
+        };
+    }
+    if (status === 'revoked') {
+        return {
+            statusCode: 403,
+            errorCode: 'AGE_VERIFICATION_REVOKED',
+            reason: 'verification_revoked',
+            message: 'Age verification was revoked for this account. Local Scripture, Bible Q&A, and Stories remain available.'
+        };
+    }
+    if (declared === 'UNDER_13' || declared === 'AGE_13_15' || declared === 'AGE_16_17') {
+        return {
+            statusCode: 403,
+            errorCode: 'AI_AGE_RESTRICTED',
+            reason: 'under_18_restricted',
+            message: 'Live AI is unavailable for under-18 accounts. Local Scripture, Bible Q&A, and Stories remain available.'
+        };
+    }
+    return {
+        statusCode: 403,
+        errorCode: 'AI_AGE_RESTRICTED',
+        reason: 'age_restricted',
+        message: 'Ask AI is restricted to age-verified adult accounts (18+). Offline Bible reading remains fully available.'
+    };
+}
+
 // POST & GET /api/v1/ai/quota — Server-enforced daily remaining answers & UTC reset time
 async function handleGetQuota(req, res) {
     try {
@@ -565,8 +616,8 @@ async function handleGetQuota(req, res) {
         const quota = await dailyQuotaService.getQuotaStatus({ userId: req.userId, tier: entitlement.tier });
         const hasProvider = Boolean(config.liveAiEnabled) && effectiveBand === 'ADULT_18_PLUS' && aiRouter.hasEligibleProvider(effectiveBand);
         const freeAdEligible = entitlement.isPro || Boolean(agePolicy.adAgeEligible);
-        const aiEligible = Boolean(hasProvider && freeAdEligible);
-        const activeProvider = aiRouter.getProviderOrder(effectiveBand)[0] || config.primaryProvider || 'groq';
+        const aiEligible = Boolean(!agePolicy.storeUnavailable && hasProvider && freeAdEligible);
+        const activeProvider = aiRouter.getProviderOrder(effectiveBand)[0] || config.primaryProvider || 'gemini';
         const capStatus = config.liveAiEnabled
             ? await providerRateScheduler.getStatus(activeProvider).catch(() => null)
             : null;
@@ -577,13 +628,18 @@ async function handleGetQuota(req, res) {
                 capStatus.usage.dayTokens + capStatus.usage.reservedTokens >= capStatus.limits.tpd
             )
         );
+        const ageDenial = effectiveBand !== 'ADULT_18_PLUS' || agePolicy.storeUnavailable
+            ? classifyAgePolicyDenial(agePolicy)
+            : null;
+        const ageEligibilityReason = ageDenial ? ageDenial.reason : 'ok';
         const aiAccessReason =
-            !config.liveAiEnabled ? 'live_ai_disabled' :
-                effectiveBand !== 'ADULT_18_PLUS' ? 'age_restricted' :
-                    !hasProvider ? 'provider_unavailable' :
-                        (!entitlement.isPro && !agePolicy.adAgeEligible) ? 'ad_consent_required' :
-                            capBlocked ? 'capacity_exhausted' :
-                                entitlement.isPro ? 'pro_ad_free' : 'ok';
+            agePolicy.storeUnavailable ? 'database_unavailable' :
+                !config.liveAiEnabled ? 'live_ai_disabled' :
+                    ageDenial ? ageDenial.reason :
+                        !hasProvider ? 'provider_unavailable' :
+                            (!entitlement.isPro && !agePolicy.adAgeEligible) ? 'ad_consent_required' :
+                                capBlocked ? 'capacity_exhausted' :
+                                    entitlement.isPro ? 'pro_ad_free' : 'ok';
         const [localAnswersQuota, storiesQuota] = await Promise.all([
             localAnswerEntitlementService.getQuota({ userId: req.userId, isPro: entitlement.isPro }),
             storyEntitlementService.getQuota({ userId: req.userId, isPro: entitlement.isPro })
@@ -597,6 +653,8 @@ async function handleGetQuota(req, res) {
                 aiEligible,
                 adAgeEligible: Boolean(agePolicy.adAgeEligible),
                 aiAccessReason,
+                ageEligibilityReason,
+                agePolicyStoreUnavailable: Boolean(agePolicy.storeUnavailable),
                 declaredAgeBand: agePolicy.declaredAgeBand,
                 effectiveEligibilityBand: effectiveBand,
                 ageVerificationStatus: agePolicy.verificationStatus,
@@ -762,9 +820,14 @@ app.post('/api/v1/ads/reward-intent',
     authenticateFirebaseToken,
     async (req, res) => {
         if (!config.liveAiEnabled) {
+            const agePolicy = await resolveServerAgeEligibility(req);
             return res.status(503).json({
                 success: false,
                 errorCode: 'LIVE_AI_DISABLED',
+                liveAiEnabled: false,
+                ageVerificationStatus: agePolicy.verificationStatus,
+                isAgeVerified: agePolicy.isAgeVerified,
+                agePolicyStoreUnavailable: Boolean(agePolicy.storeUnavailable),
                 message: 'Live AI explanations are temporarily unavailable in this release. No ad or quota is required.'
             });
         }
@@ -772,11 +835,14 @@ app.post('/api/v1/ads/reward-intent',
             const { clientMessageId, message } = req.body || {};
             const agePolicy = await resolveServerAgeEligibility(req);
             const ageBand = agePolicy.effectiveEligibilityBand;
-            if (ageBand !== 'ADULT_18_PLUS') {
-                return res.status(403).json({
+            if (agePolicy.storeUnavailable || ageBand !== 'ADULT_18_PLUS') {
+                const denial = classifyAgePolicyDenial(agePolicy);
+                return res.status(denial.statusCode).json({
                     success: false,
-                    errorCode: 'AI_AGE_RESTRICTED',
-                    message: 'Ask AI is restricted to age-verified adult accounts (18+). Offline Bible reading remains fully available.'
+                    errorCode: denial.errorCode,
+                    ageEligibilityReason: denial.reason,
+                    ageVerificationStatus: agePolicy.verificationStatus,
+                    message: denial.message
                 });
             }
             // Prevent impossible rewarded-ad loops when AI is verified but ad eligibility is OFF
@@ -986,20 +1052,28 @@ app.post('/api/ai/bible',
     authenticateFirebaseToken,
     async (req, res) => {
         if (!config.liveAiEnabled) {
+            const agePolicy = await resolveServerAgeEligibility(req);
             return res.status(503).json({
                 success: false,
                 errorCode: 'LIVE_AI_DISABLED',
+                liveAiEnabled: false,
+                ageVerificationStatus: agePolicy.verificationStatus,
+                isAgeVerified: agePolicy.isAgeVerified,
+                agePolicyStoreUnavailable: Boolean(agePolicy.storeUnavailable),
                 message: 'Live AI explanations are temporarily unavailable in this release. Prepared Bible answers and Scripture reading remain available.'
             });
         }
         const { message, language, clientRequestId, rewardNonce, proPurchaseToken, proProductId } = req.body || {};
         const agePolicy = await resolveServerAgeEligibility(req);
         const ageBand = agePolicy.effectiveEligibilityBand;
-        if (ageBand !== 'ADULT_18_PLUS') {
-            return res.status(403).json({
+        if (agePolicy.storeUnavailable || ageBand !== 'ADULT_18_PLUS') {
+            const denial = classifyAgePolicyDenial(agePolicy);
+            return res.status(denial.statusCode).json({
                 success: false,
-                errorCode: 'AI_AGE_RESTRICTED',
-                message: 'Ask AI is restricted to age-verified adult accounts (18+). Offline Bible reading remains fully available.'
+                errorCode: denial.errorCode,
+                ageEligibilityReason: denial.reason,
+                ageVerificationStatus: agePolicy.verificationStatus,
+                message: denial.message
             });
         }
         if (!aiRouter.hasEligibleProvider(ageBand)) {
@@ -1143,20 +1217,28 @@ app.post(['/api/v1/chat', '/api/ai/chat'],
     authenticateFirebaseToken,
     async (req, res) => {
         if (!config.liveAiEnabled) {
+            const agePolicy = await resolveServerAgeEligibility(req);
             return res.status(503).json({
                 success: false,
                 errorCode: 'LIVE_AI_DISABLED',
+                liveAiEnabled: false,
+                ageVerificationStatus: agePolicy.verificationStatus,
+                isAgeVerified: agePolicy.isAgeVerified,
+                agePolicyStoreUnavailable: Boolean(agePolicy.storeUnavailable),
                 message: 'Live AI explanations are temporarily unavailable in this release. Prepared Bible answers and Scripture reading remain available.'
             });
         }
         const { conversationId, message, bibleContext, history, clientMessageId, language, proPurchaseToken, proProductId, rewardNonce } = req.body || {};
         const agePolicy = await resolveServerAgeEligibility(req);
         const ageBand = agePolicy.effectiveEligibilityBand;
-        if (ageBand !== 'ADULT_18_PLUS') {
-            return res.status(403).json({
+        if (agePolicy.storeUnavailable || ageBand !== 'ADULT_18_PLUS') {
+            const denial = classifyAgePolicyDenial(agePolicy);
+            return res.status(denial.statusCode).json({
                 success: false,
-                errorCode: 'AI_AGE_RESTRICTED',
-                message: 'Ask AI is restricted to age-verified adult accounts (18+). Offline Bible reading remains fully available.'
+                errorCode: denial.errorCode,
+                ageEligibilityReason: denial.reason,
+                ageVerificationStatus: agePolicy.verificationStatus,
+                message: denial.message
             });
         }
         if (!aiRouter.hasEligibleProvider(ageBand)) {
