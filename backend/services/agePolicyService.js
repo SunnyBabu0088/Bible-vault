@@ -22,6 +22,7 @@ const ALL_BANDS = new Set(['UNKNOWN', ...DECLARED_BANDS]);
 const VERIFICATION_SOURCES = new Set([
     'NONE',
     'PLAY_AGE_SIGNALS',
+    'AGEKEY_OIDC',
     'ADMIN_MANUAL_REVIEW',
     'PARENTAL_CONSENT_VERIFIED'
 ]);
@@ -134,6 +135,14 @@ function computeEligibilityFlags(record) {
     };
 }
 
+function computeRequestId(uid, requestedBand = 'ADULT_18_PLUS') {
+    return crypto
+        .createHash('sha256')
+        .update(`${uid}:${requestedBand}`)
+        .digest('hex')
+        .slice(0, 32);
+}
+
 function appendAuditEntry(existingHistory, entry) {
     const list = Array.isArray(existingHistory) ? existingHistory.slice() : [];
     list.push(entry);
@@ -159,8 +168,14 @@ function buildDefaultPolicy(userId = null) {
         isAgeVerified: false,
         requiresAgeVerification: true,
         correctionCount: 0,
+        pendingRequestId: null,
+        pendingRequestedAgeBand: null,
         evidenceRef: null,
         verifiedBy: null,
+        rejectedBy: null,
+        rejectionReason: null,
+        rejectedAtMillis: null,
+        rejectedAtIso: null,
         revokedBy: null,
         revocationReason: null,
         declaredAtMillis: null,
@@ -194,8 +209,14 @@ function sanitizePolicyResponse(record, exists = true) {
         isAgeVerified,
         requiresAgeVerification: !isAgeVerified,
         correctionCount: Number.isInteger(record.correctionCount) ? record.correctionCount : 0,
+        pendingRequestId: record.pendingRequestId || null,
+        pendingRequestedAgeBand: record.pendingRequestedAgeBand || null,
         evidenceRef: record.evidenceRef || null,
         verifiedBy: record.verifiedBy || null,
+        rejectedBy: record.rejectedBy || null,
+        rejectionReason: record.rejectionReason || null,
+        rejectedAtMillis: record.rejectedAtMillis || null,
+        rejectedAtIso: record.rejectedAtIso || null,
         revokedBy: record.revokedBy || null,
         revocationReason: record.revocationReason || null,
         declaredAtMillis: record.declaredAtMillis || null,
@@ -242,17 +263,61 @@ class AgePolicyService {
         const uid = this.assertAuthenticatedUid(userId);
         this.assertStoreAvailable();
 
+        const reconcileLegacyRequest = async (basePolicy) => {
+            if (basePolicy.verificationStatus !== 'unverified') return basePolicy;
+            const reqId = computeRequestId(uid, 'ADULT_18_PLUS');
+            let reqData = null;
+            if (this.mode === 'firestore') {
+                const reqSnap = await this.firestoreDb.collection('age_policy_requests').doc(reqId).get();
+                reqData = reqSnap && reqSnap.exists ? reqSnap.data() : null;
+            } else {
+                reqData = this.memoryRequests.get(reqId) || null;
+            }
+            if (!reqData) return basePolicy;
+            if (reqData.status === 'pending_review') {
+                return {
+                    ...basePolicy,
+                    verificationStatus: 'pending_review',
+                    pendingRequestId: reqData.requestId || reqId,
+                    pendingRequestedAgeBand: reqData.requestedAgeBand || 'ADULT_18_PLUS',
+                    isAgeVerified: false,
+                    requiresAgeVerification: true,
+                    aiAgeEligible: false,
+                    adAgeEligible: false,
+                    analyticsAgeEligible: false,
+                    personalizationAllowed: false
+                };
+            }
+            if (reqData.status === 'rejected') {
+                return {
+                    ...basePolicy,
+                    verificationStatus: 'rejected',
+                    rejectedBy: reqData.reviewedBy || null,
+                    rejectionReason: reqData.rejectionReason || null,
+                    rejectedAtMillis: reqData.reviewedAtMillis || null,
+                    rejectedAtIso: reqData.reviewedAtIso || null,
+                    isAgeVerified: false,
+                    requiresAgeVerification: true,
+                    aiAgeEligible: false,
+                    adAgeEligible: false,
+                    analyticsAgeEligible: false,
+                    personalizationAllowed: false
+                };
+            }
+            return basePolicy;
+        };
+
         if (this.mode === 'firestore') {
             const snap = await this.firestoreDb.collection('user_age_policies').doc(uid).get();
-            if (!snap || !snap.exists) {
-                return buildDefaultPolicy(uid);
-            }
-            return sanitizePolicyResponse(snap.data(), true);
+            const policy = (!snap || !snap.exists)
+                ? buildDefaultPolicy(uid)
+                : sanitizePolicyResponse(snap.data(), true);
+            return reconcileLegacyRequest(policy);
         }
 
         const record = this.memoryPolicies.get(uid);
-        if (!record) return buildDefaultPolicy(uid);
-        return sanitizePolicyResponse(record, true);
+        const policy = !record ? buildDefaultPolicy(uid) : sanitizePolicyResponse(record, true);
+        return reconcileLegacyRequest(policy);
     }
 
     async resolveEffectivePolicySafe(userId) {
@@ -374,12 +439,9 @@ class AgePolicyService {
         const cleanReason = sanitizeText(reason, MAX_REASON_LEN);
         assertNoSensitiveIdOrDob(cleanReason, 'reason');
 
-        const requestId = crypto
-            .createHash('sha256')
-            .update(`${uid}:${requested}`)
-            .digest('hex')
-            .slice(0, 32);
+        const requestId = computeRequestId(uid, requested);
         const nowMs = this.clock();
+        const nowIso = new Date(nowMs).toISOString();
         const record = {
             requestId,
             uid,
@@ -387,20 +449,71 @@ class AgePolicyService {
             reason: cleanReason,
             status: 'pending_review',
             createdAtMillis: nowMs,
-            createdAtIso: new Date(nowMs).toISOString()
+            createdAtIso: nowIso
+        };
+
+        const applyPendingToPolicy = (existingPolicy) => {
+            if (existingPolicy && existingPolicy.verificationStatus === 'verified') {
+                return null;
+            }
+            const base = existingPolicy || {
+                uid,
+                declaredAgeBand: 'UNKNOWN',
+                verifiedAgeBand: null,
+                verificationSource: 'NONE',
+                adConsentEligible: false,
+                analyticsConsentEligible: false,
+                allowPersonalization: false,
+                correctionCount: 0,
+                declaredAtMillis: null
+            };
+            const updated = {
+                ...base,
+                uid,
+                verifiedAgeBand: null,
+                verificationStatus: 'pending_review',
+                verificationSource: 'NONE',
+                adConsentEligible: false,
+                analyticsConsentEligible: false,
+                allowPersonalization: false,
+                pendingRequestId: requestId,
+                pendingRequestedAgeBand: requested,
+                rejectedBy: null,
+                rejectionReason: null,
+                rejectedAtMillis: null,
+                rejectedAtIso: null,
+                lastUpdatedMillis: nowMs,
+                lastUpdatedIso: nowIso,
+                auditHistory: appendAuditEntry(base.auditHistory, {
+                    action: 'correction_requested',
+                    band: requested,
+                    requestId,
+                    atIso: nowIso
+                })
+            };
+            updated.effectiveEligibilityBand = computeEffectiveEligibilityBand(updated);
+            return updated;
         };
 
         if (this.mode === 'firestore') {
-            const ref = this.firestoreDb.collection('age_policy_requests').doc(requestId);
+            const reqRef = this.firestoreDb.collection('age_policy_requests').doc(requestId);
+            const policyRef = this.firestoreDb.collection('user_age_policies').doc(uid);
             await this.firestoreDb.runTransaction(async (tx) => {
-                const existing = await tx.get(ref);
-                if (existing && existing.exists && existing.data()?.status === 'pending_review') {
+                const existingReq = await tx.get(reqRef);
+                const existingPolicy = await tx.get(policyRef);
+                if (existingReq && existingReq.exists && existingReq.data()?.status === 'pending_review') {
                     throw new AgePolicyError('A correction request for this age group is already pending review.', {
                         statusCode: 409,
                         errorCode: 'AGE_CORRECTION_ALREADY_PENDING'
                     });
                 }
-                tx.set(ref, record);
+                tx.set(reqRef, record);
+                const nextPolicy = applyPendingToPolicy(
+                    existingPolicy && existingPolicy.exists ? existingPolicy.data() : null
+                );
+                if (nextPolicy) {
+                    tx.set(policyRef, nextPolicy);
+                }
             });
             return { requestId, status: record.status, createdAtIso: record.createdAtIso };
         }
@@ -413,7 +526,47 @@ class AgePolicyService {
             });
         }
         this.memoryRequests.set(requestId, record);
+        const nextPolicy = applyPendingToPolicy(this.memoryPolicies.get(uid) || null);
+        if (nextPolicy) {
+            this.memoryPolicies.set(uid, nextPolicy);
+        }
         return { requestId, status: record.status, createdAtIso: record.createdAtIso };
+    }
+
+    /**
+     * TRUSTED SERVER-ONLY method to list pending manual-review requests.
+     * Single-field equality filter avoids composite index requirements in Firestore.
+     */
+    async listPendingRequests({ limit = 50 } = {}) {
+        this.assertStoreAvailable();
+        const capped = Math.max(1, Math.min(200, parseInt(limit, 10) || 50));
+
+        const formatItem = (doc) => ({
+            requestId: doc.requestId,
+            uid: doc.uid,
+            requestedAgeBand: doc.requestedAgeBand,
+            reason: doc.reason || '',
+            status: doc.status,
+            createdAtIso: doc.createdAtIso || null
+        });
+
+        if (this.mode === 'firestore') {
+            const snap = await this.firestoreDb
+                .collection('age_policy_requests')
+                .where('status', '==', 'pending_review')
+                .limit(capped)
+                .get();
+            const items = (snap && snap.docs ? snap.docs : []).map((d) => formatItem(d.data()));
+            items.sort((a, b) => String(a.createdAtIso || '').localeCompare(String(b.createdAtIso || '')));
+            return items;
+        }
+
+        const items = [];
+        for (const rec of this.memoryRequests.values()) {
+            if (rec.status === 'pending_review') items.push(formatItem(rec));
+        }
+        items.sort((a, b) => String(a.createdAtIso || '').localeCompare(String(b.createdAtIso || '')));
+        return items.slice(0, capped);
     }
 
     /**
@@ -483,6 +636,12 @@ class AgePolicyService {
                 verifiedAgeBand: verified,
                 verificationStatus: 'verified',
                 verificationSource,
+                pendingRequestId: null,
+                pendingRequestedAgeBand: null,
+                rejectedBy: null,
+                rejectionReason: null,
+                rejectedAtMillis: null,
+                rejectedAtIso: null,
                 evidenceRef: cleanEvidence,
                 verifiedBy: cleanActor,
                 revokedBy: null,
@@ -511,12 +670,29 @@ class AgePolicyService {
             return updated;
         };
 
+        const requestId = computeRequestId(uid, verified);
         if (this.mode === 'firestore') {
-            const ref = this.firestoreDb.collection('user_age_policies').doc(uid);
+            const policyRef = this.firestoreDb.collection('user_age_policies').doc(uid);
+            const reqRef = this.firestoreDb.collection('age_policy_requests').doc(requestId);
             const finalRecord = await this.firestoreDb.runTransaction(async (tx) => {
-                const snap = await tx.get(ref);
+                const snap = await tx.get(policyRef);
+                const reqSnap = await tx.get(reqRef);
                 const next = applyVerified(snap && snap.exists ? snap.data() : null);
-                tx.set(ref, next);
+                tx.set(policyRef, next);
+                if (reqSnap && reqSnap.exists) {
+                    const existingReq = reqSnap.data() || {};
+                    if (existingReq.status === 'pending_review' || existingReq.status === 'rejected') {
+                        tx.set(reqRef, {
+                            ...existingReq,
+                            status: 'approved',
+                            reviewedBy: cleanActor,
+                            evidenceRef: cleanEvidence,
+                            ...(cleanNote ? { reviewNote: cleanNote } : {}),
+                            reviewedAtMillis: nowMs,
+                            reviewedAtIso: nowIso
+                        });
+                    }
+                }
                 return next;
             });
             return sanitizePolicyResponse(finalRecord, true);
@@ -524,7 +700,137 @@ class AgePolicyService {
 
         const next = applyVerified(this.memoryPolicies.get(uid) || null);
         this.memoryPolicies.set(uid, next);
+        const existingReq = this.memoryRequests.get(requestId);
+        if (existingReq && (existingReq.status === 'pending_review' || existingReq.status === 'rejected')) {
+            this.memoryRequests.set(requestId, {
+                ...existingReq,
+                status: 'approved',
+                reviewedBy: cleanActor,
+                evidenceRef: cleanEvidence,
+                ...(cleanNote ? { reviewNote: cleanNote } : {}),
+                reviewedAtMillis: nowMs,
+                reviewedAtIso: nowIso
+            });
+        }
         return sanitizePolicyResponse(next, true);
+    }
+
+    /**
+     * TRUSTED SERVER-ONLY rejection method for pending verification requests.
+     * Atomically updates both `age_policy_requests` and `user_age_policies`.
+     * Refuses to overwrite an already-verified account (use revoke instead).
+     */
+    async rejectCorrectionRequest({ userId, requestedAgeBand = 'ADULT_18_PLUS', rejectedBy = '', reason = '' }) {
+        const uid = this.assertAuthenticatedUid(userId);
+        const requested = normalizeDeclaredBand(requestedAgeBand);
+        if (!requested) {
+            throw new AgePolicyError('Invalid requested age band.', {
+                statusCode: 400,
+                errorCode: 'AGE_BAND_INVALID'
+            });
+        }
+        const cleanActor = sanitizeText(rejectedBy, MAX_ACTOR_LEN);
+        const cleanReason = sanitizeText(reason, MAX_REASON_LEN);
+        if (!cleanActor) {
+            throw new AgePolicyError('Actor identifier (rejectedBy) is required to reject a request.', {
+                statusCode: 400,
+                errorCode: 'AGE_VERIFIER_REQUIRED'
+            });
+        }
+        if (!cleanReason) {
+            throw new AgePolicyError('A rejection reason is required for auditability.', {
+                statusCode: 400,
+                errorCode: 'AGE_REJECTION_REASON_REQUIRED'
+            });
+        }
+        assertNoSensitiveIdOrDob(cleanReason, 'reason');
+        this.assertStoreAvailable();
+
+        const requestId = computeRequestId(uid, requested);
+        const nowMs = this.clock();
+        const nowIso = new Date(nowMs).toISOString();
+
+        const applyReject = (existingPolicy, existingReq) => {
+            if (!existingReq) {
+                throw new AgePolicyError('No matching age verification request found for this UID and band.', {
+                    statusCode: 404,
+                    errorCode: 'AGE_REQUEST_NOT_FOUND'
+                });
+            }
+            if (existingPolicy && existingPolicy.verificationStatus === 'verified') {
+                throw new AgePolicyError('Account is currently verified. Use revoke instead of reject.', {
+                    statusCode: 409,
+                    errorCode: 'AGE_ALREADY_VERIFIED'
+                });
+            }
+            const base = existingPolicy || {
+                uid,
+                declaredAgeBand: 'UNKNOWN',
+                correctionCount: 0,
+                declaredAtMillis: null
+            };
+            const nextPolicy = {
+                ...base,
+                uid,
+                verifiedAgeBand: null,
+                verificationStatus: 'rejected',
+                verificationSource: 'NONE',
+                adConsentEligible: false,
+                analyticsConsentEligible: false,
+                allowPersonalization: false,
+                pendingRequestId: null,
+                pendingRequestedAgeBand: null,
+                rejectedBy: cleanActor,
+                rejectionReason: cleanReason,
+                rejectedAtMillis: nowMs,
+                rejectedAtIso: nowIso,
+                lastUpdatedMillis: nowMs,
+                lastUpdatedIso: nowIso,
+                auditHistory: appendAuditEntry(base.auditHistory, {
+                    action: 'correction_rejected',
+                    band: requested,
+                    requestId,
+                    actor: cleanActor,
+                    reason: cleanReason,
+                    atIso: nowIso
+                })
+            };
+            nextPolicy.effectiveEligibilityBand = computeEffectiveEligibilityBand(nextPolicy);
+            const nextReq = {
+                ...existingReq,
+                status: 'rejected',
+                reviewedBy: cleanActor,
+                rejectionReason: cleanReason,
+                reviewedAtMillis: nowMs,
+                reviewedAtIso: nowIso
+            };
+            return { nextPolicy, nextReq };
+        };
+
+        if (this.mode === 'firestore') {
+            const policyRef = this.firestoreDb.collection('user_age_policies').doc(uid);
+            const reqRef = this.firestoreDb.collection('age_policy_requests').doc(requestId);
+            const finalRecord = await this.firestoreDb.runTransaction(async (tx) => {
+                const policySnap = await tx.get(policyRef);
+                const reqSnap = await tx.get(reqRef);
+                const { nextPolicy, nextReq } = applyReject(
+                    policySnap && policySnap.exists ? policySnap.data() : null,
+                    reqSnap && reqSnap.exists ? reqSnap.data() : null
+                );
+                tx.set(policyRef, nextPolicy);
+                tx.set(reqRef, nextReq);
+                return nextPolicy;
+            });
+            return sanitizePolicyResponse(finalRecord, true);
+        }
+
+        const { nextPolicy, nextReq } = applyReject(
+            this.memoryPolicies.get(uid) || null,
+            this.memoryRequests.get(requestId) || null
+        );
+        this.memoryPolicies.set(uid, nextPolicy);
+        this.memoryRequests.set(requestId, nextReq);
+        return sanitizePolicyResponse(nextPolicy, true);
     }
 
     /**
@@ -568,6 +874,8 @@ class AgePolicyService {
                 verifiedAgeBand: null,
                 verificationStatus: 'revoked',
                 verificationSource: 'NONE',
+                pendingRequestId: null,
+                pendingRequestedAgeBand: null,
                 adConsentEligible: false,
                 analyticsConsentEligible: false,
                 allowPersonalization: false,
@@ -651,6 +959,7 @@ module.exports = {
     AgePolicyError,
     computeEffectiveEligibilityBand,
     computeEligibilityFlags,
+    computeRequestId,
     buildDefaultPolicy,
     normalizeDeclaredBand,
     DECLARED_BANDS,

@@ -43,6 +43,7 @@ const { StoryEntitlementService, StoryQuotaError } = require('./services/storyEn
 const { LocalAnswerEntitlementService } = require('./services/localAnswerEntitlementService');
 const { AiReportService } = require('./services/aiReportService');
 const { AgePolicyService, buildDefaultPolicy } = require('./services/agePolicyService');
+const { AgeVerificationProviderService } = require('./services/ageVerificationProviderService');
 const { ProviderRateScheduler, estimateTokens } = require('./services/providerRateScheduler');
 const { isVerifiedReviewerUser, isReviewerAccessConfigured } = require('./services/reviewerEntitlementService');
 const { authenticateFirebaseToken, requireVerifiedFirebaseUser, isVerifiedAuthenticatedUser, verifyAppCheck, isFirebaseInitialized, getFirebaseApp, deleteFirebaseUser } = require('./middleware/auth');
@@ -199,6 +200,10 @@ const aiReportService = new AiReportService({
 const agePolicyService = new AgePolicyService({
     mode: quotaFirestoreDb ? 'firestore' : (process.env.NODE_ENV === 'test' ? 'memory' : 'unavailable'),
     firestoreDb: quotaFirestoreDb
+});
+
+const ageVerificationProviderService = new AgeVerificationProviderService({
+    agePolicyService
 });
 
 const providerRateScheduler = new ProviderRateScheduler({
@@ -651,6 +656,64 @@ app.post('/api/v1/age-policy',
                 success: false,
                 errorCode: err.errorCode || 'AGE_POLICY_ERROR',
                 message: err.message || 'Unable to update age policy.'
+            });
+        }
+    }
+);
+
+app.get('/api/v1/age-policy/providers',
+    generalLimiter,
+    verifyAppCheck,
+    requireVerifiedFirebaseUser,
+    async (req, res) => {
+        try {
+            const policy = await agePolicyService.getPolicy(req.user.uid);
+            return res.json({
+                success: true,
+                verificationStatus: policy.verificationStatus,
+                isAgeVerified: policy.isAgeVerified,
+                providers: ageVerificationProviderService.listProviders()
+            });
+        } catch (err) {
+            return res.status(err.statusCode || 500).json({
+                success: false,
+                errorCode: err.errorCode || 'AGE_PROVIDER_ERROR',
+                message: err.message || 'Unable to list age verification providers.'
+            });
+        }
+    }
+);
+
+app.post('/api/v1/age-policy/verify',
+    reportLimiter,
+    verifyAppCheck,
+    requireVerifiedFirebaseUser,
+    async (req, res) => {
+        try {
+            // Security: ignore any client-supplied ageBand, isVerified, email, or uid;
+            // only accept provider id + verifiable assertion + single-use nonce.
+            const { provider, assertion, idToken, nonce, forceRevalidate } = req.body || {};
+            const outcome = await ageVerificationProviderService.verifyAndApply({
+                userId: req.user.uid,
+                providerId: provider,
+                assertion: assertion || idToken,
+                nonce,
+                forceRevalidate: forceRevalidate === true
+            });
+            const statusCode = outcome.verificationState === 'unavailable'
+                ? 503
+                : outcome.verificationState === 'rejected'
+                    ? 403
+                    : 200;
+            return res.status(statusCode).json({
+                success: outcome.verificationState === 'verified',
+                ...outcome
+            });
+        } catch (err) {
+            return res.status(err.statusCode || 500).json({
+                success: false,
+                errorCode: err.errorCode || 'AGE_VERIFICATION_ERROR',
+                message: err.message || 'Unable to verify age assertion.'
             });
         }
     }

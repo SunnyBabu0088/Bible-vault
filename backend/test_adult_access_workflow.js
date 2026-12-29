@@ -200,7 +200,85 @@ async function runWorkflowTests() {
             await new Promise((r) => srv.close(r));
         }
 
-        console.log('ALL_ADULT_ACCESS_WORKFLOW_TESTS_PASSED (9 scenarios + CLI guards)');
+        // 10. Atomic pending -> reject -> resubmit -> approve consistency across age_policy_requests & user_age_policies
+        const reqSubmitted = await ageSvc.submitCorrectionRequest({
+            userId: 'uid-lifecycle',
+            requestedAgeBand: 'ADULT_18_PLUS',
+            reason: 'Closed tester manual check'
+        });
+        assert.strictEqual(reqSubmitted.status, 'pending_review');
+        const pendingPolicy = await ageSvc.getPolicy('uid-lifecycle');
+        assert.strictEqual(pendingPolicy.verificationStatus, 'pending_review');
+        assert.strictEqual(pendingPolicy.isAgeVerified, false);
+        assert.strictEqual(pendingPolicy.aiAgeEligible, false);
+        assert.strictEqual(pendingPolicy.pendingRequestId, reqSubmitted.requestId);
+
+        const pendingList = await runCli(['node', 'cli', 'pending'], ageSvc);
+        assert.ok(pendingList.pending.some((p) => p.uid === 'uid-lifecycle' && p.status === 'pending_review'));
+
+        // Reject requires actor and reason; refuses already-verified account
+        await assert.rejects(() => runCli(['node', 'cli', 'reject', '--uid', 'uid-lifecycle', '--by', 'ops-admin'], ageSvc), /rejection reason/i);
+        await assert.rejects(() => runCli(['node', 'cli', 'reject', '--uid', 'uid-adult-free', '--by', 'ops-admin', '--reason', 'bad'], ageSvc), /No matching age verification request/i);
+
+        const rejectedPolicy = await runCli([
+            'node', 'cli', 'reject',
+            '--uid', 'uid-lifecycle',
+            '--by', 'ops-admin',
+            '--reason', 'Verification incomplete'
+        ], ageSvc);
+        assert.strictEqual(rejectedPolicy.verificationStatus, 'rejected');
+        assert.strictEqual(rejectedPolicy.isAgeVerified, false);
+        assert.strictEqual(rejectedPolicy.pendingRequestId, null);
+        assert.strictEqual(rejectedPolicy.rejectionReason, 'Verification incomplete');
+        assert.strictEqual(ageSvc.memoryRequests.get(reqSubmitted.requestId).status, 'rejected');
+
+        // Rejected user can resubmit; then admin approval atomically flips BOTH records
+        const resubmitted = await ageSvc.submitCorrectionRequest({
+            userId: 'uid-lifecycle',
+            requestedAgeBand: 'ADULT_18_PLUS',
+            reason: 'Follow-up review'
+        });
+        assert.strictEqual(resubmitted.status, 'pending_review');
+        const approvedPolicy = await runCli([
+            'node', 'cli', 'approve',
+            '--uid', 'uid-lifecycle',
+            '--band', 'ADULT_18_PLUS',
+            '--source', 'ADMIN_MANUAL_REVIEW',
+            '--evidence-ref', 'closed-test-life-001',
+            '--by', 'ops-admin'
+        ], ageSvc);
+        assert.strictEqual(approvedPolicy.verificationStatus, 'verified');
+        assert.strictEqual(approvedPolicy.isAgeVerified, true);
+        assert.strictEqual(approvedPolicy.pendingRequestId, null);
+        assert.strictEqual(approvedPolicy.rejectionReason, null);
+        assert.strictEqual(ageSvc.memoryRequests.get(resubmitted.requestId).status, 'approved');
+
+        // Refuses rejecting an already-verified account
+        await assert.rejects(
+            () => runCli(['node', 'cli', 'reject', '--uid', 'uid-lifecycle', '--by', 'ops-admin', '--reason', 'switch to revoke'], ageSvc),
+            /Use revoke instead of reject/i
+        );
+
+        // 11. Legacy pending_review request (no user_age_policies doc yet) reconciles accurately via getPolicy()
+        const { computeRequestId } = require('./services/agePolicyService');
+        const legacyUid = 'uid-legacy-pending';
+        const legacyReqId = computeRequestId(legacyUid, 'ADULT_18_PLUS');
+        ageSvc.memoryRequests.set(legacyReqId, {
+            requestId: legacyReqId,
+            uid: legacyUid,
+            requestedAgeBand: 'ADULT_18_PLUS',
+            reason: 'Legacy request',
+            status: 'pending_review',
+            createdAtMillis: 1700000000000,
+            createdAtIso: new Date(1700000000000).toISOString()
+        });
+        const legacyPol = await ageSvc.getPolicy(legacyUid);
+        assert.strictEqual(legacyPol.verificationStatus, 'pending_review');
+        assert.strictEqual(legacyPol.pendingRequestId, legacyReqId);
+        assert.strictEqual(legacyPol.isAgeVerified, false);
+        assert.strictEqual(legacyPol.aiAgeEligible, false);
+
+        console.log('ALL_ADULT_ACCESS_WORKFLOW_TESTS_PASSED (11 scenarios + CLI guards)');
     } finally {
         config.reviewerProUids = savedReviewerUids;
     }
