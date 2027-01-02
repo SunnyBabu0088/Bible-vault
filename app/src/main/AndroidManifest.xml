@@ -71,23 +71,22 @@
             </intent-filter>
         </activity>
 
-        <!-- Dedicated no-history callback activity for optional AgeKey OIDC HTTPS App Link.
-             Kept unexported with NO intent-filter until domain ownership & assetlinks.json are
-             registered for your HTTPS host. When ready, set android:exported="true" and add:
-               <intent-filter android:autoVerify="true">
-                   <action android:name="android.intent.action.VIEW" />
-                   <category android:name="android.intent.category.DEFAULT" />
-                   <category android:name="android.intent.category.BROWSABLE" />
-                   <data android:scheme="https" android:host="${ageKeyCallbackHost}" android:path="/agekey/callback" />
-               </intent-filter>
-        -->
         <activity
             android:name=".age.AgeKeyCallbackActivity"
             android:exported="${ageKeyCallbackExported}"
             android:noHistory="true"
             android:excludeFromRecents="true"
-            android:launchMode="singleTask"
-            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+            android:enabled="${ageKeyCallbackExported}"
+            android:taskAffinity=""
+            android:launchMode="standard"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter android:autoVerify="${ageKeyAutoVerify}">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="${ageKeyCallbackHost}" android:path="/agekey/callback" />
+            </intent-filter>
+        </activity>
     </application>
 
 </manifest>
