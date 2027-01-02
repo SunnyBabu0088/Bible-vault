@@ -85,6 +85,7 @@ object AdManager {
     fun closeAdGate() {
         billingEpoch++
         _freeAccount.value = null
+        ConsentManager.resetSession()
         invalidateAdCache()
     }
 
@@ -95,6 +96,14 @@ object AdManager {
 
     @Synchronized
     fun beginPlanCheck(): Long = ++billingEpoch
+
+    @Synchronized
+    fun isLatestPlanCheck(ticket: Long): Boolean = ticket == billingEpoch
+
+    @Synchronized
+    fun denyPlanCheck(ticket: Long) {
+        if (ticket == billingEpoch) closeAdGate()
+    }
 
     @Synchronized
     fun confirmFree(uid: String, ticket: Long) {
@@ -111,6 +120,9 @@ object AdManager {
         cacheEpoch.incrementAndGet()
         runOnMainThread { clearAdsForProUser() }
     }
+
+    fun isCurrentFree(uid: String): Boolean =
+        !isProUser && _freeAccount.value == uid && signedInUid() == uid
 
     fun mayShowAds(): Boolean {
         val uid = _freeAccount.value ?: return false
@@ -243,6 +255,7 @@ object AdManager {
         val bandChanged = lastAppliedAgeBand != policy.ageBand
         lastAppliedAgeBand = policy.ageBand
 
+        if (!policy.allowAdsAtAll) ConsentManager.resetSession()
         if (bandChanged || !policy.allowAdsAtAll) {
             clearCachedAdsForPolicyChange()
         }

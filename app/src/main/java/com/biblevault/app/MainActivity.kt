@@ -70,9 +70,13 @@ class MainActivity : ComponentActivity() {
 
             val freeUid by AdManager.freeAccount.collectAsState()
             val status by agePolicyViewModel.verificationStatus.collectAsState()
-            androidx.compose.runtime.LaunchedEffect(ready, ageBand, status, freeUid) {
-                if (ready && freeUid != null) {
+            val adAgeEligible by com.biblevault.app.core.privacy.AgePolicyState.adAgeEligible.collectAsState()
+            androidx.compose.runtime.LaunchedEffect(ready, ageBand, status, freeUid, adAgeEligible) {
+                if (ready && freeUid != null && adAgeEligible) {
                     agePolicyViewModel.maybeRequestConsentForCurrentBand(this@MainActivity)
+                } else {
+                    ConsentManager.resetSession()
+                    AdManager.invalidateAdCache()
                 }
             }
 

@@ -333,6 +333,7 @@ object AgePolicyState {
     private val _verificationSource = MutableStateFlow("NONE")
     private val _aiEligibilityBasis = MutableStateFlow("none")
     private val _adAgeEligible = MutableStateFlow(false)
+    val adAgeEligible = _adAgeEligible.asStateFlow()
     private val _analyticsAgeEligible = MutableStateFlow(false)
     private val _personalizationAllowed = MutableStateFlow(false)
 

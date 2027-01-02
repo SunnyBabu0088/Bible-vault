@@ -157,9 +157,16 @@ function computeEligibilityFlags(record, options = {}) {
     // Ad, analytics, and personalization eligibility remain STRICTLY INDEPENDENT from AI eligibility.
     // Neither PLAY_AGE_SIGNALS nor store_gated_18_plus self-declaration may enable ads or analytics.
     const fromPlayAgeSignals = source === 'PLAY_AGE_SIGNALS';
-    const adAgeEligible = Boolean(isVerifiedAdult && !fromPlayAgeSignals && record?.adConsentEligible === true);
+    // This is permission to evaluate UMP on-device, never a consent or reward grant.
+    // An explicit admin decision remains necessary for manually reviewed accounts.
+    const ageKeyUmp = source === 'AGEKEY_OIDC' &&
+        process.env.AGEKEY_ENABLED === 'true' && process.env.AGEKEY_UMP_ENABLED === 'true' &&
+        declared === 'ADULT_18_PLUS' && record?.requiresMandatoryVerification !== true;
+    const adAgeEligible = Boolean(isVerifiedAdult && !fromPlayAgeSignals &&
+        (source === 'AGEKEY_OIDC' ? ageKeyUmp : record?.adConsentEligible === true));
     const analyticsAgeEligible = Boolean(isVerifiedAdult && !fromPlayAgeSignals && record?.analyticsConsentEligible === true);
-    const personalizationAllowed = Boolean(adAgeEligible && record?.allowPersonalization === true);
+    const personalizationAllowed = Boolean(adAgeEligible && source !== 'AGEKEY_OIDC' &&
+        record?.adConsentEligible === true && record?.allowPersonalization === true);
 
     return {
         adultPolicyMode,

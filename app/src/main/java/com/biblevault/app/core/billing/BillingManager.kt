@@ -535,6 +535,9 @@ class BillingManager @Inject constructor(
             .build()
 
         billingClient.queryPurchasesAsync(params) { billingResult, purchasesList ->
+            if (uid != authRepository.currentUser?.uid || !AdManager.isLatestPlanCheck(ticket)) {
+                return@queryPurchasesAsync
+            }
             if (billingResult.responseCode == BillingClient.BillingResponseCode.OK) {
                 val activeProPurchase = purchasesList.firstOrNull { purchase ->
                     purchase.purchaseState == Purchase.PurchaseState.PURCHASED &&
@@ -567,6 +570,8 @@ class BillingManager @Inject constructor(
                         val pendingState = entitlementManager.markPendingPurchase(productId)
                         persistEntitlementState(pendingState)
                     } else {
+                        if (uid == null || uid != authRepository.currentUser?.uid ||
+                            !AdManager.isLatestPlanCheck(ticket)) return@launch
                         // Preserve active server-verified reviewer entitlement even though Play reports 0 purchases
                         if (entitlementManager.entitlementState.value.isReviewerAccess &&
                             entitlementManager.entitlementState.value.verificationSource == VerificationSource.REVIEWER_SERVER
@@ -584,8 +589,7 @@ class BillingManager @Inject constructor(
                         val revokedState = entitlementManager.revokeOrReset(targetStatus)
                         persistEntitlementState(revokedState)
                         // Only open after both Play and the server agree on Free.
-                        if (uid != null && uid == authRepository.currentUser?.uid &&
-                            AdManager.freeAccount.value != uid) {
+                        if (uid == authRepository.currentUser?.uid && AdManager.isLatestPlanCheck(ticket)) {
                             try {
                                 val reply = apiService.fetchDailyQuota(com.biblevault.app.data.remote.AiQuotaRequestDto())
                                 val quota = reply.body()?.quota
@@ -593,17 +597,21 @@ class BillingManager @Inject constructor(
                                     quota.entitlementSource == "NONE" && !quota.isReviewerAccess &&
                                     !quota.agePolicyStoreUnavailable && uid == authRepository.currentUser?.uid) {
                                     AdManager.confirmFree(uid, ticket)
+                                } else {
+                                    AdManager.denyPlanCheck(ticket)
                                 }
                             } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                                AdManager.denyPlanCheck(ticket)
                                 throw cancelled
                             } catch (_: Exception) {
+                                AdManager.denyPlanCheck(ticket)
                                 Log.w(TAG, "Free plan could not be confirmed. Ads remain off.")
                             }
                         }
                     }
                 }
             } else {
-                AdManager.closeAdGate()
+                AdManager.denyPlanCheck(ticket)
                 Log.w(TAG, "queryPurchases failed: ${billingResult.debugMessage}")
             }
         }
