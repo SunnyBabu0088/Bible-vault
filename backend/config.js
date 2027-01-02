@@ -144,7 +144,7 @@ const config = {
     aiSafetyPolicyVersion: (process.env.AI_SAFETY_POLICY_VERSION || 'v2-option2').trim(),
     aiRpmLimit: parseInt(process.env.AI_RPM_LIMIT, 10) || 60,
     aiDailyLimit: parseInt(process.env.AI_DAILY_LIMIT, 10) || 200,
-    freeDailyAiLimit: parseInt(process.env.FREE_DAILY_AI_LIMIT, 10) || 2,
+    freeDailyAiLimit: parseInt(process.env.FREE_DAILY_AI_LIMIT, 10) || 3,
     freeDailyLocalAnswerLimit: parseInt(process.env.FREE_DAILY_LOCAL_ANSWER_LIMIT, 10) || 5,
     freeDailyStoryLimit: parseInt(process.env.FREE_DAILY_STORY_LIMIT, 10) || 3,
     proDailyAiLimit: parseInt(process.env.PRO_DAILY_AI_LIMIT, 10) || 30,

@@ -668,7 +668,10 @@ async function handleGetQuota(req, res) {
                 declaredAgeBand: agePolicy.declaredAgeBand,
                 effectiveEligibilityBand: effectiveBand,
                 ageVerificationStatus: agePolicy.verificationStatus,
+                verificationSource: agePolicy.verificationSource || 'NONE',
                 isAgeVerified: agePolicy.isAgeVerified,
+                analyticsAgeEligible: Boolean(agePolicy.analyticsAgeEligible),
+                personalizationAllowed: Boolean(agePolicy.personalizationAllowed),
                 localAnswers: localAnswersQuota,
                 stories: storiesQuota
             }
@@ -1887,7 +1890,7 @@ app.get('/api/v1/stories/reward-status',
 );
 
 // ── Prepared Bible Answers Quota, Entitlements & Rewarded SSV Endpoints ───────
-// Zero external AI API usage; strictly independent from Live AI (2/day) & Stories (3/day).
+// Zero external AI API usage; strictly independent from Live AI (3/day) & Stories (3/day).
 app.get('/api/v1/local-answers/quota',
     generalLimiter,
     verifyAppCheck,

@@ -323,6 +323,7 @@ class AgePolicyService {
                 return {
                     ...basePolicy,
                     verificationStatus: 'pending_review',
+                    verificationSource: 'NONE',
                     pendingRequestId: reqData.requestId || reqId,
                     pendingRequestedAgeBand: reqData.requestedAgeBand || 'ADULT_18_PLUS',
                     isAgeVerified: false,
@@ -884,7 +885,7 @@ class AgePolicyService {
         );
         this.memoryPolicies.set(uid, nextPolicy);
         this.memoryRequests.set(requestId, nextReq);
-        return sanitizePolicyResponse(nextPolicy, true);
+        return sanitizePolicyResponse(nextPolicy, true, { adultPolicyMode: this.adultPolicyMode });
     }
 
     /**

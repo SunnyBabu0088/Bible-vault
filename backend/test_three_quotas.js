@@ -1,9 +1,9 @@
 /**
  * Regression test for independent 3-bucket daily quotas & SSV purpose routing:
- * - Live AI: 2/day Free, 30/day Pro (`rwd_` / `ai_answer`)
+ * - Live AI: 3/day Free, 30/day Pro (`rwd_` / `ai_answer`)
  * - Local Bible Answers: 5/day Free, unlimited Pro (`loc_` / `local_answer`)
  * - Stories: 3/day Free, unlimited Pro (`str_` / `story_unlock`)
- * - Max 10 rewarded unlocks/day across all three independent ledgers
+ * - Max 11 rewarded unlocks/day across all three independent ledgers
  */
 
 const assert = require('assert');
@@ -19,7 +19,7 @@ async function main() {
     const clock = () => now;
 
     // 1. Verify config defaults
-    assert.strictEqual(config.freeDailyAiLimit, 2, 'FREE_DAILY_AI_LIMIT default must be 2');
+    assert.strictEqual(config.freeDailyAiLimit, 3, 'FREE_DAILY_AI_LIMIT default must be 3');
     assert.strictEqual(config.freeDailyLocalAnswerLimit, 5, 'FREE_DAILY_LOCAL_ANSWER_LIMIT default must be 5');
     assert.strictEqual(config.freeDailyStoryLimit, 3, 'FREE_DAILY_STORY_LIMIT default must be 3');
     assert.strictEqual(config.proDailyAiLimit, 30, 'PRO_DAILY_AI_LIMIT default must be 30');
@@ -40,14 +40,14 @@ async function main() {
         return `/api/v1/ads/admob-ssv?${prefix}&signature=${sig}&key_id=9999`;
     }
 
-    const aiLedger = new DailyQuotaService({ freeDailyLimit: 2, proDailyLimit: 30, mode: 'memory', clock, ssvService: ssv });
+    const aiLedger = new DailyQuotaService({ freeDailyLimit: 3, proDailyLimit: 30, mode: 'memory', clock, ssvService: ssv });
     const locLedger = new LocalAnswerEntitlementService({ freeDailyLimit: 5, mode: 'memory', clock });
     const strLedger = new StoryEntitlementService({ freeDailyLimit: 3, mode: 'memory', clock });
 
     const uid = 'user_free_1';
 
-    // 3. Exhaust 2 Live AI answers
-    for (let i = 1; i <= 2; i++) {
+    // 3. Exhaust 3 Live AI answers
+    for (let i = 1; i <= 3; i++) {
         const intent = await aiLedger.createRewardIntent({ userId: uid, clientMessageId: `ai_msg_${i}`, message: `Live Q ${i}` });
         assert.ok(intent.rewardNonce.startsWith('rwd_'));
         const ver = await ssv.verifyCallback({ originalUrl: signUrl(intent.rewardNonce, `tx_ai_${i}`), query: { user_id: uid, custom_data: intent.rewardNonce, ad_unit: '3035696483', transaction_id: `tx_ai_${i}`, reward_amount: '1', reward_item: 'unlock', timestamp: String(now), key_id: '9999' } });
@@ -58,9 +58,9 @@ async function main() {
         const resv = await aiLedger.reserveQuota({ userId: uid, tier: 'free', clientMessageId: `ai_msg_${i}`, message: `Live Q ${i}`, rewardNonce: intent.rewardNonce });
         await aiLedger.commitQuota({ userId: uid, reservationId: resv.reservationId, providerName: 'groq', tier: 'FREE' });
     }
-    await assert.rejects(() => aiLedger.createRewardIntent({ userId: uid, clientMessageId: 'ai_msg_3', message: 'Live Q 3' }), /limit/i);
+    await assert.rejects(() => aiLedger.createRewardIntent({ userId: uid, clientMessageId: 'ai_msg_4', message: 'Live Q 4' }), /limit/i);
 
-    // 4. Exhaust 5 Local Bible Answers (MUST succeed independently even though Live AI is 0/2!)
+    // 4. Exhaust 5 Local Bible Answers (MUST succeed independently even though Live AI is 0/3!)
     for (let i = 1; i <= 5; i++) {
         const intent = await locLedger.createRewardIntent({ userId: uid, answerId: `QA_ITEM_${i}`, isPro: false });
         assert.ok(intent.rewardNonce.startsWith('loc_'));
@@ -93,11 +93,11 @@ async function main() {
     }
     await assert.rejects(() => strLedger.createRewardIntent({ userId: uid, storyId: 'ST_TEST_004', isPro: false }), /limit/i);
 
-    // Total rewarded unlocks used = 2 + 5 + 3 = 10
+    // Total rewarded unlocks used = 3 + 5 + 3 = 11
     const qAi = await aiLedger.getQuotaStatus({ userId: uid, tier: 'free' });
     const qLoc = await locLedger.getQuota({ userId: uid, isPro: false });
     const qStr = await strLedger.getQuota({ userId: uid, isPro: false });
-    assert.strictEqual(qAi.used + qLoc.used + qStr.used, 10);
+    assert.strictEqual(qAi.used + qLoc.used + qStr.used, 11);
 
     // 6. Pro users: 30 Live AI, unlimited local answers & stories, zero ads
     const pLoc = await locLedger.createRewardIntent({ userId: 'pro_user', answerId: 'QA_PRO_1', isPro: true });
@@ -119,7 +119,7 @@ async function main() {
     assert.strictEqual(del.deletedUserDoc, true);
     assert.ok(del.preservedTxHashes >= 5);
 
-    console.log('TEST_THREE_QUOTAS_ALL_PASSED (AI=2/2, Local=5/5, Stories=3/3, Max=10, Pro=30/unlim)');
+    console.log('TEST_THREE_QUOTAS_ALL_PASSED (AI=3/3, Local=5/5, Stories=3/3, Max=11, Pro=30/unlim)');
 }
 
 main().catch((err) => {
