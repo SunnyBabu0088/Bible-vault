@@ -222,11 +222,15 @@ aiRouter.setScheduler(providerRateScheduler);
  * Security: NEVER reads or trusts client-supplied ageBand in body, query, or headers.
  * Missing, unauthenticated, unverified, or unavailable records ALWAYS fail closed to UNKNOWN.
  */
+const testEligibility = require('./services/closedAdultTest').closedAdultTest();
 async function resolveServerAgeEligibility(req) {
     if (!isVerifiedAuthenticatedUser(req)) {
         return { ...buildDefaultPolicy(null), storeUnavailable: false };
     }
-    return agePolicyService.resolveEffectivePolicySafe(req.user.uid);
+    if (process.env.CLOSED_ADULT_TEST === 'true' && req.user.firebase?.sign_in_provider === 'anonymous') {
+        return { ...buildDefaultPolicy(null), storeUnavailable: false };
+    }
+    return testEligibility(req.user.uid, await agePolicyService.resolveEffectivePolicySafe(req.user.uid));
 }
 
 if (effectiveQuotaMode === 'unavailable') {
@@ -403,6 +407,11 @@ app.get('/ready', (req, res) => {
         reviewerProConfigured: isReviewerAccessConfigured(),
         mixedAudienceMode: config.mixedAudienceMode,
         adultPolicyMode: config.adultPolicyMode,
+        closedAdultTestEnabled: process.env.CLOSED_ADULT_TEST === "true",
+        ageKeyUseConfigured: ageVerificationProviderService.providers.get('agekey_oidc')?.isConfigured() === true,
+        ageKeyUmpEnabled: process.env.AGEKEY_ENABLED === 'true' && process.env.AGEKEY_UMP_ENABLED === 'true',
+        freeDailyAiLimit: config.freeDailyAiLimit,
+        proDailyAiLimit: config.proDailyAiLimit,
         eligibleTeenProviders: aiRouter.getProviderOrder('AGE_13_15'),
         eligibleAdultProviders: aiRouter.getProviderOrder('ADULT_18_PLUS'),
         reportStoreMode: aiReportService.mode,
@@ -624,7 +633,8 @@ async function handleGetQuota(req, res) {
         const aiProviderBand = aiAgeAllowed ? 'ADULT_18_PLUS' : effectiveBand;
         const hasProvider = Boolean(config.liveAiEnabled) && aiAgeAllowed && aiRouter.hasEligibleProvider(aiProviderBand);
         const freeAdEligible = entitlement.isPro || Boolean(agePolicy.adAgeEligible);
-        const aiEligible = Boolean(!agePolicy.storeUnavailable && hasProvider && freeAdEligible);
+        const rewardReady = entitlement.isPro || admobSsvService.isConfigured();
+        const aiEligible = Boolean(!agePolicy.storeUnavailable && hasProvider && freeAdEligible && rewardReady);
         const activeProvider = aiRouter.getProviderOrder(aiProviderBand)[0] || config.primaryProvider || 'gemini';
         const capStatus = config.liveAiEnabled
             ? await providerRateScheduler.getStatus(activeProvider).catch(() => null)
@@ -646,6 +656,7 @@ async function handleGetQuota(req, res) {
                     ageDenial ? ageDenial.reason :
                         !hasProvider ? 'provider_unavailable' :
                             (!entitlement.isPro && !agePolicy.adAgeEligible) ? 'ad_consent_required' :
+                                !rewardReady ? 'ssv_unavailable' :
                                 capBlocked ? 'capacity_exhausted' :
                                     entitlement.isPro ? 'pro_ad_free' : 'ok';
         const [localAnswersQuota, storiesQuota] = await Promise.all([
@@ -697,7 +708,7 @@ app.get('/api/v1/age-policy',
     async (req, res) => {
         try {
             const policy = await agePolicyService.getPolicy(req.user.uid);
-            return res.json({ success: true, agePolicy: policy });
+            return res.json({ success: true, agePolicy: testEligibility(req.user.uid, policy) });
         } catch (err) {
             return res.status(err.statusCode || 500).json({
                 success: false,
@@ -717,11 +728,12 @@ app.post('/api/v1/age-policy',
             // Security: ONLY accept self-declared coarse band; ignore any client-supplied
             // uid, verifiedAgeBand, verificationStatus, verificationSource, or effectiveEligibilityBand.
             const declaredAgeBand = req.body?.declaredAgeBand;
-            const policy = await agePolicyService.setDeclaredAgeBand({
+            await agePolicyService.setDeclaredAgeBand({
                 userId: req.user.uid,
                 declaredAgeBand
             });
-            return res.json({ success: true, agePolicy: policy });
+            const policy = await agePolicyService.getPolicy(req.user.uid);
+            return res.json({ success: true, agePolicy: testEligibility(req.user.uid, policy) });
         } catch (err) {
             return res.status(err.statusCode || 500).json({
                 success: false,
@@ -860,6 +872,15 @@ app.post('/api/v1/ads/reward-intent',
             });
         }
         try {
+            const { proPurchaseToken, proProductId } = req.body || {};
+            const tier = await resolveVerifiedEntitlement(proPurchaseToken, proProductId, req.user);
+            if (tier.isPro || proPurchaseToken || proProductId) {
+                return res.status(409).json({
+                    success: false,
+                    errorCode: 'REFRESH_ENTITLEMENT',
+                    message: 'Please refresh your subscription entitlement before requesting an ad reward.'
+                });
+            }
             const { clientMessageId, message } = req.body || {};
             const agePolicy = await resolveServerAgeEligibility(req);
             const aiAgeAllowed = !agePolicy.storeUnavailable && (
@@ -883,6 +904,13 @@ app.post('/api/v1/ads/reward-intent',
                     success: false,
                     errorCode: 'AD_ELIGIBILITY_REQUIRED',
                     message: 'Free ad-supported AI answers require advertising eligibility on this account. Upgrade to Pro for ad-free Ask AI, or continue reading the offline Bible for free.'
+                });
+            }
+            if (!admobSsvService.isConfigured()) {
+                return res.status(503).json({
+                    success: false,
+                    errorCode: 'SSV_UNAVAILABLE',
+                    message: 'Ad reward verification is currently unavailable.'
                 });
             }
             // Never require rewarded ads when no eligible AI provider is configured for this audience

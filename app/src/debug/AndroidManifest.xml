@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <application android:usesCleartextTraffic="true" />
+    <!-- Cleartext restricted strictly to loopback via debug network_security_config.xml -->
+    <application />
 </manifest>

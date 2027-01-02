@@ -67,15 +67,15 @@ fun AskNativeAdSection(
         return
     }
 
-    if (!isEligible || AdManager.isProUser || !AdConfig.isNativeAdConfigured()) {
+    val isProUser by AdManager.isProUserFlow.collectAsState()
+    val freeUid by AdManager.freeAccount.collectAsState()
+    if (freeUid == null || !isEligible || isProUser || AdManager.isProUser || !AdConfig.isNativeAdConfigured()) {
         return
     }
 
     val context = LocalContext.current
     val canRequestAds by ConsentManager.canRequestAdsFlow.collectAsState()
-    val hasConsent = remember(canRequestAds) {
-        canRequestAds || ConsentManager.canRequestAds(context)
-    }
+    val hasConsent = canRequestAds && AdManager.mayShowAds()
     if (!hasConsent) {
         return
     }
@@ -85,8 +85,8 @@ fun AskNativeAdSection(
     val isFailed by AdManager.nativeAdFailed.collectAsState()
 
     // Request or reuse cached native ad (throttled internally to >= 60s by AdManager)
-    LaunchedEffect(isEligible, hasConsent) {
-        if (isEligible && hasConsent && !AdManager.isProUser) {
+    LaunchedEffect(isEligible, hasConsent, isProUser) {
+        if (isEligible && hasConsent && !isProUser && !AdManager.isProUser) {
             AdManager.loadNativeAdIfNeeded(context)
         }
     }

@@ -10,4 +10,9 @@ sealed class Screen(val route: String) {
     object Appearance : Screen("appearance")
     object Settings : Screen("settings")
     object Upgrade : Screen("upgrade")
+    object Auth : Screen("auth")
+    object Stories : Screen("stories")
+    object StoryReader : Screen("story_reader/{storyId}") {
+        fun createRoute(storyId: String) = "story_reader/$storyId"
+    }
 }

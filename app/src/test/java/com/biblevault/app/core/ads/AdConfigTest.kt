@@ -25,6 +25,10 @@ class AdConfigTest {
             "ca-app-pub-3940256099942544/2247696110",
             AdConfig.TEST_NATIVE_ID
         )
+        assertEquals(
+            "ca-app-pub-3940256099942544/5224354917",
+            AdConfig.TEST_REWARDED_ID
+        )
         // Verify user-provided production AdMob IDs
         assertEquals(
             "ca-app-pub-7053398139042366~6733212036",
@@ -33,6 +37,14 @@ class AdConfigTest {
         assertEquals(
             "ca-app-pub-7053398139042366/6644874282",
             AdConfig.PRODUCTION_INTERSTITIAL_ID
+        )
+        assertEquals(
+            "ca-app-pub-7053398139042366/7624558628",
+            AdConfig.PRODUCTION_NATIVE_ID
+        )
+        assertEquals(
+            "ca-app-pub-7053398139042366/3035696483",
+            AdConfig.PRODUCTION_REWARDED_ID
         )
     }
 
@@ -56,13 +68,144 @@ class AdConfigTest {
             AdConfig.TEST_NATIVE_ID,
             AdConfig.nativeAdUnitId
         )
+        assertEquals(
+            AdConfig.TEST_REWARDED_ID,
+            AdConfig.rewardedAdUnitId
+        )
         assertTrue(AdConfig.isNativeAdConfigured())
+        assertTrue(AdConfig.isRewardedAdConfigured())
     }
 
     @Test
     fun testAdConfig_isTestModeIdentifiedCorrectly() {
         // By default in debug or with test IDs, isTestMode returns true
         assertTrue(AdConfig.isTestMode())
+    }
+
+    @Test
+    fun testAdConfig_rewardedIdIsolationAcrossBuildTypes() {
+        // Debug always enforces Google test Rewarded ID even if a production ID is passed
+        assertEquals(
+            AdConfig.TEST_REWARDED_ID,
+            AdConfig.resolveRewardedAdUnitId(
+                isDebug = true,
+                buildType = "debug",
+                configuredId = AdConfig.PRODUCTION_REWARDED_ID
+            )
+        )
+        // Staging (non-debug, non-release) must also enforce Google test Rewarded ID
+        assertEquals(
+            AdConfig.TEST_REWARDED_ID,
+            AdConfig.resolveRewardedAdUnitId(
+                isDebug = false,
+                buildType = "staging",
+                configuredId = AdConfig.TEST_REWARDED_ID
+            )
+        )
+        assertEquals(
+            AdConfig.TEST_REWARDED_ID,
+            AdConfig.resolveRewardedAdUnitId(
+                isDebug = false,
+                buildType = "staging",
+                configuredId = AdConfig.PRODUCTION_REWARDED_ID
+            )
+        )
+        // Release resolves configured production ID, and falls back to PRODUCTION_REWARDED_ID
+        // instead of test IDs if blank, malformed, or accidentally set to Google sample publisher ID
+        assertEquals(
+            AdConfig.PRODUCTION_REWARDED_ID,
+            AdConfig.resolveRewardedAdUnitId(
+                isDebug = false,
+                buildType = "release",
+                configuredId = ""
+            )
+        )
+        assertEquals(
+            AdConfig.PRODUCTION_REWARDED_ID,
+            AdConfig.resolveRewardedAdUnitId(
+                isDebug = false,
+                buildType = "release",
+                configuredId = AdConfig.TEST_REWARDED_ID
+            )
+        )
+        assertEquals(
+            AdConfig.PRODUCTION_REWARDED_ID,
+            AdConfig.resolveRewardedAdUnitId(
+                isDebug = false,
+                buildType = "release",
+                configuredId = "ca-app-pub-7053398139042366~6733212036"
+            )
+        )
+        assertEquals(
+            "ca-app-pub-7053398139042366/9999999999",
+            AdConfig.resolveRewardedAdUnitId(
+                isDebug = false,
+                buildType = "release",
+                configuredId = "ca-app-pub-7053398139042366/9999999999"
+            )
+        )
+    }
+
+    @Test
+    fun testAdConfig_ssvTestBuildBlocksAdsWithoutValidSdkTestDeviceId() {
+        // Blank test-device ID MUST block rewarded ads in ssvTest
+        assertEquals(
+            "",
+            AdConfig.resolveRewardedAdUnitId(
+                isDebug = true,
+                buildType = "ssvTest",
+                configuredId = AdConfig.PRODUCTION_REWARDED_ID,
+                testDeviceId = ""
+            )
+        )
+        assertFalse(AdConfig.isSsvTestDeviceConfirmed("ssvTest", ""))
+
+        // UUID-format Advertising ID (GAID) MUST be rejected — never confused with SDK test-device ID
+        val fakeGaid = "12345678-1234-1234-1234-1234567890ab"
+        assertFalse(AdConfig.isValidSdkTestDeviceId(fakeGaid))
+        assertEquals(
+            "",
+            AdConfig.resolveRewardedAdUnitId(
+                isDebug = true,
+                buildType = "ssvTest",
+                configuredId = AdConfig.PRODUCTION_REWARDED_ID,
+                testDeviceId = fakeGaid
+            )
+        )
+
+        // Valid 32-hex uppercase SDK test-device ID unlocks configured Rewarded Ad Unit ONLY in ssvTest
+        val validSdkId = "0123456789ABCDEF0123456789ABCDEF"
+        assertTrue(AdConfig.isValidSdkTestDeviceId(validSdkId))
+        assertTrue(AdConfig.isSsvTestDeviceConfirmed("ssvTest", validSdkId))
+        assertEquals(
+            AdConfig.PRODUCTION_REWARDED_ID,
+            AdConfig.resolveRewardedAdUnitId(
+                isDebug = true,
+                buildType = "ssvTest",
+                configuredId = AdConfig.PRODUCTION_REWARDED_ID,
+                testDeviceId = validSdkId
+            )
+        )
+
+        // Debug & staging STILL strictly enforce Google test Rewarded ID even with a valid SDK test-device ID
+        assertEquals(
+            AdConfig.TEST_REWARDED_ID,
+            AdConfig.resolveRewardedAdUnitId(
+                isDebug = true,
+                buildType = "debug",
+                configuredId = AdConfig.PRODUCTION_REWARDED_ID,
+                testDeviceId = validSdkId
+            )
+        )
+        assertEquals(
+            AdConfig.TEST_REWARDED_ID,
+            AdConfig.resolveRewardedAdUnitId(
+                isDebug = false,
+                buildType = "staging",
+                configuredId = AdConfig.PRODUCTION_REWARDED_ID,
+                testDeviceId = validSdkId
+            )
+        )
     }
 
     @Test

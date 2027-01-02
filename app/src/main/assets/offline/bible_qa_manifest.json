@@ -1,0 +1,60 @@
+{
+  "schemaVersion": 1,
+  "kbVersion": 3,
+  "targetEntriesRoadmap": 50000,
+  "targetVariationsRoadmap": 200000,
+  "phase3TargetEntries": 5000,
+  "phase3TargetVariations": 30000,
+  "totalEntries": 1075,
+  "totalUniqueVariations": 8483,
+  "totalScriptureRefsValidated": 1398,
+  "nearDuplicateAnswerPairs": 0,
+  "coveredBooks": 66,
+  "approvedCount": 0,
+  "unreviewedDraftCount": 1075,
+  "totalUncompressedBytes": 1310773,
+  "batches": [
+    {
+      "path": "offline/bible_qa_seed.json",
+      "entries": 120,
+      "bytes": 170313,
+      "reviewStatus": "UNREVIEWED_DRAFT"
+    },
+    {
+      "path": "offline/qa_batches/batch_001_books_66.json",
+      "entries": 64,
+      "bytes": 95401,
+      "reviewStatus": "UNREVIEWED_DRAFT"
+    },
+    {
+      "path": "offline/qa_batches/batch_002_psalms_150.json",
+      "entries": 149,
+      "bytes": 172511,
+      "reviewStatus": "UNREVIEWED_DRAFT"
+    },
+    {
+      "path": "offline/qa_batches/batch_003_proverbs_chars.json",
+      "entries": 121,
+      "bytes": 132569,
+      "reviewStatus": "UNREVIEWED_DRAFT"
+    },
+    {
+      "path": "offline/qa_batches/batch_004_miracles_parables_study.json",
+      "entries": 131,
+      "bytes": 143139,
+      "reviewStatus": "UNREVIEWED_DRAFT"
+    },
+    {
+      "path": "offline/qa_batches/batch_005_key_passages.json",
+      "entries": 404,
+      "bytes": 495150,
+      "reviewStatus": "UNREVIEWED_DRAFT"
+    },
+    {
+      "path": "offline/qa_batches/batch_006_more_ot_chapters.json",
+      "entries": 86,
+      "bytes": 101690,
+      "reviewStatus": "UNREVIEWED_DRAFT"
+    }
+  ]
+}

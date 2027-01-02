@@ -62,13 +62,19 @@ fun ChatBannerAd(
         return
     }
 
-    if (AdManager.isProUser || !AdConfig.isBannerAdConfigured()) {
+    val isProUser by AdManager.isProUserFlow.collectAsState()
+    val ageBand by com.biblevault.app.core.privacy.AgePolicyState.ageBand.collectAsState()
+    val freeUid by AdManager.freeAccount.collectAsState()
+    val allowAds = freeUid != null && run {
+        !isProUser && !AdManager.isProUser && com.biblevault.app.core.privacy.AgePolicyState.currentPolicy.allowAdsAtAll
+    }
+    if (!allowAds || !AdConfig.isBannerAdConfigured()) {
         return
     }
 
     val context = LocalContext.current
     val canRequestAds by ConsentManager.canRequestAdsFlow.collectAsState()
-    if (!canRequestAds && !ConsentManager.canRequestAds(context)) {
+    if (!canRequestAds || !AdManager.mayShowAds()) {
         return
     }
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -168,7 +174,7 @@ fun ChatBannerAd(
                                         isAdFailed = true
                                     }
                                 }
-                                loadAd(AdRequest.Builder().build())
+                                if (AdManager.mayShowAds()) loadAd(AdManager.buildAdRequest())
                                 adViewInstance = this
                             }
                         }

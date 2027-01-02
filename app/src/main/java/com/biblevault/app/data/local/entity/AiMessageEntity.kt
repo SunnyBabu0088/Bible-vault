@@ -1,5 +1,6 @@
 package com.biblevault.app.data.local.entity
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
 
@@ -11,5 +12,7 @@ data class AiMessageEntity(
     val role: String, // "user", "assistant"
     val content: String,
     val referencesJson: String, // Storing as JSON string for simplicity
-    val createdAt: Long
+    val createdAt: Long,
+    @ColumnInfo(defaultValue = "AI_GENERATED")
+    val source: String = "AI_GENERATED"
 )

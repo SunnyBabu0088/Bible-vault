@@ -49,6 +49,42 @@ async function run() {
     const denied = await verify('test-b',await svc.issueChallenge('test-b'),{age_thresholds:{18:false}});
     assert.equal(denied.verificationState,'rejected');
     assert.equal(denied.agePolicy.verifiedAgeBand,null);
+    // A signed AgeKey satisfies the age check, but cannot write UMP consent.
+    const old = { ...process.env };
+    try {
+        const uid = 'test-ump';
+        const user = {userId:uid, declaredAgeBand:'ADULT_18_PLUS'};
+        process.env.AGEKEY_ENABLED = 'true';
+        process.env.AGEKEY_UMP_ENABLED = 'true';
+        await policy.setDeclaredAgeBand(user);
+        assert.equal((await policy.getPolicy(uid)).adAgeEligible,false);
+        await policy.submitCorrectionRequest({userId:uid,requestedAgeBand:'ADULT_18_PLUS',reason:'Review requested'});
+        assert.equal((await policy.getPolicy(uid)).adAgeEligible,false);
+        const grant = await verify(uid, await svc.issueChallenge(uid));
+        assert.equal(grant.agePolicy.adAgeEligible,true);
+        assert.equal(grant.agePolicy.aiAgeEligible,true);
+        assert.equal(grant.agePolicy.personalizationAllowed,false);
+        assert.equal(grant.agePolicy.analyticsAgeEligible,false);
+        assert.equal(policy.memoryPolicies.get(uid).adConsentEligible,false);
+        for (const key of ['AGEKEY_ENABLED','AGEKEY_UMP_ENABLED']) {
+            process.env[key] = 'false';
+            assert.equal((await policy.getPolicy(uid)).adAgeEligible,false);
+            process.env[key] = 'true';
+        }
+        await policy.revokeVerifiedEligibility({userId:uid,revokedBy:'test',reason:'test revocation'});
+        assert.equal((await policy.getPolicy(uid)).adAgeEligible,false);
+        const {computeEligibilityFlags} = require('./services/agePolicyService');
+        const adult = {...user,verifiedAgeBand:'ADULT_18_PLUS',verificationStatus:'verified',verificationSource:'AGEKEY_OIDC'};
+        for (const override of [{verificationStatus:'pending_review'},{verificationStatus:'rejected'},
+            {declaredAgeBand:'AGE_16_17'}, {verifiedAgeBand:'AGE_16_17'}, {requiresMandatoryVerification:true},
+            {verificationSource:'PLAY_AGE_SIGNALS',adConsentEligible:true}, {verificationSource:'ADMIN_MANUAL_REVIEW'}]) {
+            assert.equal(computeEligibilityFlags({...adult,...override}).adAgeEligible,false);
+        }
+    } finally {
+        for (const k of ['AGEKEY_ENABLED','AGEKEY_UMP_ENABLED']) {
+            if (old[k] === undefined) delete process.env[k]; else process.env[k] = old[k];
+        }
+    }
     const late = await svc.issueChallenge('test-c');
     await policy.revokeVerifiedEligibility({userId:'test-c',revokedBy:'test',reason:'manual review'});
     await assert.rejects(()=>verify('test-c',late),e=>e.errorCode==='AGE_CHALLENGE_BLOCKED');

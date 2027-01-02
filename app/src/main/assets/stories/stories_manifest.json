@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "contentVersion": 1,
+  "longTermTargetStories": 1000,
+  "totalStories": 117,
+  "otStories": 63,
+  "ntStories": 54,
+  "coveredBooks": 66,
+  "totalSearchAliases": 525,
+  "approvedCount": 0,
+  "inReviewCount": 0,
+  "unreviewedDraftCount": 117,
+  "totalUncompressedBytes": 1421566,
+  "batches": [
+    {
+      "path": "stories/story_batches/batch_001_ot_core.json",
+      "stories": 5,
+      "bytes": 68079
+    },
+    {
+      "path": "stories/story_batches/batch_002_ot_more.json",
+      "stories": 58,
+      "bytes": 707731
+    },
+    {
+      "path": "stories/story_batches/batch_003_nt_core.json",
+      "stories": 54,
+      "bytes": 645756
+    }
+  ]
+}

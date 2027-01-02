@@ -14,73 +14,31 @@ object AiTextSanitizer {
     fun cleanMarkdownForSpeech(rawMarkdown: String): String {
         if (rawMarkdown.isBlank()) return ""
 
-        var text = rawMarkdown
+        // 1. Normalize line endings & Unicode NFC for accurate Telugu combining marks
+        var text = java.text.Normalizer.normalize(rawMarkdown, java.text.Normalizer.Form.NFC)
+            .replace("\r\n", "\n")
+            .replace("\r", "\n")
+        val hasTelugu = isTelugu(text)
 
-        // 1. Remove fenced code blocks ```lang ... ``` and inline code `code`
+        // 2. Remove multi-line fenced code blocks ```lang ... ``` and inline bold/italic spans across lines
+        val dotAll = setOf(RegexOption.DOT_MATCHES_ALL)
         text = text.replace(Regex("```[a-zA-Z0-9_-]*\\n([\\s\\S]*?)```"), "$1")
         text = text.replace(Regex("```([\\s\\S]*?)```"), "$1")
-        text = text.replace(Regex("`([^`]+)`"), "$1")
+        text = text.replace(Regex("\\*\\*\\*(.*?)\\*\\*\\*", dotAll), "$1")
+        text = text.replace(Regex("\\*\\*(.*?)\\*\\*", dotAll), "$1")
+        text = text.replace(Regex("___(.*?)___", dotAll), "$1")
+        text = text.replace(Regex("__(.*?)__", dotAll), "$1")
+        text = text.replace(Regex("~~(.*?)~~", dotAll), "$1")
 
-        // 2. Remove markdown images ![alt](url)
-        text = text.replace(Regex("!\\[[^\\]]*\\]\\([^\\)]+\\)"), "")
-
-        // 3. Convert markdown links [Text](url) -> Text
-        text = text.replace(Regex("\\[([^\\]]+)\\]\\([^\\)]+\\)"), "$1")
-
-        // 4. Remove custom bible/scheme urls like (bible://...) or http/https links
-        text = text.replace(Regex("https?://\\S+"), "")
-
-        // 5. Remove Markdown headers (# Header, ## Subheader, etc.)
-        text = text.replace(Regex("(?m)^\\s*#{1,6}\\s*"), "")
-
-        // 6. Remove bold, italic, and bold-italic markers: ***text***, **text**, *text*, ___text___, __text__, _text_
-        text = text.replace(Regex("\\*\\*\\*(.*?)\\*\\*\\*"), "$1")
-        text = text.replace(Regex("\\*\\*(.*?)\\*\\*"), "$1")
-        text = text.replace(Regex("\\*(.*?)\\*"), "$1")
-        text = text.replace(Regex("___(.*?)___"), "$1")
-        text = text.replace(Regex("__(.*?)__"), "$1")
-        text = text.replace(Regex("(?<=\\s|^)_(.*?)_(?=\\s|$|[.,!?:;])"), "$1")
-
-        // 7. Remove strikethrough ~~text~~
-        text = text.replace(Regex("~~(.*?)~~"), "$1")
-
-        // 8. Remove blockquotes (> quote)
-        text = text.replace(Regex("(?m)^\\s*>\\s?"), "")
-
-        // 9. Remove list bullet markers (* item, - item, + item)
-        text = text.replace(Regex("(?m)^\\s*[-*+]\\s+"), "")
-
-        // 10. Remove numbered list prefixes (1. item -> item)
-        text = text.replace(Regex("(?m)^\\s*\\d+\\.\\s+"), "")
-
-        // 11. Remove markdown horizontal rules (---, ***, ___)
-        text = text.replace(Regex("(?m)^\\s*[-*_]{3,}\\s*$"), "")
-
-        // 12. Remove markdown table delimiter lines (|---|---|) and replace pipe separators with pauses
-        text = text.replace(Regex("(?m)^\\s*\\|?[\\s-:]+\\|[\\s-:|]*$"), "")
-        text = text.replace("|", ", ")
-
-        // 13. Remove decorative unicode glyphs that TTS might speak as symbols
-        // (e.g. ✦, ★, ☆, •, ●, ■, ◆, ▶, ◀, etc.)
-        text = text.replace(Regex("[✦★☆•●■◆▶◀▪▫]"), "")
-
-        // 14. Remove brackets [ ] { }
-        text = text.replace(Regex("[\\[\\]{}]"), "")
-
-        // 15. Clean HTML tags if present (<b>, </i>, <br/>, etc.)
-        text = text.replace(Regex("<[^>]+>"), " ")
-
-        // 16. Normalize paragraph and line breaks:
-        // Ensure each distinct line ends with appropriate punctuation so sentences don't collide.
+        // 3. Clean each line while preserving paragraph boundaries for natural TTS pauses
         val lines = text.lines()
-            .map { it.trim() }
+            .map { line -> cleanSingleLineForSpeech(line, hasTelugu) }
             .filter { it.isNotEmpty() }
 
         val sb = StringBuilder()
         for (line in lines) {
             sb.append(line)
             val lastChar = line.last()
-            // Check standard punctuation and Indic danda (।)
             if (lastChar !in listOf('.', '!', '?', ':', ';', ',', '।', '…')) {
                 sb.append(". ")
             } else {
@@ -88,8 +46,44 @@ object AiTextSanitizer {
             }
         }
 
-        // 17. Collapse multiple spaces and trim
-        return sb.toString().replace(Regex("\\s+"), " ").trim()
+        // 4. Collapse multiple spaces and stray punctuation
+        return sb.toString()
+            .replace(Regex("\\s+([.,!?;:])"), "$1")
+            .replace(Regex("\\.{2,}"), ".")
+            .replace(Regex("\\s+"), " ")
+            .trim()
+    }
+
+    private fun cleanSingleLineForSpeech(rawLine: String, hasTelugu: Boolean): String {
+        var line = rawLine.trim()
+        if (line.isEmpty()) return ""
+        if (Regex("^[-*_]{3,}$").matches(line)) return ""
+        if (Regex("^\\|?[\\s-:]+\\|[\\s-:|]*$").matches(line)) return ""
+        line = line.replace(Regex("!\\[[^\\]]*\\]\\([^\\)]+\\)"), "")
+        line = line.replace(Regex("\\[([^\\]]+)\\]\\([^\\)]+\\)"), "$1")
+        line = line.replace(Regex("https?://\\S+"), "")
+        line = line.replace(Regex("^#{1,6}\\s*"), "").replace(Regex("\\s+#+$"), "")
+        line = line.replace(Regex("^>+\\s?"), "")
+        line = line.replace(Regex("^[-*+•▪▫▸►]+\\s+"), "")
+        line = line.replace(Regex("^\\d+[.)]\\s+"), "")
+        line = line.replace(Regex("```[a-zA-Z0-9_-]*"), "")
+        line = line.replace(Regex("`([^`]*)`"), "$1")
+        line = line.replace(Regex("\\*\\*\\*(.*?)\\*\\*\\*"), "$1")
+        line = line.replace(Regex("\\*\\*(.*?)\\*\\*"), "$1")
+        line = line.replace(Regex("\\*(.*?)\\*"), "$1")
+        line = line.replace(Regex("___(.*?)___"), "$1")
+        line = line.replace(Regex("__(.*?)__"), "$1")
+        line = line.replace(Regex("(?<![\\p{L}\\p{N}])_([^_]+)_(?![\\p{L}\\p{N}])"), "$1")
+        line = line.replace(Regex("~~(.*?)~~"), "$1")
+        line = line.replace("|", ", ")
+        line = line.replace(Regex("(\\d+:\\d+)\\s*[–—-]\\s*(\\d+)")) { m ->
+            if (hasTelugu) "${m.groupValues[1]} నుండి ${m.groupValues[2]}" else "${m.groupValues[1]} to ${m.groupValues[2]}"
+        }
+        line = line.replace(Regex("[✦★☆•●■◆▶◀▪▫▸►→←↔⇒⇐✨📖🙏✝💡❤⭐🔥🕊️🔗📌]"), "")
+        line = line.replace(Regex("[*#`~^\\[\\]{}]"), "")
+        line = line.replace(Regex("(?<!\\w)_+|_+(?!\\w)"), "")
+        line = line.replace(Regex("<[^>]+>"), " ")
+        return line.replace(Regex("\\s+"), " ").trim()
     }
 
     /**

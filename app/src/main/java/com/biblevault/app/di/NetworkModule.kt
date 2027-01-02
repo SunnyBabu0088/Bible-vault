@@ -35,9 +35,30 @@ object NetworkModule {
     ): OkHttpClient {
         val loggingInterceptor = HttpLoggingInterceptor().apply {
             level = if (BuildConfig.DEBUG) {
-                HttpLoggingInterceptor.Level.BODY
+                HttpLoggingInterceptor.Level.BASIC
             } else {
                 HttpLoggingInterceptor.Level.NONE
+            }
+            redactHeader("Authorization")
+            redactHeader("X-Firebase-AppCheck")
+        }
+
+        val fetchFirebaseToken: (Boolean) -> String? = { forceRefresh ->
+            try {
+                if (com.google.firebase.FirebaseApp.getApps(context).isNotEmpty()) {
+                    val user = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser
+                    if (user != null) {
+                        val tokenTask = user.getIdToken(forceRefresh)
+                        val tokenResult = com.google.android.gms.tasks.Tasks.await(tokenTask, 5, TimeUnit.SECONDS)
+                        tokenResult?.token?.takeIf { it.isNotBlank() }
+                    } else {
+                        null
+                    }
+                } else {
+                    null
+                }
+            } catch (_: Exception) {
+                null
             }
         }
 
@@ -50,24 +71,29 @@ object NetworkModule {
                 builder.header("x-request-id", "bv-" + java.util.UUID.randomUUID().toString().take(12))
             }
 
-            // Safely propagate Firebase ID Token if authenticated
-            try {
-                if (com.google.firebase.FirebaseApp.getApps(context).isNotEmpty()) {
-                    val user = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser
-                    if (user != null) {
-                        val tokenTask = user.getIdToken(false)
-                        val tokenResult = com.google.android.gms.tasks.Tasks.await(tokenTask, 3, TimeUnit.SECONDS)
-                        val token = tokenResult?.token
-                        if (!token.isNullOrBlank()) {
-                            builder.header("Authorization", "Bearer $token")
-                        }
-                    }
-                }
-            } catch (_: Exception) {
-                // Safe: Firebase uninitialized or anonymous session
+            // Safely propagate Firebase ID Token if authenticated (never trust client-supplied UIDs)
+            val initialToken = fetchFirebaseToken(false)
+            if (initialToken != null) {
+                builder.header("Authorization", "Bearer $initialToken")
             }
 
-            chain.proceed(builder.build())
+            val response = chain.proceed(builder.build())
+
+            // On HTTP 401 with an authenticated Firebase session, refresh the ID token once and retry
+            if (response.code == 401 && initialToken != null && original.header("X-Auth-Retried") == null) {
+                val refreshedToken = fetchFirebaseToken(true)
+                if (!refreshedToken.isNullOrBlank() && refreshedToken != initialToken) {
+                    response.close()
+                    val retryRequest = original.newBuilder()
+                        .header("Accept", "application/json")
+                        .header("Authorization", "Bearer $refreshedToken")
+                        .header("X-Auth-Retried", "1")
+                        .build()
+                    return@Interceptor chain.proceed(retryRequest)
+                }
+            }
+
+            response
         }
 
         return OkHttpClient.Builder()

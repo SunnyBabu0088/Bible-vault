@@ -51,9 +51,47 @@ interface BibleDao {
         INNER JOIN books b ON v.bookId = b.id
         WHERE v.text LIKE '%' || :query || '%'
         ORDER BY b.bookOrder ASC, v.chapterNumber ASC, v.verseNumber ASC
-        LIMIT 400
+        LIMIT :limit
     """)
-    fun searchVerses(query: String): Flow<List<VerseEntity>>
+    fun searchVerses(query: String, limit: Int = 400): Flow<List<VerseEntity>>
+
+    @Query("""
+        SELECT * FROM verses
+        WHERE bookId = :bookId AND chapterNumber = :chapterNumber AND verseNumber = :verseNumber AND translationId = :translationId
+        LIMIT 1
+    """)
+    suspend fun getVerse(bookId: String, chapterNumber: Int, verseNumber: Int, translationId: String): VerseEntity?
+
+    @Query("""
+        SELECT * FROM verses
+        WHERE bookId = :bookId AND chapterNumber = :chapterNumber AND verseNumber BETWEEN :verseStart AND :verseEnd AND translationId = :translationId
+        ORDER BY verseNumber ASC
+    """)
+    suspend fun getVersesInRange(bookId: String, chapterNumber: Int, verseStart: Int, verseEnd: Int, translationId: String): List<VerseEntity>
+
+    @Query("""
+        SELECT * FROM verses
+        WHERE bookId = :bookId AND chapterNumber = :chapterNumber AND translationId = :translationId
+        ORDER BY verseNumber ASC
+    """)
+    suspend fun getChapterVersesList(bookId: String, chapterNumber: Int, translationId: String): List<VerseEntity>
+
+    @Query("""
+        SELECT v.* FROM verses v
+        JOIN verses_fts f ON v.rowid = f.docid
+        WHERE verses_fts MATCH :matchQuery AND v.translationId = :translationId
+        LIMIT :limit
+    """)
+    suspend fun searchVersesFts(matchQuery: String, translationId: String, limit: Int = 60): List<VerseEntity>
+
+    @Query("""
+        SELECT v.* FROM verses v
+        INNER JOIN books b ON v.bookId = b.id
+        WHERE v.translationId = :translationId AND v.text LIKE '%' || :query || '%'
+        ORDER BY b.bookOrder ASC, v.chapterNumber ASC, v.verseNumber ASC
+        LIMIT :limit
+    """)
+    suspend fun searchVersesLikeList(query: String, translationId: String, limit: Int = 60): List<VerseEntity>
 
     @Query("SELECT COUNT(*) FROM verses")
     suspend fun getVerseCount(): Int
@@ -75,6 +113,9 @@ interface BibleDao {
 
     @Query("DELETE FROM verses")
     suspend fun clearVerses()
+
+    @Query("DELETE FROM verses WHERE translationId = :translationId")
+    suspend fun clearVersesByTranslation(translationId: String)
 
     @Query("DELETE FROM chapters")
     suspend fun clearChapters()

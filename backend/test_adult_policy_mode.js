@@ -54,6 +54,10 @@ async function run() {
     // 5. store_gated_18_plus strictly blocks rejected & revoked accounts
     await sgSvc.submitCorrectionRequest({ userId: 'u-rej', requestedAgeBand: 'ADULT_18_PLUS', reason: 'test' });
     await sgSvc.setDeclaredAgeBand({ userId: 'u-rej', declaredAgeBand: 'ADULT_18_PLUS' });
+    const pending = await sgSvc.getPolicy('u-rej');
+    assert.equal(pending.verificationStatus, 'pending_review');
+    assert.equal(pending.aiAgeEligible, false);
+    assert.equal(pending.adAgeEligible, false);
     await sgSvc.rejectCorrectionRequest({ userId: 'u-rej', rejectedBy: 'qa', reason: 'incomplete' });
     assert.equal((await sgSvc.getPolicy('u-rej')).aiAgeEligible, false);
 

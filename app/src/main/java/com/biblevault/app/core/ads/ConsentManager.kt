@@ -2,7 +2,8 @@ package com.biblevault.app.core.ads
 
 import android.app.Activity
 import android.content.Context
-import android.util.Log
+import com.biblevault.app.core.privacy.AgeBand
+import com.biblevault.app.core.privacy.AgePolicyState
 import com.google.android.ump.ConsentInformation
 import com.google.android.ump.ConsentRequestParameters
 import com.google.android.ump.FormError
@@ -23,7 +24,6 @@ import java.util.concurrent.atomic.AtomicBoolean
  * - Never blocks core app functionality if consent update fails or device is offline.
  */
 object ConsentManager {
-    private const val TAG = "BibleVaultAds"
 
     private val _isPrivacyOptionsRequired = MutableStateFlow(false)
     val isPrivacyOptionsRequired: StateFlow<Boolean> = _isPrivacyOptionsRequired.asStateFlow()
@@ -31,59 +31,70 @@ object ConsentManager {
     private val _canRequestAdsFlow = MutableStateFlow(false)
     val canRequestAdsFlow: StateFlow<Boolean> = _canRequestAdsFlow.asStateFlow()
 
-    fun requestConsent(activity: Activity, onConsentCompleted: () -> Unit) {
-        if (activity.isFinishing || activity.isDestroyed) {
+    private var generation = 0L
+
+    @Synchronized
+    fun resetSession(): Long {
+        _canRequestAdsFlow.value = false
+        return ++generation
+    }
+
+    @Synchronized
+    private fun current(ticket: Long, uid: String): Boolean =
+        generation == ticket && AdManager.isCurrentFree(uid) &&
+            AgePolicyState.currentPolicy.allowAdsAtAll
+
+    @Synchronized
+    private fun publish(ticket: Long, uid: String, info: ConsentInformation, ok: Boolean): Boolean {
+        if (!current(ticket, uid)) return false
+        updatePrivacyOptionsStatus(info)
+        val allowed = ok && info.canRequestAds()
+        _canRequestAdsFlow.value = allowed
+        return allowed
+    }
+
+    fun refreshForFreeUser(
+        activity: Activity,
+        ageBand: AgeBand = AgePolicyState.currentBand,
+        finished: (Boolean) -> Unit
+    ) {
+        val ticket = resetSession()
+        AdManager.invalidateAdCache()
+        val uid = AdManager.freeAccount.value
+        val policy = AgePolicyState.currentPolicy
+        if (uid == null || !current(ticket, uid) || policy.ageBand != ageBand ||
+            activity.isFinishing || activity.isDestroyed) {
+            finished(false)
             return
         }
-
-        val appContext = activity.applicationContext
-        val consentInformation: ConsentInformation = UserMessagingPlatform.getConsentInformation(appContext)
-        val callbackInvoked = AtomicBoolean(false)
-
-        fun notifyIfAllowed() {
-            val allowed = consentInformation.canRequestAds()
-            _canRequestAdsFlow.value = allowed
-            updatePrivacyOptionsStatus(consentInformation)
-            if (allowed && callbackInvoked.compareAndSet(false, true)) {
-                onConsentCompleted()
-            }
+        val info = UserMessagingPlatform.getConsentInformation(activity.applicationContext)
+        val once = AtomicBoolean(false)
+        fun complete(ok: Boolean) {
+            if (!once.compareAndSet(false, true)) return
+            finished(publish(ticket, uid, info, ok && !activity.isFinishing && !activity.isDestroyed))
         }
-
-        // Initialize immediately if prior-session consent already permits requesting ads
-        notifyIfAllowed()
-
         val params = ConsentRequestParameters.Builder()
-            .setTagForUnderAgeOfConsent(false)
+            .setTagForUnderAgeOfConsent(policy.requiresUnderAgeOfConsentTag)
             .build()
-
-        consentInformation.requestConsentInfoUpdate(
-            activity,
-            params,
-            {
-                if (activity.isFinishing || activity.isDestroyed) {
-                    notifyIfAllowed()
-                    return@requestConsentInfoUpdate
+        info.requestConsentInfoUpdate(activity, params, {
+            if (!current(ticket, uid) || activity.isFinishing || activity.isDestroyed) {
+                complete(false)
+            } else {
+                UserMessagingPlatform.loadAndShowConsentFormIfRequired(activity) { error ->
+                    complete(error == null)
                 }
-                UserMessagingPlatform.loadAndShowConsentFormIfRequired(activity) { formError ->
-                    if (formError != null) {
-                        Log.w(TAG, "Consent form error: ${formError.errorCode}: ${formError.message}")
-                    }
-                    if (consentInformation.canRequestAds()) {
-                        Log.d(TAG, "Consent gathered or not required. Can request ads.")
-                    } else {
-                        Log.i(TAG, "Consent not granted to request ads yet.")
-                    }
-                    notifyIfAllowed()
-                }
-            },
-            { requestConsentError ->
-                Log.w(
-                    TAG,
-                    "Consent info update failed: ${requestConsentError.errorCode}: ${requestConsentError.message}. Proceeding gracefully."
-                )
-                notifyIfAllowed()
             }
-        )
+        }, { complete(false) })
+    }
+
+    fun requestConsent(
+        activity: Activity,
+        ageBand: AgeBand = AgePolicyState.currentBand,
+        onConsentCompleted: () -> Unit
+    ) {
+        refreshForFreeUser(activity, ageBand) { allowed ->
+            if (allowed) onConsentCompleted()
+        }
     }
 
     fun showPrivacyOptionsForm(activity: Activity, onDismissed: (FormError?) -> Unit = {}) {
@@ -91,18 +102,16 @@ object ConsentManager {
             onDismissed(null)
             return
         }
-        val consentInformation = UserMessagingPlatform.getConsentInformation(activity.applicationContext)
-        UserMessagingPlatform.showPrivacyOptionsForm(activity) { formError ->
-            if (formError != null) {
-                Log.w(TAG, "Privacy options form error: ${formError.errorCode}: ${formError.message}")
-            }
-            val allowed = consentInformation.canRequestAds()
-            _canRequestAdsFlow.value = allowed
-            updatePrivacyOptionsStatus(consentInformation)
-            if (allowed) {
+        val ticket = resetSession()
+        AdManager.invalidateAdCache()
+        val uid = AdManager.freeAccount.value
+        val info = UserMessagingPlatform.getConsentInformation(activity.applicationContext)
+        UserMessagingPlatform.showPrivacyOptionsForm(activity) { error ->
+            if (uid != null && publish(ticket, uid, info,
+                    error == null && !activity.isFinishing && !activity.isDestroyed)) {
                 AdManager.initialize(activity.applicationContext)
             }
-            onDismissed(formError)
+            onDismissed(error)
         }
     }
 
@@ -113,12 +122,14 @@ object ConsentManager {
     }
 
     fun canRequestAds(context: Context): Boolean {
-        return try {
-            val allowed = UserMessagingPlatform.getConsentInformation(context.applicationContext).canRequestAds()
-            _canRequestAdsFlow.value = allowed
-            allowed
-        } catch (_: Throwable) {
-            false
+        if (!AdManager.mayShowAds()) return false
+        val allowed = runCatching {
+            UserMessagingPlatform.getConsentInformation(context.applicationContext).canRequestAds()
+        }.getOrDefault(false)
+        if (!allowed) {
+            resetSession()
+            AdManager.invalidateAdCache()
         }
+        return allowed
     }
 }
