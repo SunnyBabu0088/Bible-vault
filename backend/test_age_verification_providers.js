@@ -71,11 +71,12 @@ async function runTests() {
     assert.ok(list.some((p) => p.id === 'manual_review' && p.isFallback === true));
 
     // 2. AgeKey verified adult (real ES256 signature) -> verified, NO auto ads/analytics, NO raw JWT stored
+    const adultNonce = (await svc.issueChallenge('uid-adult-1')).nonce;
     const adultToken = signEs256Jwt({
         iss: 'https://api.agekey.org/v1/oidc/use',
         aud: 'biblenova-android',
         exp: nowSec + 300,
-        nonce: 'nonce-adult-001',
+        nonce: adultNonce,
         jti: 'jti-001',
         age_thresholds: { '18': true }
     }, privateKey);
@@ -83,7 +84,7 @@ async function runTests() {
         userId: 'uid-adult-1',
         providerId: 'agekey_oidc',
         assertion: adultToken,
-        nonce: 'nonce-adult-001'
+        nonce: adultNonce
     });
     assert.strictEqual(verifiedAdult.verificationState, 'verified');
     assert.strictEqual(verifiedAdult.alreadyVerified, false);
@@ -116,7 +117,7 @@ async function runTests() {
             userId: 'uid-adult-1',
             providerId: 'agekey_oidc',
             assertion: adultToken,
-            nonce: 'nonce-adult-001',
+            nonce: adultNonce,
             forceRevalidate: true
         }),
         (e) => e.statusCode === 409 && e.errorCode === 'AGE_NONCE_REPLAYED'
@@ -139,12 +140,13 @@ async function runTests() {
     await assert.rejects(() => svc.verifyAndApply({ userId: 'uid-exp', providerId: 'agekey_oidc', assertion: expired, nonce: 'nonce-exp-0001' }), /expired/i);
 
     // 7. Verified minor via AgeKey -> restricted band, NO AI, NO ads
+    const minorNonce = (await svc.issueChallenge('uid-minor')).nonce;
     const minorToken = signEs256Jwt({
-        iss: 'https://api.agekey.org/v1/oidc/use', aud: 'biblenova-android', exp: nowSec + 300, nonce: 'nonce-minor-01', age_thresholds: { '18': false }
+        iss: 'https://api.agekey.org/v1/oidc/use', aud: 'biblenova-android', exp: nowSec + 300, nonce: minorNonce, age_thresholds: { '18': false }
     }, privateKey);
-    const minorRes = await svc.verifyAndApply({ userId: 'uid-minor', providerId: 'agekey_oidc', assertion: minorToken, nonce: 'nonce-minor-01' });
-    assert.strictEqual(minorRes.verificationState, 'verified');
-    assert.strictEqual(minorRes.agePolicy.effectiveEligibilityBand, 'AGE_13_15');
+    const minorRes = await svc.verifyAndApply({ userId: 'uid-minor', providerId: 'agekey_oidc', assertion: minorToken, nonce: minorNonce });
+    assert.strictEqual(minorRes.verificationState, 'rejected');
+    assert.strictEqual(minorRes.agePolicy.isAgeVerified, false);
     assert.strictEqual(minorRes.agePolicy.aiAgeEligible, false);
     assert.strictEqual(minorRes.agePolicy.adAgeEligible, false);
 
@@ -170,16 +172,12 @@ async function runTests() {
     assert.strictEqual(playAdult.agePolicy.personalizationAllowed, false);
     assert.strictEqual(playAdult.agePolicy.ageSignalDataUsedForAds, false);
 
-    // 10. Revocation immediately removes eligibility; revalidation works cleanly after revocation
+    // 10. Revocation immediately removes eligibility; fresh admin review required after revocation
     const revoked = await ageSvc.revokeVerifiedEligibility({ userId: 'uid-adult-1', revokedBy: 'ops', reason: 'Revalidation check' });
     assert.strictEqual(revoked.verificationStatus, 'revoked');
     assert.strictEqual(revoked.aiAgeEligible, false);
-    const revalToken = signEs256Jwt({
-        iss: 'https://api.agekey.org/v1/oidc/use', aud: 'biblenova-android', exp: nowSec + 300, nonce: 'nonce-reval-01', age_over_18: true
-    }, privateKey);
-    const reval = await svc.verifyAndApply({ userId: 'uid-adult-1', providerId: 'agekey_oidc', assertion: revalToken, nonce: 'nonce-reval-01' });
-    assert.strictEqual(reval.verificationState, 'verified');
-    assert.strictEqual(reval.agePolicy.aiAgeEligible, true);
+    await assert.rejects(() => svc.issueChallenge('uid-adult-1'), e => e.errorCode === 'AGE_CHALLENGE_BLOCKED');
+    assert.strictEqual((await ageSvc.getPolicy('uid-adult-1')).verificationStatus, 'revoked');
 
     // 11. Restart & multi-instance nonce replay protection using shared Firestore transaction store
     {
@@ -204,14 +202,15 @@ async function runTests() {
             enabled: true, clientId: 'biblenova-android', issuer: 'https://api.agekey.org/v1/oidc/use',
             publicKeysByKid: { k1: publicPem }, clock: () => fixedNow, firestoreDb: fakeFirestoreDb, storeMode: 'firestore'
         });
+        const restartNonce = (await instanceA.issueChallenge('uid-r1')).nonce;
         const restartToken = signEs256Jwt({
-            iss: 'https://api.agekey.org/v1/oidc/use', aud: 'biblenova-android', exp: nowSec + 300, nonce: 'nonce-restart-1', jti: 'jti-r1', age_over_18: true
+            iss: 'https://api.agekey.org/v1/oidc/use', aud: 'biblenova-android', exp: nowSec + 300, nonce: restartNonce, jti: 'jti-r1', age_over_18: true
         }, privateKey);
-        const first = await instanceA.verify({ userId: 'uid-r1', assertion: restartToken, nonce: 'nonce-restart-1' });
+        const first = await instanceA.verify({ userId: 'uid-r1', assertion: restartToken, nonce: restartNonce });
         assert.strictEqual(first.status, 'verified');
         // Fresh second instance MUST reject the replayed nonce via shared Firestore doc
         await assert.rejects(
-            () => instanceB.verify({ userId: 'uid-r1', assertion: restartToken, nonce: 'nonce-restart-1' }),
+            () => instanceB.verify({ userId: 'uid-r1', assertion: restartToken, nonce: restartNonce }),
             (e) => e.statusCode === 409 && e.errorCode === 'AGE_NONCE_REPLAYED'
         );
         // Unavailable nonce store MUST fail closed with 503
@@ -220,7 +219,7 @@ async function runTests() {
             publicKeysByKid: { k1: publicPem }, clock: () => fixedNow, firestoreDb: null, storeMode: 'firestore'
         });
         await assert.rejects(
-            () => brokenAdapter.verify({ userId: 'uid-r2', assertion: restartToken, nonce: 'nonce-restart-1' }),
+            () => brokenAdapter.verify({ userId: 'uid-r2', assertion: restartToken, nonce: restartNonce }),
             (e) => e.statusCode === 503 && e.errorCode === 'AGE_NONCE_STORE_UNAVAILABLE'
         );
     }
@@ -232,6 +231,33 @@ async function runTests() {
         assert.strictEqual((await disabledPlay.verify({ userId: 'uid-d', assertion: 'any' })).status, 'unavailable');
         assert.strictEqual((await disabledAgeKey.verify({ userId: 'uid-d', assertion: 'any', nonce: '12345678' })).status, 'unavailable');
     }
+
+    playVerifierImpl = async () => ({ status: 'unavailable' });
+    await ageSvc.submitCorrectionRequest({ userId: 'uid-wait', requestedAgeBand: 'ADULT_18_PLUS', reason: 'Review requested' });
+    for (const providerId of ['manual_review', 'play_age_signals']) {
+        const pending = await svc.verifyAndApply({ userId: 'uid-wait', providerId });
+        assert.strictEqual(pending.verificationState, 'pending_review');
+        assert.strictEqual(pending.fallbackRequired, false);
+    }
+
+    const timed = new AgeKeyOidcAdapter({
+        enabled: true, clientId: 'test', clock: () => fixedNow,
+        jwtVerifier: ({ expectedNonce }) => ({ nonce: expectedNonce, age_over_18: true })
+    });
+    const check = (userId, nonce) => timed.verify({ userId, nonce, assertion: 'fixture' });
+    const invalid = e => e.errorCode === 'AGE_CHALLENGE_INVALID';
+    await assert.rejects(() => check('a', 'unissued-nonce'), invalid);
+    const one = await timed.issueChallenge('a');
+    await assert.rejects(() => check('b', one.nonce), invalid);
+    const two = await timed.issueChallenge('a');
+    await assert.rejects(() => check('a', one.nonce), invalid);
+    timed.clock = () => two.expiresAtMillis;
+    await assert.rejects(() => check('a', two.nonce), invalid);
+    await assert.rejects(() => new AgeKeyOidcAdapter({ enabled: false }).issueChallenge('a'),
+        e => e.errorCode === 'AGE_PROVIDER_UNAVAILABLE');
+    const three = await timed.issueChallenge('a');
+    timed.jwtVerifier = () => ({ nonce: three.nonce, age_over_18: true, age_thresholds: { '18': false } });
+    assert.strictEqual((await check('a', three.nonce)).status, 'rejected');
 
     // 13. Unconfigured default adapters fail closed on server.js HTTP routes
     const { app } = require('./server');
@@ -256,6 +282,8 @@ async function runTests() {
         // In test DEV mode without Firebase creds, requireVerifiedFirebaseUser rejects anonymous/dev callers with 401
         const prov = await reqJson('GET', '/api/v1/age-policy/providers');
         assert.strictEqual(prov.status, 401);
+        const challenge = await reqJson('POST', '/api/v1/age-policy/challenge', {});
+        assert.strictEqual(challenge.status, 401);
         const ver = await reqJson('POST', '/api/v1/age-policy/verify', { provider: 'agekey_oidc', ageBand: 'ADULT_18_PLUS' });
         assert.strictEqual(ver.status, 401);
     } finally {

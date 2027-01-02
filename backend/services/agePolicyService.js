@@ -105,28 +105,66 @@ function computeEffectiveEligibilityBand(record) {
     return 'UNKNOWN';
 }
 
+function normalizeAdultPolicyMode(raw) {
+    return String(raw || '').trim().toLowerCase() === 'store_gated_18_plus'
+        ? 'store_gated_18_plus'
+        : 'manual_review';
+}
+
 /**
  * Strictly separates AI age eligibility from advertising, analytics, and personalization.
+ * Also strictly separates declared (`declaredAgeBand`) from independently verified
+ * (`verifiedAgeBand`, `isAgeVerified`) states across both `manual_review` and
+ * `store_gated_18_plus` modes.
  * Google Play Age Signals data is NEVER used for advertising, analytics, or personalization.
  */
-function computeEligibilityFlags(record) {
+function computeEligibilityFlags(record, options = {}) {
+    const adultPolicyMode = normalizeAdultPolicyMode(options.adultPolicyMode);
     const effectiveEligibilityBand = computeEffectiveEligibilityBand(record);
     const source = VERIFICATION_SOURCES.has(record?.verificationSource) ? record.verificationSource : 'NONE';
+    const declared = ALL_BANDS.has(record?.declaredAgeBand) ? record.declaredAgeBand : 'UNKNOWN';
+    const verified = DECLARED_BANDS.has(record?.verifiedAgeBand) ? record.verifiedAgeBand : null;
+    const status = String(record?.verificationStatus || 'unverified').toLowerCase();
+
+    // Conflicting record: e.g., self-declared ADULT_18_PLUS vs verified minor band (always fail closed)
+    const hasConflictingAgeRecord = Boolean(
+        verified &&
+        DECLARED_BANDS.has(declared) &&
+        BAND_RANK[verified] < BAND_RANK[declared]
+    );
+
     const isVerifiedAdult =
-        record?.verificationStatus === 'verified' &&
+        !hasConflictingAgeRecord &&
+        status === 'verified' &&
         record?.verifiedAgeBand === 'ADULT_18_PLUS' &&
         effectiveEligibilityBand === 'ADULT_18_PLUS';
 
-    const aiAgeEligible = isVerifiedAdult;
+    const storeGatedEligible =
+        adultPolicyMode === 'store_gated_18_plus' &&
+        !hasConflictingAgeRecord &&
+        declared === 'ADULT_18_PLUS' &&
+        !['revoked', 'rejected'].includes(status) &&
+        record?.requiresMandatoryVerification !== true;
 
-    // Never use PLAY_AGE_SIGNALS for ads, analytics, or personalization
+    const aiEligibilityBasis = isVerifiedAdult
+        ? 'independently_verified'
+        : storeGatedEligible
+            ? 'store_gated_18_plus'
+            : 'none';
+    const aiAgeEligible = isVerifiedAdult || storeGatedEligible;
+
+    // Ad, analytics, and personalization eligibility remain STRICTLY INDEPENDENT from AI eligibility.
+    // Neither PLAY_AGE_SIGNALS nor store_gated_18_plus self-declaration may enable ads or analytics.
     const fromPlayAgeSignals = source === 'PLAY_AGE_SIGNALS';
     const adAgeEligible = Boolean(isVerifiedAdult && !fromPlayAgeSignals && record?.adConsentEligible === true);
     const analyticsAgeEligible = Boolean(isVerifiedAdult && !fromPlayAgeSignals && record?.analyticsConsentEligible === true);
     const personalizationAllowed = Boolean(adAgeEligible && record?.allowPersonalization === true);
 
     return {
+        adultPolicyMode,
         effectiveEligibilityBand,
+        hasConflictingAgeRecord,
+        aiEligibilityBasis,
         aiAgeEligible,
         adAgeEligible,
         analyticsAgeEligible,
@@ -159,7 +197,10 @@ function buildDefaultPolicy(userId = null) {
         verifiedAgeBand: null,
         verificationStatus: 'unverified',
         verificationSource: 'NONE',
+        adultPolicyMode: 'manual_review',
         effectiveEligibilityBand: 'UNKNOWN',
+        hasConflictingAgeRecord: false,
+        aiEligibilityBasis: 'none',
         aiAgeEligible: false,
         adAgeEligible: false,
         analyticsAgeEligible: false,
@@ -190,9 +231,9 @@ function buildDefaultPolicy(userId = null) {
     };
 }
 
-function sanitizePolicyResponse(record, exists = true) {
+function sanitizePolicyResponse(record, exists = true, options = {}) {
     if (!record) return buildDefaultPolicy(null);
-    const flags = computeEligibilityFlags(record);
+    const flags = computeEligibilityFlags(record, options);
     const isAgeVerified = record.verificationStatus === 'verified' && DECLARED_BANDS.has(record.verifiedAgeBand);
     return {
         uid: record.uid,
@@ -200,7 +241,10 @@ function sanitizePolicyResponse(record, exists = true) {
         verifiedAgeBand: isAgeVerified ? record.verifiedAgeBand : null,
         verificationStatus: record.verificationStatus || 'unverified',
         verificationSource: VERIFICATION_SOURCES.has(record.verificationSource) ? record.verificationSource : 'NONE',
+        adultPolicyMode: flags.adultPolicyMode,
         effectiveEligibilityBand: flags.effectiveEligibilityBand,
+        hasConflictingAgeRecord: flags.hasConflictingAgeRecord,
+        aiEligibilityBasis: flags.aiEligibilityBasis,
         aiAgeEligible: flags.aiAgeEligible,
         adAgeEligible: flags.adAgeEligible,
         analyticsAgeEligible: flags.analyticsAgeEligible,
@@ -234,6 +278,7 @@ function sanitizePolicyResponse(record, exists = true) {
 class AgePolicyService {
     constructor(options = {}) {
         this.mode = options.mode || (options.firestoreDb ? 'firestore' : 'unavailable');
+        this.adultPolicyMode = normalizeAdultPolicyMode(options.adultPolicyMode);
         this.firestoreDb = options.firestoreDb || null;
         this.clock = options.clock || (() => Date.now());
         this.memoryPolicies = new Map();
@@ -311,12 +356,12 @@ class AgePolicyService {
             const snap = await this.firestoreDb.collection('user_age_policies').doc(uid).get();
             const policy = (!snap || !snap.exists)
                 ? buildDefaultPolicy(uid)
-                : sanitizePolicyResponse(snap.data(), true);
+                : sanitizePolicyResponse(snap.data(), true, { adultPolicyMode: this.adultPolicyMode });
             return reconcileLegacyRequest(policy);
         }
 
         const record = this.memoryPolicies.get(uid);
-        const policy = !record ? buildDefaultPolicy(uid) : sanitizePolicyResponse(record, true);
+        const policy = !record ? buildDefaultPolicy(uid) : sanitizePolicyResponse(record, true, { adultPolicyMode: this.adultPolicyMode });
         return reconcileLegacyRequest(policy);
     }
 
@@ -417,12 +462,12 @@ class AgePolicyService {
                 tx.set(ref, next);
                 return next;
             });
-            return sanitizePolicyResponse(finalRecord, true);
+            return sanitizePolicyResponse(finalRecord, true, { adultPolicyMode: this.adultPolicyMode });
         }
 
         const next = applyTransition(this.memoryPolicies.get(uid) || null);
         this.memoryPolicies.set(uid, next);
-        return sanitizePolicyResponse(next, true);
+        return sanitizePolicyResponse(next, true, { adultPolicyMode: this.adultPolicyMode });
     }
 
     async submitCorrectionRequest({ userId, requestedAgeBand, reason }) {
@@ -624,6 +669,15 @@ class AgePolicyService {
         const nowIso = new Date(nowMs).toISOString();
 
         const applyVerified = (existing) => {
+            // Recheck in the same transaction as the write. An old browser
+            // callback must not override a newer administrative decision.
+            if (verificationSource === 'AGEKEY_OIDC' && existing &&
+                (['revoked', 'rejected', 'verified'].includes(existing.verificationStatus) ||
+                 !['ADULT_18_PLUS', 'UNKNOWN', null, undefined].includes(existing.declaredAgeBand))) {
+                throw new AgePolicyError('Manual review required.', {
+                    statusCode: 409, errorCode: 'AGE_CHALLENGE_BLOCKED'
+                });
+            }
             const base = existing || {
                 uid,
                 declaredAgeBand: 'UNKNOWN',
@@ -695,7 +749,7 @@ class AgePolicyService {
                 }
                 return next;
             });
-            return sanitizePolicyResponse(finalRecord, true);
+            return sanitizePolicyResponse(finalRecord, true, { adultPolicyMode: this.adultPolicyMode });
         }
 
         const next = applyVerified(this.memoryPolicies.get(uid) || null);
@@ -712,7 +766,7 @@ class AgePolicyService {
                 reviewedAtIso: nowIso
             });
         }
-        return sanitizePolicyResponse(next, true);
+        return sanitizePolicyResponse(next, true, { adultPolicyMode: this.adultPolicyMode });
     }
 
     /**
@@ -821,7 +875,7 @@ class AgePolicyService {
                 tx.set(reqRef, nextReq);
                 return nextPolicy;
             });
-            return sanitizePolicyResponse(finalRecord, true);
+            return sanitizePolicyResponse(finalRecord, true, { adultPolicyMode: this.adultPolicyMode });
         }
 
         const { nextPolicy, nextReq } = applyReject(
@@ -904,12 +958,12 @@ class AgePolicyService {
                 tx.set(ref, next);
                 return next;
             });
-            return sanitizePolicyResponse(finalRecord, true);
+            return sanitizePolicyResponse(finalRecord, true, { adultPolicyMode: this.adultPolicyMode });
         }
 
         const next = applyRevoke(this.memoryPolicies.get(uid) || null);
         this.memoryPolicies.set(uid, next);
-        return sanitizePolicyResponse(next, true);
+        return sanitizePolicyResponse(next, true, { adultPolicyMode: this.adultPolicyMode });
     }
 
     async deleteUserData(userId) {

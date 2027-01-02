@@ -166,60 +166,71 @@ class AgeKeyOidcAdapter {
         this.clock = options.clock || (() => Date.now());
         this.firestoreDb = options.firestoreDb || null;
         this.storeMode = options.storeMode || (this.firestoreDb ? 'firestore' : 'memory');
-        this.nonceTtlMs = options.nonceTtlMs || 24 * 60 * 60 * 1000;
-        this.seenNonces = new Set();
+        this.nonceTtlMs = 5 * 60 * 1000;
+        this.challenges = new Map();
+    }
+
+    // Only the latest challenge for an account may be redeemed. Expiry is
+    // enforced here even when Firestore TTL cleanup has not run.
+    async changeChallenge(uid, transition) {
+        if (typeof uid !== 'string' || !uid.trim()) {
+            throw new AgePolicyError('Sign in required.', { statusCode: 401, errorCode: 'AI_AUTH_ERROR' });
+        }
+        const key = crypto.createHash('sha256').update('agekey:v1:' + uid.trim()).digest('hex');
+        const unavailable = () => new AgePolicyError('Verification store unavailable.', {
+            statusCode: 503, errorCode: 'AGE_NONCE_STORE_UNAVAILABLE'
+        });
+        if (this.storeMode === 'memory' && process.env.NODE_ENV !== 'production') {
+            if (this.challenges.size >= MAX_SEEN_NONCES) {
+                const now = this.clock();
+                for (const [id, value] of this.challenges) {
+                    if (value.expiresAtMillis <= now) this.challenges.delete(id);
+                }
+                if (!this.challenges.has(key) && this.challenges.size >= MAX_SEEN_NONCES) throw unavailable();
+            }
+            this.challenges.set(key, transition(this.challenges.get(key)));
+            return;
+        }
+        if (this.storeMode !== 'firestore' || !this.firestoreDb) throw unavailable();
+        try {
+            const ref = this.firestoreDb.collection('age_verification_nonces').doc(key);
+            await this.firestoreDb.runTransaction(async tx => {
+                const doc = await tx.get(ref);
+                tx.set(ref, transition(doc.exists ? doc.data() : undefined));
+            });
+        } catch (err) {
+            if (err instanceof AgePolicyError) throw err;
+            throw unavailable();
+        }
+    }
+
+    async issueChallenge(userId) {
+        if (!this.isConfigured()) {
+            throw new AgePolicyError('Verification unavailable.', { statusCode: 503, errorCode: 'AGE_PROVIDER_UNAVAILABLE' });
+        }
+        const nonce = crypto.randomBytes(32).toString('base64url');
+        const nonceHash = crypto.createHash('sha256').update(nonce).digest('hex');
+        const expiresAtMillis = this.clock() + this.nonceTtlMs;
+        await this.changeChallenge(userId, () => ({
+            nonceHash, consumed: false, expiresAtMillis, expiresAt: new Date(expiresAtMillis)
+        }));
+        return { nonce, expiresAtMillis, provider: this.id };
     }
 
     async consumeNonceAtomically(userId, rawNonce) {
-        const nowMs = this.clock();
-        const nonceHash = crypto
-            .createHash('sha256')
-            .update(`${userId}:${rawNonce}`)
-            .digest('hex');
-
-        if (this.storeMode === 'firestore') {
-            if (!this.firestoreDb) {
-                throw new AgePolicyError('Age verification nonce store is unavailable.', {
-                    statusCode: 503,
-                    errorCode: 'AGE_NONCE_STORE_UNAVAILABLE'
+        const hash = crypto.createHash('sha256').update(rawNonce).digest('hex');
+        await this.changeChallenge(userId, record => {
+            if (!record || record.nonceHash !== hash || !Number.isFinite(record.expiresAtMillis)
+                || record.expiresAtMillis <= this.clock()) {
+                throw new AgePolicyError('Invalid or expired verification challenge.', {
+                    statusCode: 401, errorCode: 'AGE_CHALLENGE_INVALID'
                 });
             }
-            const ref = this.firestoreDb.collection('age_verification_nonces').doc(nonceHash);
-            await this.firestoreDb.runTransaction(async (tx) => {
-                const snap = await tx.get(ref);
-                if (snap && snap.exists) {
-                    throw new AgePolicyError('Verification nonce has already been used.', {
-                        statusCode: 409,
-                        errorCode: 'AGE_NONCE_REPLAYED'
-                    });
-                }
-                tx.set(ref, {
-                    nonceHash,
-                    provider: this.id,
-                    consumedAtMillis: nowMs,
-                    expiresAtMillis: nowMs + this.nonceTtlMs
-                });
-            });
-            return;
-        }
-
-        if (this.storeMode !== 'memory') {
-            throw new AgePolicyError('Age verification nonce store is unavailable.', {
-                statusCode: 503,
-                errorCode: 'AGE_NONCE_STORE_UNAVAILABLE'
-            });
-        }
-
-        if (this.seenNonces.has(nonceHash)) {
-            throw new AgePolicyError('Verification nonce has already been used.', {
-                statusCode: 409,
-                errorCode: 'AGE_NONCE_REPLAYED'
-            });
-        }
-        if (this.seenNonces.size >= MAX_SEEN_NONCES) {
-            this.seenNonces.clear();
-        }
-        this.seenNonces.add(nonceHash);
+            if (record.consumed !== false) {
+                throw new AgePolicyError('Challenge already used.', { statusCode: 409, errorCode: 'AGE_NONCE_REPLAYED' });
+            }
+            return { ...record, consumed: true };
+        });
     }
 
     isConfigured() {
@@ -284,6 +295,9 @@ class AgeKeyOidcAdapter {
             return { status: 'rejected', reason: 'INVALID_CLAIMS', provider: this.id };
         }
 
+        if (claims.nonce !== trimmedNonce) {
+            throw new AgePolicyError('Challenge mismatch.', { statusCode: 401, errorCode: 'AGE_TOKEN_NONCE_MISMATCH' });
+        }
         // Persist consumed nonce atomically BEFORE granting eligibility
         // (Firestore-backed in production so restarts & multi-instance deploys cannot replay nonces).
         await this.consumeNonceAtomically(userId, trimmedNonce);
@@ -293,6 +307,7 @@ class AgeKeyOidcAdapter {
         const under18Explicit = claims.age_thresholds?.['18'] === false || claims.age_over_18 === false;
         const evidenceRef = sha256Short(`${claims.jti || trimmedNonce}:${userId}`, 'agekey');
 
+        if (over18 && under18Explicit) return { status: 'rejected', reason: 'CONFLICTING_THRESHOLDS', provider: this.id };
         if (over18) {
             return {
                 status: 'verified',
@@ -305,15 +320,8 @@ class AgeKeyOidcAdapter {
             };
         }
         if (under18Explicit) {
-            return {
-                status: 'verified',
-                verifiedAgeBand: 'AGE_13_15',
-                verificationSource: this.verificationSource,
-                evidenceRef,
-                allowsAds: false,
-                allowsAnalytics: false,
-                provider: this.id
-            };
+            // A failed threshold says nothing about the exact age group.
+            return { status: 'rejected', reason: 'ADULT_THRESHOLD_NOT_MET', provider: this.id };
         }
         return {
             status: 'unavailable',
@@ -341,6 +349,16 @@ class AgeVerificationProviderService {
 
         this.registerProvider(playAdapter);
         this.registerProvider(ageKeyAdapter);
+    }
+
+    async issueChallenge(uid) {
+        const policy = await this.agePolicyService.getPolicy(uid);
+        if (policy.isAgeVerified || ['revoked', 'rejected'].includes(policy.verificationStatus)) {
+            throw new AgePolicyError('Account requires administrator review or is already verified.', {
+                statusCode: 409, errorCode: 'AGE_CHALLENGE_BLOCKED'
+            });
+        }
+        return this.providers.get('agekey_oidc').issueChallenge(uid);
     }
 
     registerProvider(adapter) {
@@ -395,9 +413,15 @@ class AgeVerificationProviderService {
         }
 
         const key = String(providerId || '').trim().toLowerCase();
+        const pending = {
+            verificationState: 'pending_review', fallbackRequired: false,
+            provider: 'manual_review', message: 'Review already pending. No further request needed.',
+            agePolicy: currentPolicy
+        };
         if (key === 'manual_review') {
+            if (currentPolicy.verificationStatus === 'pending_review') return pending;
             return {
-                verificationState: currentPolicy.verificationStatus === 'pending_review' ? 'pending_review' : 'unavailable',
+                verificationState: 'unavailable',
                 fallbackRequired: true,
                 provider: 'manual_review',
                 message: 'Submit a manual review request via /api/v1/age-policy/correction-request.',
@@ -415,6 +439,7 @@ class AgeVerificationProviderService {
 
         const result = await adapter.verify({ userId: uid, assertion, nonce });
         if (result.status === 'unavailable') {
+            if (currentPolicy.verificationStatus === 'pending_review') return pending;
             return {
                 verificationState: 'unavailable',
                 reason: result.reason,
@@ -433,6 +458,9 @@ class AgeVerificationProviderService {
             };
         }
 
+        if (result.status !== 'verified') {
+            return { verificationState: 'unavailable', provider: key, agePolicy: currentPolicy };
+        }
         // Only cryptographically/authoritatively verified results update `user_age_policies`
         const updated = await this.agePolicyService.setVerifiedEligibility({
             userId: uid,

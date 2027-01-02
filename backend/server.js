@@ -199,10 +199,12 @@ const aiReportService = new AiReportService({
 
 const agePolicyService = new AgePolicyService({
     mode: quotaFirestoreDb ? 'firestore' : (process.env.NODE_ENV === 'test' ? 'memory' : 'unavailable'),
+    adultPolicyMode: config.adultPolicyMode,
     firestoreDb: quotaFirestoreDb
 });
 
 const ageVerificationProviderService = new AgeVerificationProviderService({
+    ageKeyAdapter: require('./services/ageKeyUse').createAgeKeyUse(agePolicyService),
     agePolicyService
 });
 
@@ -400,6 +402,7 @@ app.get('/ready', (req, res) => {
         ssvConfigured: admobSsvService.isConfigured(),
         reviewerProConfigured: isReviewerAccessConfigured(),
         mixedAudienceMode: config.mixedAudienceMode,
+        adultPolicyMode: config.adultPolicyMode,
         eligibleTeenProviders: aiRouter.getProviderOrder('AGE_13_15'),
         eligibleAdultProviders: aiRouter.getProviderOrder('ADULT_18_PLUS'),
         reportStoreMode: aiReportService.mode,
@@ -614,10 +617,15 @@ async function handleGetQuota(req, res) {
         const effectiveBand = agePolicy.effectiveEligibilityBand;
         const entitlement = await resolveVerifiedEntitlement(proPurchaseToken, proProductId, req.user);
         const quota = await dailyQuotaService.getQuotaStatus({ userId: req.userId, tier: entitlement.tier });
-        const hasProvider = Boolean(config.liveAiEnabled) && effectiveBand === 'ADULT_18_PLUS' && aiRouter.hasEligibleProvider(effectiveBand);
+        const aiAgeAllowed = !agePolicy.storeUnavailable && (
+            effectiveBand === 'ADULT_18_PLUS' ||
+            agePolicy.aiAgeEligible === true
+        );
+        const aiProviderBand = aiAgeAllowed ? 'ADULT_18_PLUS' : effectiveBand;
+        const hasProvider = Boolean(config.liveAiEnabled) && aiAgeAllowed && aiRouter.hasEligibleProvider(aiProviderBand);
         const freeAdEligible = entitlement.isPro || Boolean(agePolicy.adAgeEligible);
         const aiEligible = Boolean(!agePolicy.storeUnavailable && hasProvider && freeAdEligible);
-        const activeProvider = aiRouter.getProviderOrder(effectiveBand)[0] || config.primaryProvider || 'gemini';
+        const activeProvider = aiRouter.getProviderOrder(aiProviderBand)[0] || config.primaryProvider || 'gemini';
         const capStatus = config.liveAiEnabled
             ? await providerRateScheduler.getStatus(activeProvider).catch(() => null)
             : null;
@@ -628,7 +636,7 @@ async function handleGetQuota(req, res) {
                 capStatus.usage.dayTokens + capStatus.usage.reservedTokens >= capStatus.limits.tpd
             )
         );
-        const ageDenial = effectiveBand !== 'ADULT_18_PLUS' || agePolicy.storeUnavailable
+        const ageDenial = !aiAgeAllowed || agePolicy.storeUnavailable
             ? classifyAgePolicyDenial(agePolicy)
             : null;
         const ageEligibilityReason = ageDenial ? ageDenial.reason : 'ok';
@@ -655,6 +663,8 @@ async function handleGetQuota(req, res) {
                 aiAccessReason,
                 ageEligibilityReason,
                 agePolicyStoreUnavailable: Boolean(agePolicy.storeUnavailable),
+                adultPolicyMode: agePolicy.adultPolicyMode || config.adultPolicyMode,
+                aiEligibilityBasis: agePolicy.aiEligibilityBasis || 'none',
                 declaredAgeBand: agePolicy.declaredAgeBand,
                 effectiveEligibilityBand: effectiveBand,
                 ageVerificationStatus: agePolicy.verificationStatus,
@@ -742,6 +752,21 @@ app.get('/api/v1/age-policy/providers',
     }
 );
 
+app.post('/api/v1/age-policy/challenge',
+    reportLimiter, verifyAppCheck, requireVerifiedFirebaseUser,
+    async (req, res) => {
+        res.set('Cache-Control', 'no-store');
+        try {
+            const challenge = await ageVerificationProviderService.issueChallenge(req.user.uid);
+            return res.json({ success: true, ...challenge });
+        } catch (err) {
+            return res.status(err.statusCode || 503).json({
+                success: false, errorCode: err.errorCode || 'AGE_PROVIDER_UNAVAILABLE'
+            });
+        }
+    }
+);
+
 app.post('/api/v1/age-policy/verify',
     reportLimiter,
     verifyAppCheck,
@@ -750,13 +775,13 @@ app.post('/api/v1/age-policy/verify',
         try {
             // Security: ignore any client-supplied ageBand, isVerified, email, or uid;
             // only accept provider id + verifiable assertion + single-use nonce.
-            const { provider, assertion, idToken, nonce, forceRevalidate } = req.body || {};
+            const { provider, assertion, idToken, nonce } = req.body || {};
             const outcome = await ageVerificationProviderService.verifyAndApply({
                 userId: req.user.uid,
                 providerId: provider,
                 assertion: assertion || idToken,
                 nonce,
-                forceRevalidate: forceRevalidate === true
+                forceRevalidate: false // Revalidation is controlled by the server.
             });
             const statusCode = outcome.verificationState === 'unavailable'
                 ? 503
@@ -834,8 +859,12 @@ app.post('/api/v1/ads/reward-intent',
         try {
             const { clientMessageId, message } = req.body || {};
             const agePolicy = await resolveServerAgeEligibility(req);
-            const ageBand = agePolicy.effectiveEligibilityBand;
-            if (agePolicy.storeUnavailable || ageBand !== 'ADULT_18_PLUS') {
+            const aiAgeAllowed = !agePolicy.storeUnavailable && (
+                agePolicy.effectiveEligibilityBand === 'ADULT_18_PLUS' ||
+                agePolicy.aiAgeEligible === true
+            );
+            const ageBand = aiAgeAllowed ? 'ADULT_18_PLUS' : agePolicy.effectiveEligibilityBand;
+            if (!aiAgeAllowed) {
                 const denial = classifyAgePolicyDenial(agePolicy);
                 return res.status(denial.statusCode).json({
                     success: false,
@@ -1065,8 +1094,12 @@ app.post('/api/ai/bible',
         }
         const { message, language, clientRequestId, rewardNonce, proPurchaseToken, proProductId } = req.body || {};
         const agePolicy = await resolveServerAgeEligibility(req);
-        const ageBand = agePolicy.effectiveEligibilityBand;
-        if (agePolicy.storeUnavailable || ageBand !== 'ADULT_18_PLUS') {
+        const aiAgeAllowed = !agePolicy.storeUnavailable && (
+            agePolicy.effectiveEligibilityBand === 'ADULT_18_PLUS' ||
+            agePolicy.aiAgeEligible === true
+        );
+        const ageBand = aiAgeAllowed ? 'ADULT_18_PLUS' : agePolicy.effectiveEligibilityBand;
+        if (!aiAgeAllowed) {
             const denial = classifyAgePolicyDenial(agePolicy);
             return res.status(denial.statusCode).json({
                 success: false,
@@ -1230,8 +1263,12 @@ app.post(['/api/v1/chat', '/api/ai/chat'],
         }
         const { conversationId, message, bibleContext, history, clientMessageId, language, proPurchaseToken, proProductId, rewardNonce } = req.body || {};
         const agePolicy = await resolveServerAgeEligibility(req);
-        const ageBand = agePolicy.effectiveEligibilityBand;
-        if (agePolicy.storeUnavailable || ageBand !== 'ADULT_18_PLUS') {
+        const aiAgeAllowed = !agePolicy.storeUnavailable && (
+            agePolicy.effectiveEligibilityBand === 'ADULT_18_PLUS' ||
+            agePolicy.aiAgeEligible === true
+        );
+        const ageBand = aiAgeAllowed ? 'ADULT_18_PLUS' : agePolicy.effectiveEligibilityBand;
+        if (!aiAgeAllowed) {
             const denial = classifyAgePolicyDenial(agePolicy);
             return res.status(denial.statusCode).json({
                 success: false,

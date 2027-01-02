@@ -86,6 +86,16 @@ const config = {
     // Defaults strictly to false (fail-closed) for staged local-first Google Play releases.
     liveAiEnabled: process.env.LIVE_AI_ENABLED === 'true',
 
+    // Adult-only AI access policy mode:
+    // - 'manual_review' (STRICT PRODUCTION DEFAULT): requires independent server-side verification.
+    // - 'store_gated_18_plus': for 18+ Play Store builds distributed with Restrict Minor Access
+    //   and neutral local DOB screening; keeps declared vs verified states strictly separate and
+    //   never auto-enables ads, analytics, or personalization.
+    // Any unknown value fails closed to 'manual_review'.
+    adultPolicyMode: (String(process.env.ADULT_POLICY_MODE || 'manual_review').trim().toLowerCase() === 'store_gated_18_plus')
+        ? 'store_gated_18_plus'
+        : 'manual_review',
+
     // Mixed-Audience & Per-Provider Enable/Disable Flags
     // When MIXED_AUDIENCE_MODE=true, Gemini Developer API is unconditionally disabled
     // across all routing, fallback, retry, and health-check paths (18+ ToS restriction).
@@ -261,6 +271,7 @@ function getDiagnostics() {
         requireAppCheck: config.requireAppCheck,
         requireAuth: config.requireAuth,
         mixedAudienceMode: config.mixedAudienceMode,
+        adultPolicyMode: config.adultPolicyMode,
         liveAiEnabled: config.liveAiEnabled,
         allowGemini: config.allowGemini,
         allowGroq: config.allowGroq,
