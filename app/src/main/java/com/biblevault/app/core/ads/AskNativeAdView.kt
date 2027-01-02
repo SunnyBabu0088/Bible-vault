@@ -68,15 +68,14 @@ fun AskNativeAdSection(
     }
 
     val isProUser by AdManager.isProUserFlow.collectAsState()
-    if (!isEligible || isProUser || AdManager.isProUser || !AdConfig.isNativeAdConfigured()) {
+    val freeUid by AdManager.freeAccount.collectAsState()
+    if (freeUid == null || !isEligible || isProUser || AdManager.isProUser || !AdConfig.isNativeAdConfigured()) {
         return
     }
 
     val context = LocalContext.current
     val canRequestAds by ConsentManager.canRequestAdsFlow.collectAsState()
-    val hasConsent = remember(canRequestAds) {
-        canRequestAds || ConsentManager.canRequestAds(context)
-    }
+    val hasConsent = canRequestAds && AdManager.mayShowAds()
     if (!hasConsent) {
         return
     }

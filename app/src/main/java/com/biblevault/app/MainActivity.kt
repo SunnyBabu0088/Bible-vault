@@ -1,6 +1,10 @@
 package com.biblevault.app
 
 import android.os.Bundle
+import com.biblevault.app.core.privacy.AgeBand
+import com.biblevault.app.core.privacy.AgeBandCalculator
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -42,7 +46,7 @@ class MainActivity : ComponentActivity() {
         // Apply conservative privacy/ad defaults until age band & consent are resolved
         com.biblevault.app.core.ads.AdManager.applyAgePolicy(
             this,
-            com.biblevault.app.core.privacy.AgePolicyState.currentBand
+            com.biblevault.app.core.privacy.AgePolicyState.currentPolicy
         )
         com.biblevault.app.core.privacy.AnalyticsConsentHelper.applyPolicy(
             this,
@@ -60,10 +64,16 @@ class MainActivity : ComponentActivity() {
             val themeMode by themeViewModel.themeMode.collectAsState()
             val colorTheme by themeViewModel.colorTheme.collectAsState()
             val ageBand by agePolicyViewModel.ageBand.collectAsState()
-            val shouldPromptAgeGate by agePolicyViewModel.shouldPromptAgeGate.collectAsState()
+            val ready by agePolicyViewModel.entryReady.collectAsState()
+            val declared by agePolicyViewModel.declaredBand.collectAsState()
+            val verified by agePolicyViewModel.verifiedBand.collectAsState()
 
-            androidx.compose.runtime.LaunchedEffect(ageBand) {
-                agePolicyViewModel.maybeRequestConsentForCurrentBand(this@MainActivity)
+            val freeUid by AdManager.freeAccount.collectAsState()
+            val status by agePolicyViewModel.verificationStatus.collectAsState()
+            androidx.compose.runtime.LaunchedEffect(ready, ageBand, status, freeUid) {
+                if (ready && freeUid != null) {
+                    agePolicyViewModel.maybeRequestConsentForCurrentBand(this@MainActivity)
+                }
             }
 
             val isSystemDark = isSystemInDarkTheme()
@@ -87,16 +97,71 @@ class MainActivity : ComponentActivity() {
                     themeMode = themeMode,
                     colorTheme = colorTheme
                 ) {
-                    BibleVaultApp()
-                    if (shouldPromptAgeGate) {
-                        com.biblevault.app.feature.privacy.NeutralAgeGateDialog(
-                            onSelectAgeBand = { band ->
-                                agePolicyViewModel.selectAgeBand(band, this@MainActivity)
-                            },
-                            onSkipForOfflineReading = {
-                                agePolicyViewModel.skipAgeGateForOffline()
-                            }
-                        )
+                    val adult = AgeBand.ADULT_18_PLUS
+                    val unknown = AgeBand.UNKNOWN
+                    when {
+                        !ready -> androidx.compose.material3.LinearProgressIndicator()
+                        (verified != null && verified != adult) ||
+                            (declared != unknown && declared != adult) -> {
+                            androidx.compose.material3.AlertDialog(
+                                onDismissRequest = { finish() },
+                                title = { androidx.compose.material3.Text("BibleNovaAI is for adults only") },
+                                text = { androidx.compose.material3.Text("You must be 18 or older. If your age record is incorrect, contact support for a correction.") },
+                                confirmButton = {
+                                    androidx.compose.material3.TextButton(onClick = { finish() }) {
+                                        androidx.compose.material3.Text("Exit")
+                                    }
+                                },
+                                dismissButton = {
+                                    androidx.compose.material3.TextButton(onClick = {
+                                        startActivity(android.content.Intent(android.content.Intent.ACTION_SENDTO,
+                                            android.net.Uri.parse("mailto:support@biblenovaai.website"))
+                                            .let { android.content.Intent.createChooser(it, "Request age correction") })
+                                    }) { androidx.compose.material3.Text("Contact support") }
+                                }
+                            )
+                        }
+                        declared == adult || verified == adult -> BibleVaultApp()
+                        else -> {
+                            var dob by remember { mutableStateOf("") }
+                            var error by remember { mutableStateOf<String?>(null) }
+                            androidx.compose.material3.AlertDialog(
+                                onDismissRequest = { finish() },
+                                title = { androidx.compose.material3.Text("Enter your date of birth") },
+                                text = {
+                                    androidx.compose.foundation.layout.Column {
+                                        androidx.compose.material3.Text("Only your age group is saved. Your birth date stays on this device.")
+                                        androidx.compose.material3.OutlinedTextField(
+                                            value = dob,
+                                            onValueChange = {
+                                                dob = AgeBandCalculator.formatInput(it)
+                                                error = null
+                                            },
+                                            singleLine = true,
+                                            label = { androidx.compose.material3.Text("DD/MM/YYYY") },
+                                            isError = error != null
+                                        )
+                                        error?.let { androidx.compose.material3.Text(it) }
+                                    }
+                                },
+                                confirmButton = {
+                                    androidx.compose.material3.TextButton(onClick = {
+                                        when (val parsed = AgeBandCalculator.parseAndClassify(dob)) {
+                                            is AgeBandCalculator.DobParseResult.Valid -> {
+                                                dob = ""
+                                                agePolicyViewModel.selectAgeBand(parsed.ageBand, this@MainActivity)
+                                            }
+                                            is AgeBandCalculator.DobParseResult.Invalid -> error = parsed.message
+                                        }
+                                    }) { androidx.compose.material3.Text("Continue") }
+                                },
+                                dismissButton = {
+                                    androidx.compose.material3.TextButton(onClick = { finish() }) {
+                                        androidx.compose.material3.Text("Exit")
+                                    }
+                                }
+                            )
+                        }
                     }
                 }
             }
@@ -104,7 +169,10 @@ class MainActivity : ComponentActivity() {
     }
 
     private val adAccountListener = com.google.firebase.auth.FirebaseAuth.AuthStateListener {
-        AdManager.closeAdGate()
+        if (AdManager.freeAccount.value != it.currentUser?.uid || it.currentUser == null) {
+            AdManager.closeAdGate()
+            if (it.currentUser != null) billingManager.queryPurchases()
+        }
     }
 
     override fun onDestroy() {

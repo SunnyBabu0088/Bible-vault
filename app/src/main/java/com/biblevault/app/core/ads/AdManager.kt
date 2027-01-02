@@ -81,11 +81,42 @@ object AdManager {
      * Immediately closes the ad gate and destroys all cached ads (used on Pro purchase,
      * reviewer entitlement, billing uncertainty, consent withdrawal, logout, or account switch).
      */
+    @Synchronized
     fun closeAdGate() {
+        billingEpoch++
+        _freeAccount.value = null
+        invalidateAdCache()
+    }
+
+    private val _freeAccount = MutableStateFlow<String?>(null)
+    val freeAccount = _freeAccount.asStateFlow()
+    private var billingEpoch = 0L
+    private val cacheEpoch = java.util.concurrent.atomic.AtomicLong()
+
+    @Synchronized
+    fun beginPlanCheck(): Long = ++billingEpoch
+
+    @Synchronized
+    fun confirmFree(uid: String, ticket: Long) {
+        if (billingEpoch == ticket && !isProUser && uid == signedInUid()) {
+            _freeAccount.value = uid
+        }
+    }
+
+    private fun signedInUid() = runCatching {
+        com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.uid
+    }.getOrNull()
+
+    fun invalidateAdCache() {
+        cacheEpoch.incrementAndGet()
         runOnMainThread { clearAdsForProUser() }
     }
 
-    fun mayShowAds(): Boolean = !isProUser && AgePolicyState.currentPolicy.allowAdsAtAll
+    fun mayShowAds(): Boolean {
+        val uid = _freeAccount.value ?: return false
+        return !isProUser && ConsentManager.canRequestAdsFlow.value &&
+            AgePolicyState.currentPolicy.allowAdsAtAll && uid == signedInUid()
+    }
 
     /**
      * Builds an AdRequest honoring non-personalized mode (`npa=1`) whenever personalization is disallowed.
@@ -260,6 +291,7 @@ object AdManager {
      * or account switch so inappropriate cached ads can never be reused).
      */
     fun clearCachedAdsForPolicyChange() {
+        cacheEpoch.incrementAndGet()
         interstitialAd = null
         isLoadingInterstitial.set(false)
         rewardedAd = null
@@ -295,7 +327,7 @@ object AdManager {
         runOnMainThread {
             try {
                 logI("[AdMob Init] Initializing Google Mobile Ads SDK. (isTestMode=${AdConfig.isTestMode()}, ageBand=${policy.ageBand}, AppID=${AdConfig.appId})")
-                applyAgePolicy(appContext, policy.ageBand)
+                applyAgePolicy(appContext, AgePolicyState.currentPolicy)
 
                 if (AdConfig.isTestMode() && AdConfig.isSsvTestBuild()) {
                     if (AdConfig.isSsvTestDeviceConfirmed()) {
@@ -356,7 +388,7 @@ object AdManager {
      */
     fun preloadInterstitial(context: Context) {
         val appContext = context.applicationContext
-        if (isProUser) return
+        if (!mayShowAds()) return
         if (!ConsentManager.canRequestAds(appContext)) return
         if (!isSdkReady.get()) {
             initialize(appContext)
@@ -377,7 +409,12 @@ object AdManager {
             return
         }
 
+        val epoch = cacheEpoch.get()
         runOnMainThread {
+            if (epoch != cacheEpoch.get() || !mayShowAds()) {
+                isLoadingInterstitial.set(false)
+                return@runOnMainThread
+            }
             logI("[AdMob Preload Attempt] Requesting interstitial ad with Unit ID: '$unitId' (isTestMode=${AdConfig.isTestMode()})")
 
             val adRequest = buildAdRequest()
@@ -390,7 +427,7 @@ object AdManager {
                     override fun onAdLoaded(ad: InterstitialAd) {
                         val responseId = ad.responseInfo.responseId ?: "none"
                         logI("[AdMob Loaded] Interstitial ad loaded successfully. Response ID: $responseId")
-                        if (!mayShowAds()) {
+                        if (epoch != cacheEpoch.get() || !mayShowAds()) {
                             interstitialAd = null
                             isLoadingInterstitial.set(false)
                             return
@@ -497,7 +534,13 @@ object AdManager {
             return
         }
 
+        val epoch = cacheEpoch.get()
         runOnMainThread {
+            if (epoch != cacheEpoch.get() || !mayShowAds()) {
+                isShowingInterstitial.set(false)
+                onCompleted()
+                return@runOnMainThread
+            }
             if (activity.isFinishing || activity.isDestroyed) {
                 isShowingInterstitial.set(false)
                 onCompleted()
@@ -557,7 +600,7 @@ object AdManager {
      */
     fun loadNativeAdIfNeeded(context: Context) {
         val appContext = context.applicationContext
-        if (isProUser || !AgePolicyState.currentPolicy.allowAdsAtAll) {
+        if (!mayShowAds()) {
             clearCachedAdsForPolicyChange()
             return
         }
@@ -596,12 +639,18 @@ object AdManager {
         _nativeAdFailed.value = false
 
         val unitId = AdConfig.nativeAdUnitId
+        val epoch = cacheEpoch.get()
         runOnMainThread {
+            if (epoch != cacheEpoch.get() || !mayShowAds()) {
+                isLoadingNativeAd.set(false)
+                _isNativeAdLoading.value = false
+                return@runOnMainThread
+            }
             try {
                 logI("[AdMob Native Attempt] Loading NativeAd with Unit ID: '$unitId' (isTestMode=${AdConfig.isTestMode()})")
                 val adLoader = AdLoader.Builder(appContext, unitId)
                     .forNativeAd { loadedAd ->
-                        if (isProUser) {
+                        if (epoch != cacheEpoch.get() || !mayShowAds()) {
                             loadedAd.destroy()
                             isLoadingNativeAd.set(false)
                             _isNativeAdLoading.value = false
@@ -685,7 +734,7 @@ object AdManager {
      */
     fun preloadRewardedAd(context: Context) {
         val appContext = context.applicationContext
-        if (isProUser || !AgePolicyState.currentPolicy.allowAdsAtAll || !AdConfig.isRewardedAdConfigured()) {
+        if (!mayShowAds() || !AdConfig.isRewardedAdConfigured()) {
             if (AdConfig.isSsvTestBuild() && !AdConfig.isSsvTestDeviceConfirmed()) {
                 logW("[AdMob SSV Test Mode BLOCKED] Preload blocked until a valid 32-hex SDK test-device ID is configured.")
             }
@@ -710,7 +759,13 @@ object AdManager {
 
         _isRewardedAdLoading.value = true
         val unitId = AdConfig.rewardedAdUnitId
+        val epoch = cacheEpoch.get()
         runOnMainThread {
+            if (epoch != cacheEpoch.get() || !mayShowAds()) {
+                isLoadingRewarded.set(false)
+                _isRewardedAdLoading.value = false
+                return@runOnMainThread
+            }
             try {
                 logI("[AdMob Rewarded Attempt] Loading RewardedAd with Unit ID: '$unitId' (isTestMode=${AdConfig.isTestMode()})")
                 RewardedAd.load(
@@ -719,7 +774,7 @@ object AdManager {
                     buildAdRequest(),
                     object : RewardedAdLoadCallback() {
                         override fun onAdLoaded(ad: RewardedAd) {
-                            if (isProUser) {
+                            if (epoch != cacheEpoch.get() || !mayShowAds()) {
                                 rewardedAd = null
                                 _isRewardedAdReady.value = false
                                 _isRewardedAdLoading.value = false
@@ -768,11 +823,7 @@ object AdManager {
         ssvUserId: String? = null,
         ssvCustomData: String? = null
     ) {
-        if (isProUser) {
-            onRewardEarned()
-            return
-        }
-        if (!AgePolicyState.currentPolicy.allowAdsAtAll) {
+        if (!mayShowAds()) {
             onAdUnavailable()
             return
         }
@@ -814,7 +865,14 @@ object AdManager {
             initialize(appContext)
         }
         _isRewardedAdLoading.value = true
+        val epoch = cacheEpoch.get()
         runOnMainThread {
+            if (epoch != cacheEpoch.get() || !mayShowAds()) {
+                isShowingRewarded.set(false)
+                _isRewardedAdLoading.value = false
+                onAdUnavailable()
+                return@runOnMainThread
+            }
             try {
                 RewardedAd.load(
                     appContext,
@@ -823,9 +881,9 @@ object AdManager {
                     object : RewardedAdLoadCallback() {
                         override fun onAdLoaded(loadedAd: RewardedAd) {
                             _isRewardedAdLoading.value = false
-                            if (isProUser) {
+                            if (epoch != cacheEpoch.get() || !mayShowAds()) {
                                 isShowingRewarded.set(false)
-                                onRewardEarned()
+                                onAdUnavailable()
                                 return
                             }
                             if (activity.isFinishing || activity.isDestroyed) {
@@ -879,7 +937,14 @@ object AdManager {
         rewardedAd = null
         _isRewardedAdReady.value = false
 
+        val epoch = cacheEpoch.get()
         runOnMainThread {
+            if (epoch != cacheEpoch.get() || !mayShowAds()) {
+                isShowingRewarded.set(false)
+                _isRewardedAdLoading.value = false
+                onAdUnavailable()
+                return@runOnMainThread
+            }
             try {
                 if (!ssvUserId.isNullOrBlank() || !ssvCustomData.isNullOrBlank()) {
                     val ssvBuilder = ServerSideVerificationOptions.Builder()
@@ -921,6 +986,11 @@ object AdManager {
                     }
                 }
 
+                if (epoch != cacheEpoch.get() || !mayShowAds()) {
+                    isShowingRewarded.set(false)
+                    onAdUnavailable()
+                    return@runOnMainThread
+                }
                 ad.show(activity) { _ ->
                     // Record reward atomically; Wait until dismissal to fire unlock or dispatch once cleanly
                     if (rewardGranted.compareAndSet(false, true)) {
@@ -941,6 +1011,7 @@ object AdManager {
     fun getCompletedResponsesCount(): Int = completedResponsesCount
 
     fun resetForTesting() {
+        closeAdGate()
         completedResponsesCount = 0
         interstitialAd = null
         rewardedAd = null

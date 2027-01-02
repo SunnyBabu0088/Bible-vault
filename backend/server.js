@@ -407,6 +407,7 @@ app.get('/ready', (req, res) => {
         reviewerProConfigured: isReviewerAccessConfigured(),
         mixedAudienceMode: config.mixedAudienceMode,
         adultPolicyMode: config.adultPolicyMode,
+        closedAdultTestEnabled: process.env.CLOSED_ADULT_TEST === "true",
         eligibleTeenProviders: aiRouter.getProviderOrder('AGE_13_15'),
         eligibleAdultProviders: aiRouter.getProviderOrder('ADULT_18_PLUS'),
         reportStoreMode: aiReportService.mode,
@@ -628,7 +629,8 @@ async function handleGetQuota(req, res) {
         const aiProviderBand = aiAgeAllowed ? 'ADULT_18_PLUS' : effectiveBand;
         const hasProvider = Boolean(config.liveAiEnabled) && aiAgeAllowed && aiRouter.hasEligibleProvider(aiProviderBand);
         const freeAdEligible = entitlement.isPro || Boolean(agePolicy.adAgeEligible);
-        const aiEligible = Boolean(!agePolicy.storeUnavailable && hasProvider && freeAdEligible);
+        const rewardReady = entitlement.isPro || admobSsvService.isConfigured();
+        const aiEligible = Boolean(!agePolicy.storeUnavailable && hasProvider && freeAdEligible && rewardReady);
         const activeProvider = aiRouter.getProviderOrder(aiProviderBand)[0] || config.primaryProvider || 'gemini';
         const capStatus = config.liveAiEnabled
             ? await providerRateScheduler.getStatus(activeProvider).catch(() => null)
@@ -650,6 +652,7 @@ async function handleGetQuota(req, res) {
                     ageDenial ? ageDenial.reason :
                         !hasProvider ? 'provider_unavailable' :
                             (!entitlement.isPro && !agePolicy.adAgeEligible) ? 'ad_consent_required' :
+                                !rewardReady ? 'ssv_unavailable' :
                                 capBlocked ? 'capacity_exhausted' :
                                     entitlement.isPro ? 'pro_ad_free' : 'ok';
         const [localAnswersQuota, storiesQuota] = await Promise.all([

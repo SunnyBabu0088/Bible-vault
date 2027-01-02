@@ -110,6 +110,7 @@ class BillingManager @Inject constructor(
                             entitlementManager.clearReviewerAccessIfActive()
                         }
                         if (shouldVerify) {
+                            AdManager.closeAdGate()
                             pendingVerificationAfterSignIn = false
                             queryPurchases()
                             // Refresh server-enforced entitlement (including UID-bound Google Play reviewer access)
@@ -124,6 +125,7 @@ class BillingManager @Inject constructor(
                         }
                     }
                     is AuthState.SignedOut -> {
+                        AdManager.closeAdGate()
                         lastAuthenticatedUid = null
                         // Clear runtime Pro access without marking persisted subscription as REVOKED
                         entitlementManager.clearForSignedOutSession()
@@ -151,7 +153,10 @@ class BillingManager @Inject constructor(
 
     // Null means unknown. A successful query with no active Pro subscription returns an empty map.
     suspend fun livePlan(): Map<String, String>? {
-        if (!billingClient.isReady) return null
+        if (!billingClient.isReady) {
+            AdManager.closeAdGate()
+            return null
+        }
         val answer = CompletableDeferred<Map<String, String>?>()
         val params = QueryPurchasesParams.newBuilder()
             .setProductType(BillingClient.ProductType.SUBS)
@@ -159,6 +164,9 @@ class BillingManager @Inject constructor(
         billingClient.queryPurchasesAsync(params) { result, purchases ->
             val plan = purchases.firstOrNull { p ->
                 p.products.any { it in BillingConstants.ALL_SUPPORTED_PRODUCT_IDS }
+            }
+            if (result.responseCode != BillingClient.BillingResponseCode.OK || plan != null) {
+                AdManager.closeAdGate()
             }
             answer.complete(
                 when {
@@ -192,11 +200,13 @@ class BillingManager @Inject constructor(
             queryProductDetails()
             queryPurchases()
         } else {
+            AdManager.closeAdGate()
             Log.w(TAG, "Google Play Billing setup failed: ${billingResult.debugMessage} (code=${billingResult.responseCode})")
         }
     }
 
     override fun onBillingServiceDisconnected() {
+        AdManager.closeAdGate()
         _isConnecting.value = false
         Log.w(TAG, "Billing service disconnected. Will reconnect on next request.")
     }
@@ -512,7 +522,10 @@ class BillingManager @Inject constructor(
      * Never relies solely on local preferences.
      */
     fun queryPurchases() {
+        val uid = authRepository.currentUser?.uid
+        val ticket = AdManager.beginPlanCheck()
         if (!billingClient.isReady) {
+            AdManager.closeAdGate()
             startConnection()
             return
         }
@@ -570,6 +583,23 @@ class BillingManager @Inject constructor(
                         }
                         val revokedState = entitlementManager.revokeOrReset(targetStatus)
                         persistEntitlementState(revokedState)
+                        // Only open after both Play and the server agree on Free.
+                        if (uid != null && uid == authRepository.currentUser?.uid &&
+                            AdManager.freeAccount.value != uid) {
+                            try {
+                                val reply = apiService.fetchDailyQuota(com.biblevault.app.data.remote.AiQuotaRequestDto())
+                                val quota = reply.body()?.quota
+                                if (reply.isSuccessful && reply.body()?.success == true && quota != null && quota.tier == "FREE" &&
+                                    quota.entitlementSource == "NONE" && !quota.isReviewerAccess &&
+                                    !quota.agePolicyStoreUnavailable && uid == authRepository.currentUser?.uid) {
+                                    AdManager.confirmFree(uid, ticket)
+                                }
+                            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                                throw cancelled
+                            } catch (_: Exception) {
+                                Log.w(TAG, "Free plan could not be confirmed. Ads remain off.")
+                            }
+                        }
                     }
                 }
             } else {

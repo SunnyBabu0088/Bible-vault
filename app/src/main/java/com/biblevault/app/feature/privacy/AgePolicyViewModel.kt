@@ -68,6 +68,9 @@ class AgePolicyViewModel @Inject constructor(
     val verifiedBand: StateFlow<AgeBand?> = AgePolicyState.verifiedBand
     val verificationStatus: StateFlow<AgeVerificationStatus> = AgePolicyState.verificationStatus
 
+    private val _entryReady = MutableStateFlow(false)
+    val entryReady = _entryReady.asStateFlow()
+
     private val _shouldPromptAgeGate = MutableStateFlow(false)
     val shouldPromptAgeGate: StateFlow<Boolean> = _shouldPromptAgeGate.asStateFlow()
 
@@ -113,6 +116,7 @@ class AgePolicyViewModel @Inject constructor(
                     is AuthState.Authenticated -> {
                         val uid = state.user.uid
                         if (activeAccountKey != uid) {
+                            _entryReady.value = false
                             activeAccountKey = uid
                             _syncMessage.value = null
                             ageKeySession.clear()
@@ -130,10 +134,15 @@ class AgePolicyViewModel @Inject constructor(
                             _shouldPromptAgeGate.value = false
 
                             // Synchronize authoritative verified age status from backend for this UID.
-                            syncPolicyFromServer(uid, allowFirstTimePrompt = !gateCompleted && stored == AgeBand.UNKNOWN)
+                            try {
+                                syncPolicyFromServer(uid, allowFirstTimePrompt = !gateCompleted && stored == AgeBand.UNKNOWN)
+                            } finally {
+                                if (authRepository.currentUser?.uid == uid) _entryReady.value = true
+                            }
                         }
                     }
                     is AuthState.SignedOut -> {
+                        _entryReady.value = false
                         activeAccountKey = null
                         _syncMessage.value = null
                         _syncStatus.value = AgeSyncStatus.IDLE
@@ -145,6 +154,7 @@ class AgePolicyViewModel @Inject constructor(
                         AgePolicyState.resetToUnknown()
                         val storedGuest = AgeBand.fromStored(preferencesRepository.ageBandForAccount(null).first())
                         AgePolicyState.updateLocalDeclaration(storedGuest)
+                        _entryReady.value = true
                         applyCurrentPolicyRuntime()
                         _shouldPromptAgeGate.value = false
                     }

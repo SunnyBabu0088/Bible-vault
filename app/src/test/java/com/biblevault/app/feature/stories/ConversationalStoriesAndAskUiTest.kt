@@ -53,8 +53,10 @@ class ConversationalStoriesAndAskUiTest {
     fun mainActivityShowsFirstTimeDobDialogAndPreservesSilentSync() {
         val mainActivity = resolveProjectFile("app/src/main/java/com/biblevault/app/MainActivity.kt")
             .readText(Charsets.UTF_8)
-        assertTrue("Neutral DOB dialog must be wired to shouldPromptAgeGate", mainActivity.contains("NeutralAgeGateDialog"))
-        assertTrue("MainActivity must observe shouldPromptAgeGate for first-time signed-in users", mainActivity.contains("if (shouldPromptAgeGate)"))
+        assertTrue("MainActivity must wait for entryReady before composing navigation", mainActivity.contains("entryReady"))
+        assertTrue("MainActivity must require adult band before composing BibleVaultApp", mainActivity.contains("declared == adult || verified == adult -> BibleVaultApp()"))
+        assertTrue("MainActivity must validate DOB locally using AgeBandCalculator", mainActivity.contains("AgeBandCalculator.parseAndClassify(dob)"))
+        assertTrue("Blocked users must have support contact email", mainActivity.contains("mailto:support@biblenovaai.website"))
         assertTrue("Silent backend age sync ViewModel must stay initialized", mainActivity.contains("AgePolicyViewModel"))
 
         val vm = resolveProjectFile("app/src/main/java/com/biblevault/app/feature/privacy/AgePolicyViewModel.kt")

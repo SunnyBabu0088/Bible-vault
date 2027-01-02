@@ -143,7 +143,8 @@ function computeEligibilityFlags(record, options = {}) {
         adultPolicyMode === 'store_gated_18_plus' &&
         !hasConflictingAgeRecord &&
         declared === 'ADULT_18_PLUS' &&
-        !['revoked', 'rejected'].includes(status) &&
+        record?.verificationStatus === 'unverified' &&
+        record?.verifiedAgeBand == null &&
         record?.requiresMandatoryVerification !== true;
 
     const aiEligibilityBasis = isVerifiedAdult

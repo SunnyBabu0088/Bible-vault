@@ -49,7 +49,7 @@ object ConsentManager {
         if (!policy.allowAdsAtAll) {
             _canRequestAdsFlow.value = false
             _isPrivacyOptionsRequired.value = false
-            AdManager.closeAdGate()
+            AdManager.invalidateAdCache()
             finished(false)
             return
         }
@@ -57,7 +57,7 @@ object ConsentManager {
         val callbackInvoked = AtomicBoolean(false)
         fun complete() {
             val allowed = policy.allowAdsAtAll && consentInformation.canRequestAds()
-            if (!allowed) AdManager.closeAdGate()
+            if (!allowed) AdManager.invalidateAdCache()
             _canRequestAdsFlow.value = allowed
             updatePrivacyOptionsStatus(consentInformation)
             if (callbackInvoked.compareAndSet(false, true)) finished(allowed)
@@ -110,7 +110,7 @@ object ConsentManager {
 
         fun notifyIfAllowed() {
             val allowed = policy.allowAdsAtAll && consentInformation.canRequestAds()
-            if (!allowed) AdManager.closeAdGate()
+            if (!allowed) AdManager.invalidateAdCache()
             _canRequestAdsFlow.value = allowed
             updatePrivacyOptionsStatus(consentInformation)
             if (allowed && callbackInvoked.compareAndSet(false, true)) {
@@ -166,7 +166,7 @@ object ConsentManager {
                 Log.w(TAG, "Privacy options form error: ${formError.errorCode}: ${formError.message}")
             }
             val allowed = consentInformation.canRequestAds()
-            if (!allowed) AdManager.closeAdGate()
+            if (!allowed) AdManager.invalidateAdCache()
             _canRequestAdsFlow.value = allowed
             updatePrivacyOptionsStatus(consentInformation)
             if (allowed) {
@@ -189,7 +189,7 @@ object ConsentManager {
         }
         return try {
             val allowed = UserMessagingPlatform.getConsentInformation(context.applicationContext).canRequestAds()
-            if (!allowed) AdManager.closeAdGate()
+            if (!allowed) AdManager.invalidateAdCache()
             _canRequestAdsFlow.value = allowed
             allowed
         } catch (_: Throwable) {
