@@ -77,6 +77,12 @@ class AgeKeySessionIntegrationTest {
         assertFalse(callbackSrc.contains("Log."))
 
         val manifestSrc = resolveProjectFile("app/src/main/AndroidManifest.xml").readText()
+            .replace(Regex("<!--.*?-->", RegexOption.DOT_MATCHES_ALL), "")
+        val callbackXml = manifestSrc.substringAfter(".age.AgeKeyCallbackActivity", "").substringBefore("</activity>")
+        assertTrue(callbackXml.contains("<intent-filter android:autoVerify="))
+        assertTrue(callbackXml.contains("android.intent.category.BROWSABLE"))
+        assertTrue(callbackXml.contains("android.intent.action.VIEW"))
+        assertTrue(callbackXml.contains("/agekey/callback"))
         assertTrue(manifestSrc.contains("AgeKeyCallbackActivity"))
         assertTrue(manifestSrc.contains("android:noHistory=\"true\""))
         assertTrue(manifestSrc.contains("android:excludeFromRecents=\"true\""))
