@@ -39,15 +39,32 @@ class MainActivity : ComponentActivity() {
             }
         }
 
-        // Initialize Google Mobile Ads and privacy consent
-        ConsentManager.requestConsent(this) {
-            AdManager.initialize(this)
+        // Apply conservative privacy/ad defaults until age band & consent are resolved
+        com.biblevault.app.core.ads.AdManager.applyAgePolicy(
+            this,
+            com.biblevault.app.core.privacy.AgePolicyState.currentBand
+        )
+        com.biblevault.app.core.privacy.AnalyticsConsentHelper.applyPolicy(
+            this,
+            com.biblevault.app.core.privacy.AgePolicyState.currentPolicy
+        )
+        runCatching {
+            if (com.google.firebase.FirebaseApp.getApps(this).isNotEmpty()) {
+                com.google.firebase.auth.FirebaseAuth.getInstance().addAuthStateListener(adAccountListener)
+            }
         }
 
         setContent {
             val themeViewModel: ThemeViewModel = hiltViewModel()
+            val agePolicyViewModel: com.biblevault.app.feature.privacy.AgePolicyViewModel = hiltViewModel()
             val themeMode by themeViewModel.themeMode.collectAsState()
             val colorTheme by themeViewModel.colorTheme.collectAsState()
+            val ageBand by agePolicyViewModel.ageBand.collectAsState()
+            val shouldPromptAgeGate by agePolicyViewModel.shouldPromptAgeGate.collectAsState()
+
+            androidx.compose.runtime.LaunchedEffect(ageBand) {
+                agePolicyViewModel.maybeRequestConsentForCurrentBand(this@MainActivity)
+            }
 
             val isSystemDark = isSystemInDarkTheme()
             val isDark = when (themeMode) {
@@ -71,9 +88,32 @@ class MainActivity : ComponentActivity() {
                     colorTheme = colorTheme
                 ) {
                     BibleVaultApp()
+                    if (shouldPromptAgeGate) {
+                        com.biblevault.app.feature.privacy.NeutralAgeGateDialog(
+                            onSelectAgeBand = { band ->
+                                agePolicyViewModel.selectAgeBand(band, this@MainActivity)
+                            },
+                            onSkipForOfflineReading = {
+                                agePolicyViewModel.skipAgeGateForOffline()
+                            }
+                        )
+                    }
                 }
             }
         }
+    }
+
+    private val adAccountListener = com.google.firebase.auth.FirebaseAuth.AuthStateListener {
+        AdManager.closeAdGate()
+    }
+
+    override fun onDestroy() {
+        runCatching {
+            if (com.google.firebase.FirebaseApp.getApps(this).isNotEmpty()) {
+                com.google.firebase.auth.FirebaseAuth.getInstance().removeAuthStateListener(adAccountListener)
+            }
+        }
+        super.onDestroy()
     }
 
     override fun onResume() {

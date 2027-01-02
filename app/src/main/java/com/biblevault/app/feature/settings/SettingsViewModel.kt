@@ -4,7 +4,7 @@ import android.content.ContentResolver
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.biblevault.app.core.billing.BillingManager
+import com.biblevault.app.core.billing.SubscriptionEntitlementManager
 import com.biblevault.app.data.repository.UserDataRepository
 import com.biblevault.app.domain.model.BackupExportResult
 import com.biblevault.app.domain.model.BackupRestoreResult
@@ -33,7 +33,7 @@ sealed interface BackupState {
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
     private val userDataRepository: UserDataRepository,
-    private val billingManager: BillingManager
+    private val entitlementManager: SubscriptionEntitlementManager
 ) : ViewModel() {
 
     private val _deletionState = MutableStateFlow<DeletionState>(DeletionState.Idle)
@@ -43,7 +43,7 @@ class SettingsViewModel @Inject constructor(
     val backupState: StateFlow<BackupState> = _backupState.asStateFlow()
 
     fun exportBackup(contentResolver: ContentResolver, uri: Uri) {
-        if (!billingManager.isProActive.value) {
+        if (!entitlementManager.canUseManualBackup()) {
             _backupState.value = BackupState.Error("Subscribe to BibleNova AI Pro to unlock Manual Backup & Restore.")
             return
         }
@@ -59,7 +59,7 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun restoreBackup(contentResolver: ContentResolver, uri: Uri) {
-        if (!billingManager.isProActive.value) {
+        if (!entitlementManager.canUseManualBackup()) {
             _backupState.value = BackupState.Error("Subscribe to BibleNova AI Pro to unlock Manual Backup & Restore.")
             return
         }

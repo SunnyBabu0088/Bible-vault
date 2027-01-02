@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import com.biblevault.app.core.billing.BillingConstants
 import com.biblevault.app.core.billing.BillingEvent
 import com.biblevault.app.core.billing.BillingManager
+import com.biblevault.app.core.billing.EntitlementState
 import com.biblevault.app.core.billing.SubscriptionPlan
 import com.biblevault.app.data.preferences.UserPreferencesRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -32,6 +33,7 @@ class BillingViewModel @Inject constructor(
     private val _selectedPlanId = MutableStateFlow(BillingConstants.PRODUCT_ID_12_MONTHS)
     val selectedPlanId: StateFlow<String> = _selectedPlanId.asStateFlow()
 
+    val entitlementState: StateFlow<EntitlementState> = billingManager.entitlementState
     val isProUser: StateFlow<Boolean> = billingManager.isProActive
 
     val activeSubProductId: StateFlow<String?> = preferencesRepository.activeSubProductId.stateIn(

@@ -374,7 +374,9 @@ fun VerseReader(
         val currentBookId = book?.id ?: chapter?.bookId ?: verses.firstOrNull()?.bookId ?: parallelVerses.firstOrNull()?.bookId ?: "GEN"
         val currentBookName = book?.englishName ?: "Genesis"
         val isChapterOne = (chapter?.number ?: verses.firstOrNull()?.chapterNumber ?: parallelVerses.firstOrNull()?.chapterNumber ?: 1) == 1
-        val isScrolledAway = listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 24
+        val isScrolledAway by remember {
+            derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 24 }
+        }
         val isMetadataVisible = isChapterOne && !isScrolledAway
 
         Column(

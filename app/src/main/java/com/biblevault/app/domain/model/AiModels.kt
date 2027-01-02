@@ -4,7 +4,8 @@ data class AiConversation(
     val id: String,
     val title: String,
     val createdAt: Long,
-    val updatedAt: Long
+    val updatedAt: Long,
+    val ownerUid: String = ""
 )
 
 data class AiMessage(
@@ -13,7 +14,8 @@ data class AiMessage(
     val role: String,
     val content: String,
     val references: List<BibleReference>,
-    val createdAt: Long
+    val createdAt: Long,
+    val source: String = "AI_GENERATED"
 )
 
 data class BibleReference(

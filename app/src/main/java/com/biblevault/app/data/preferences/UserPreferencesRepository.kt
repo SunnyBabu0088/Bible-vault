@@ -14,6 +14,13 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 
+data class PersistedEntitlementSnapshot(
+    val statusName: String = "FREE",
+    val productId: String? = null,
+    val expiryTimeMillis: Long? = null,
+    val tokenHash: String? = null
+)
+
 class UserPreferencesRepository @Inject constructor(
     private val dataStore: DataStore<Preferences>
 ) {
@@ -31,6 +38,56 @@ class UserPreferencesRepository @Inject constructor(
 
     private val IS_PRO_USER = booleanPreferencesKey("is_pro_user")
     private val ACTIVE_SUB_PRODUCT_ID = stringPreferencesKey("active_sub_product_id")
+    private val ENTITLEMENT_STATUS = stringPreferencesKey("entitlement_status")
+    private val ENTITLEMENT_EXPIRY_MILLIS = longPreferencesKey("entitlement_expiry_millis")
+    private val ENTITLEMENT_TOKEN_HASH = stringPreferencesKey("entitlement_token_hash")
+
+    private fun ageBandKey(uid: String?): Preferences.Key<String> {
+        val scoped = uid?.trim()?.takeIf { it.isNotBlank() } ?: "guest"
+        return stringPreferencesKey("age_band_$scoped")
+    }
+
+    private fun ageGateCompletedKey(uid: String?): Preferences.Key<Boolean> {
+        val scoped = uid?.trim()?.takeIf { it.isNotBlank() } ?: "guest"
+        return booleanPreferencesKey("age_gate_completed_$scoped")
+    }
+
+    fun ageBandForAccount(uid: String?): Flow<String> {
+        val key = ageBandKey(uid)
+        return dataStore.data.map { preferences ->
+            preferences[key] ?: "UNKNOWN"
+        }
+    }
+
+    fun ageGateCompletedForAccount(uid: String?): Flow<Boolean> {
+        val key = ageGateCompletedKey(uid)
+        return dataStore.data.map { preferences ->
+            preferences[key] ?: false
+        }
+    }
+
+    suspend fun setAgeGateCompletedForAccount(uid: String?, completed: Boolean) {
+        val key = ageGateCompletedKey(uid)
+        dataStore.edit { preferences ->
+            preferences[key] = completed
+        }
+    }
+
+    suspend fun saveAgeBandForAccount(uid: String?, bandName: String) {
+        val key = ageBandKey(uid)
+        dataStore.edit { preferences ->
+            preferences[key] = bandName
+        }
+    }
+
+    suspend fun clearAgeBandForAccount(uid: String?) {
+        val bandKey = ageBandKey(uid)
+        val doneKey = ageGateCompletedKey(uid)
+        dataStore.edit { preferences ->
+            preferences.remove(bandKey)
+            preferences.remove(doneKey)
+        }
+    }
 
     val isProUser: Flow<Boolean> = dataStore.data.map { preferences ->
         preferences[IS_PRO_USER] ?: false
@@ -40,13 +97,39 @@ class UserPreferencesRepository @Inject constructor(
         preferences[ACTIVE_SUB_PRODUCT_ID]
     }
 
-    suspend fun setProSubscription(isPro: Boolean, productId: String? = null) {
+    val entitlementSnapshot: Flow<PersistedEntitlementSnapshot> = dataStore.data.map { preferences ->
+        PersistedEntitlementSnapshot(
+            statusName = preferences[ENTITLEMENT_STATUS] ?: "FREE",
+            productId = preferences[ACTIVE_SUB_PRODUCT_ID],
+            expiryTimeMillis = preferences[ENTITLEMENT_EXPIRY_MILLIS],
+            tokenHash = preferences[ENTITLEMENT_TOKEN_HASH]
+        )
+    }
+
+    suspend fun setProSubscription(
+        isPro: Boolean,
+        productId: String? = null,
+        statusName: String? = null,
+        expiryTimeMillis: Long? = null,
+        tokenHash: String? = null
+    ) {
         dataStore.edit { preferences ->
             preferences[IS_PRO_USER] = isPro
             if (productId != null) {
                 preferences[ACTIVE_SUB_PRODUCT_ID] = productId
             } else {
                 preferences.remove(ACTIVE_SUB_PRODUCT_ID)
+            }
+            if (statusName != null) {
+                preferences[ENTITLEMENT_STATUS] = statusName
+            }
+            if (expiryTimeMillis != null) {
+                preferences[ENTITLEMENT_EXPIRY_MILLIS] = expiryTimeMillis
+            }
+            if (tokenHash != null) {
+                preferences[ENTITLEMENT_TOKEN_HASH] = tokenHash
+            } else if (statusName == "FREE") {
+                preferences.remove(ENTITLEMENT_TOKEN_HASH)
             }
         }
     }

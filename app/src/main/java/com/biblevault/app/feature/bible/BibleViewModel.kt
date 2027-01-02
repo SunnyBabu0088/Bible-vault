@@ -46,7 +46,8 @@ class BibleViewModel @Inject constructor(
     private val bookmarkRepository: BookmarkRepository,
     private val highlightRepository: HighlightRepository,
     private val noteRepository: NoteRepository,
-    private val voiceReader: BibleVoiceReader
+    private val voiceReader: BibleVoiceReader,
+    private val offlineAnswerEngine: com.biblevault.app.core.offline.OfflineBibleAnswerEngine
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(BibleReaderState.LOADING)
@@ -509,25 +510,39 @@ class BibleViewModel @Inject constructor(
             }
             val booksMap = bks.associateBy { it.id }
 
-            bibleRepository.searchVerses(trimmed, targetTrans).collect { verseList ->
-                val mapped = verseList.map { verse ->
-                    val book = booksMap[verse.bookId]
-                    val localizedBookName = if (targetTrans == "TELUGU") {
-                        book?.teluguName ?: verse.bookId
-                    } else {
-                        book?.englishName ?: verse.bookId
-                    }
-                    BibleSearchResult(
-                        verse = verse,
-                        bookName = localizedBookName,
-                        referenceText = "$localizedBookName ${verse.chapterNumber}:${verse.verseNumber}",
-                        testament = book?.testament ?: "OT",
-                        translationId = targetTrans
+            val smartResults = offlineAnswerEngine.searchVersesSmart(trimmed, targetTrans, limit = 80)
+            val sourceVerses = if (smartResults.isNotEmpty()) {
+                smartResults.map { v ->
+                    Verse(
+                        id = v.id,
+                        translationId = v.translationId,
+                        bookId = v.bookId,
+                        chapterId = v.chapterId,
+                        chapterNumber = v.chapterNumber,
+                        verseNumber = v.verseNumber,
+                        text = v.text
                     )
                 }
-                _searchResults.value = mapped
-                _isSearching.value = false
+            } else {
+                bibleRepository.searchVerses(trimmed, targetTrans).first()
             }
+            val mapped = sourceVerses.map { verse ->
+                val book = booksMap[verse.bookId]
+                val localizedBookName = if (targetTrans == "TELUGU") {
+                    book?.teluguName ?: verse.bookId
+                } else {
+                    book?.englishName ?: verse.bookId
+                }
+                BibleSearchResult(
+                    verse = verse,
+                    bookName = localizedBookName,
+                    referenceText = "$localizedBookName ${verse.chapterNumber}:${verse.verseNumber}",
+                    testament = book?.testament ?: "OT",
+                    translationId = targetTrans
+                )
+            }
+            _searchResults.value = mapped
+            _isSearching.value = false
         }
     }
 

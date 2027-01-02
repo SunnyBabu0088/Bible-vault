@@ -56,6 +56,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.biblevault.app.domain.model.AskVerseContext
 import com.biblevault.app.feature.ask.AskScreen
+import com.biblevault.app.feature.auth.AuthScreen
 import com.biblevault.app.feature.bible.BibleReaderDestination
 import com.biblevault.app.feature.bible.BibleViewModel
 import com.biblevault.app.feature.bookmarks.BookmarksScreen
@@ -65,6 +66,8 @@ import com.biblevault.app.feature.notes.NotesScreen
 import com.biblevault.app.feature.settings.AppearanceScreen
 import com.biblevault.app.feature.settings.SettingsScreen
 import com.biblevault.app.feature.startup.BibleNovaSplashScreen
+import com.biblevault.app.feature.stories.StoriesLibraryScreen
+import com.biblevault.app.feature.stories.StoryReaderScreen
 import com.biblevault.app.feature.study.StudyScreen
 import com.biblevault.app.feature.upgrade.UpgradeScreen
 
@@ -394,6 +397,12 @@ fun BibleVaultApp() {
                     onNavigateToUpgrade = {
                         navController.navigate(Screen.Upgrade.route)
                     },
+                    onNavigateToAuth = {
+                        navController.navigate(Screen.Auth.route)
+                    },
+                    onNavigateToStories = {
+                        navController.navigate(Screen.Stories.route)
+                    },
                     onNavigateToVerseRef = { bookId, chapter, verse ->
                         bibleViewModel.jumpToVerse(BibleReaderDestination(bookId, chapter, verse))
                         navController.navigate(Screen.Home.route) {
@@ -428,7 +437,44 @@ fun BibleVaultApp() {
                     },
                     onNavigateToSettings = {
                         navController.navigate(Screen.Settings.route)
+                    },
+                    onNavigateToStories = {
+                        navController.navigate(Screen.Stories.route)
                     }
+                )
+            }
+            composable(
+                route = Screen.Stories.route,
+                enterTransition = {
+                    slideInHorizontally(tween(420, easing = FastOutSlowInEasing)) { it } + fadeIn(tween(420))
+                },
+                popExitTransition = {
+                    slideOutHorizontally(tween(360, easing = FastOutSlowInEasing)) { it } + fadeOut(tween(360))
+                }
+            ) {
+                StoriesLibraryScreen(
+                    onNavigateBack = { navController.popBackStack() },
+                    onOpenStory = { storyId ->
+                        navController.navigate(Screen.StoryReader.createRoute(storyId))
+                    },
+                    onNavigateToUpgrade = {
+                        navController.navigate(Screen.Upgrade.route)
+                    }
+                )
+            }
+            composable(
+                route = Screen.StoryReader.route,
+                enterTransition = {
+                    slideInHorizontally(tween(420, easing = FastOutSlowInEasing)) { it } + fadeIn(tween(420))
+                },
+                popExitTransition = {
+                    slideOutHorizontally(tween(360, easing = FastOutSlowInEasing)) { it } + fadeOut(tween(360))
+                }
+            ) { backStackEntry ->
+                val storyId = backStackEntry.arguments?.getString("storyId").orEmpty()
+                StoryReaderScreen(
+                    storyId = storyId,
+                    onNavigateBack = { navController.popBackStack() }
                 )
             }
             composable(
@@ -456,7 +502,21 @@ fun BibleVaultApp() {
                 SettingsScreen(
                     onNavigateBack = { navController.popBackStack() },
                     onNavigateToAppearance = { navController.navigate(Screen.Appearance.route) },
-                    onNavigateToUpgrade = { navController.navigate(Screen.Upgrade.route) }
+                    onNavigateToUpgrade = { navController.navigate(Screen.Upgrade.route) },
+                    onNavigateToAuth = { navController.navigate(Screen.Auth.route) }
+                )
+            }
+            composable(
+                route = Screen.Auth.route,
+                enterTransition = {
+                    slideInHorizontally(tween(450, easing = FastOutSlowInEasing)) { it } + fadeIn(tween(450))
+                },
+                popExitTransition = {
+                    slideOutHorizontally(tween(380, easing = FastOutSlowInEasing)) { it } + fadeOut(tween(380))
+                }
+            ) {
+                AuthScreen(
+                    onNavigateBack = { navController.popBackStack() }
                 )
             }
             composable(
@@ -469,7 +529,8 @@ fun BibleVaultApp() {
                 }
             ) {
                 UpgradeScreen(
-                    onBackClick = { navController.popBackStack() }
+                    onBackClick = { navController.popBackStack() },
+                    onNavigateToAuth = { navController.navigate(Screen.Auth.route) }
                 )
             }
         }

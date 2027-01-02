@@ -67,11 +67,15 @@ class BibleDataImporter @Inject constructor(
         "1 Peter", "2 Peter", "1 John", "2 John", "3 John", "Jude", "Revelation"
     )
 
+    companion object {
+        const val STANDARD_KJV_VERSE_COUNT = KjvVerseReferenceMigrator.STANDARD_KJV_VERSE_COUNT
+    }
+
     suspend fun importKjvDataset() = withContext(Dispatchers.IO) {
         val dao = database.bibleDao()
         val count = dao.getVerseCount("KJV")
         
-        if (count >= 30000) return@withContext // Already imported full 66-book KJV Bible
+        if (count == STANDARD_KJV_VERSE_COUNT) return@withContext // Already imported full 66-book standard KJV Bible
 
         val jsonString = try {
             context.assets.open("seed/kjv_full.json").bufferedReader().use { it.readText() }
@@ -84,6 +88,13 @@ class BibleDataImporter @Inject constructor(
         val books: List<JsonBook> = gson.fromJson(jsonString, type)
 
         database.withTransaction {
+            if (count == KjvVerseReferenceMigrator.LEGACY_KJV_VERSE_COUNT) {
+                migrateLegacyKjvBookmarksAndNotes()
+            }
+            if (count > 0) {
+                // Refresh only KJV rows so Telugu, bookmarks, highlights, notes, and AI history stay untouched
+                dao.clearVersesByTranslation("KJV")
+            }
             // 1. Insert Translation
             dao.insertTranslations(listOf(
                 BibleTranslationEntity(
@@ -160,6 +171,58 @@ class BibleDataImporter @Inject constructor(
             // Verses can be huge (31k). Let's chunk them to avoid SQLite binding limits
             verseEntities.chunked(999).forEach { chunk ->
                 dao.insertVerses(chunk)
+            }
+        }
+    }
+
+    /**
+     * Safely shifts KJV-only bookmarks and notes when upgrading from the legacy 31,100-verse
+     * dataset to the standard 31,102-verse KJV dataset. Deduplicates bookmark collisions on
+     * the unique (bookId, chapterNumber, verseNumber, translationId) index.
+     * Highlights are left untouched because HighlightEntity has no translationId column.
+     */
+    private suspend fun migrateLegacyKjvBookmarksAndNotes() {
+        val bookmarkDao = database.bookmarkDao()
+        val kjvBookmarks = bookmarkDao.getBookmarksListForTranslation("KJV")
+        val occupiedTargets = kjvBookmarks
+            .map { Triple(it.bookId, it.chapterNumber, it.verseNumber) }
+            .toMutableSet()
+
+        // Sort descending so shifting +1 never collides with an unshifted neighboring row
+        val sortedBookmarks = kjvBookmarks.sortedWith(
+            compareByDescending<BookmarkEntity> { it.bookId }
+                .thenByDescending { it.chapterNumber }
+                .thenByDescending { it.verseNumber }
+        )
+        for (bm in sortedBookmarks) {
+            val mapped = KjvVerseReferenceMigrator.migrateLegacyKjvReference(
+                bm.bookId,
+                bm.chapterNumber,
+                bm.verseNumber
+            )
+            if (mapped.chapter != bm.chapterNumber || mapped.verse != bm.verseNumber) {
+                val oldKey = Triple(bm.bookId, bm.chapterNumber, bm.verseNumber)
+                val newKey = Triple(mapped.bookId, mapped.chapter, mapped.verse)
+                occupiedTargets.remove(oldKey)
+                if (newKey in occupiedTargets) {
+                    // Target verse already bookmarked in KJV; remove duplicate without losing the bookmark
+                    bookmarkDao.deleteBookmarkById(bm.id)
+                } else {
+                    bookmarkDao.updateBookmarkReference(bm.id, mapped.chapter, mapped.verse)
+                    occupiedTargets.add(newKey)
+                }
+            }
+        }
+
+        val noteDao = database.noteDao()
+        for (note in noteDao.getNotesListForTranslation("KJV")) {
+            val mapped = KjvVerseReferenceMigrator.migrateLegacyKjvReference(
+                note.bookId,
+                note.chapterNumber,
+                note.verseNumber
+            )
+            if (mapped.chapter != note.chapterNumber || mapped.verse != note.verseNumber) {
+                noteDao.updateNoteReference(note.id, mapped.chapter, mapped.verse)
             }
         }
     }

@@ -2,6 +2,7 @@ package com.biblevault.app.data.repository
 
 import android.content.ContentResolver
 import android.net.Uri
+import com.biblevault.app.core.auth.AuthRepository
 import com.biblevault.app.data.local.dao.AiDao
 import com.biblevault.app.data.local.dao.BookmarkDao
 import com.biblevault.app.data.local.dao.HighlightDao
@@ -23,7 +24,8 @@ class UserDataRepository @Inject constructor(
     private val noteDao: NoteDao,
     private val highlightDao: HighlightDao,
     private val aiDao: AiDao,
-    private val preferencesRepository: UserPreferencesRepository
+    private val preferencesRepository: UserPreferencesRepository,
+    private val authRepository: AuthRepository
 ) {
     suspend fun exportBackupToUri(contentResolver: ContentResolver, uri: Uri): Result<BackupExportResult> = withContext(Dispatchers.IO) {
         try {
@@ -155,8 +157,14 @@ class UserDataRepository @Inject constructor(
 
     suspend fun clearAiHistory(): Result<Unit> = withContext(Dispatchers.IO) {
         try {
-            aiDao.deleteAllMessages()
-            aiDao.deleteAllConversations()
+            val uid = authRepository.currentUser?.uid
+            if (uid.isNullOrBlank()) {
+                return@withContext Result.failure(
+                    IllegalStateException("Please sign in to clear your AI conversation history.")
+                )
+            }
+            aiDao.deleteMessagesForUser(uid)
+            aiDao.deleteConversationsForUser(uid)
             Result.success(Unit)
         } catch (e: Exception) {
             Result.failure(e)

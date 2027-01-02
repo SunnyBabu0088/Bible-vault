@@ -33,6 +33,12 @@ interface BookmarkDao {
     @Query("SELECT * FROM bookmarks WHERE translationId = :translationId")
     fun getBookmarksForTranslation(translationId: String): Flow<List<BookmarkEntity>>
 
+    @Query("SELECT * FROM bookmarks WHERE translationId = :translationId")
+    suspend fun getBookmarksListForTranslation(translationId: String): List<BookmarkEntity>
+
+    @Query("UPDATE bookmarks SET chapterNumber = :chapterNumber, verseNumber = :verseNumber WHERE id = :id")
+    suspend fun updateBookmarkReference(id: Long, chapterNumber: Int, verseNumber: Int)
+
     @Query("DELETE FROM bookmarks")
     suspend fun deleteAllBookmarks()
 }

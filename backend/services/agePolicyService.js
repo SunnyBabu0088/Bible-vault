@@ -244,6 +244,7 @@ function sanitizePolicyResponse(record, exists = true, options = {}) {
         adultPolicyMode: flags.adultPolicyMode,
         effectiveEligibilityBand: flags.effectiveEligibilityBand,
         hasConflictingAgeRecord: flags.hasConflictingAgeRecord,
+        requiresMandatoryVerification: record.requiresMandatoryVerification === true,
         aiEligibilityBasis: flags.aiEligibilityBasis,
         aiAgeEligible: flags.aiAgeEligible,
         adAgeEligible: flags.adAgeEligible,
@@ -400,6 +401,7 @@ class AgePolicyService {
                 const record = {
                     uid,
                     declaredAgeBand: requested,
+                    requiresMandatoryVerification: existing?.requiresMandatoryVerification === true,
                     verifiedAgeBand: existing?.verificationStatus === 'verified' ? existing.verifiedAgeBand : null,
                     verificationStatus: existing?.verificationStatus === 'verified' ? 'verified' : (existing?.verificationStatus || 'unverified'),
                     verificationSource: existing?.verificationStatus === 'verified' ? existing.verificationSource : 'NONE',

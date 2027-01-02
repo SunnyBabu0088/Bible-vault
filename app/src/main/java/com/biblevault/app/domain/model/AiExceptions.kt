@@ -70,6 +70,24 @@ class AiRateLimitException(
     message: String = "Bible AI is temporarily busy. Please try again shortly."
 ) : IOException(message)
 
+class AiDailyLimitException(
+    message: String = "You have reached your daily AI answer limit.",
+    val resetAtMillis: Long? = null,
+    val tier: String? = null,
+    val limit: Int? = null,
+    val used: Int? = null,
+    val remaining: Int? = null
+) : IOException(message)
+
+class AiRewardVerificationException(
+    message: String = "Ad reward verification is required before generating this answer.",
+    val errorCode: String = "REWARD_REQUIRED"
+) : IOException(message)
+
+class AiProviderQuotaException(
+    message: String = "BibleNova AI is temporarily at capacity. Your daily quota was not charged — please try again shortly."
+) : IOException(message)
+
 class AiSafetyBlockedException(
     message: String = "This question was filtered by safety policies. Please try rephrasing."
 ) : IOException(message)

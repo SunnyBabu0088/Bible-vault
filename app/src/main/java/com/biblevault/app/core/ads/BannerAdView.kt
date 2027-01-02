@@ -62,7 +62,12 @@ fun ChatBannerAd(
         return
     }
 
-    if (AdManager.isProUser || !AdConfig.isBannerAdConfigured()) {
+    val isProUser by AdManager.isProUserFlow.collectAsState()
+    val ageBand by com.biblevault.app.core.privacy.AgePolicyState.ageBand.collectAsState()
+    val allowAds = remember(ageBand, isProUser) {
+        !isProUser && !AdManager.isProUser && com.biblevault.app.core.privacy.AgePolicyState.currentPolicy.allowAdsAtAll
+    }
+    if (!allowAds || !AdConfig.isBannerAdConfigured()) {
         return
     }
 
@@ -168,7 +173,7 @@ fun ChatBannerAd(
                                         isAdFailed = true
                                     }
                                 }
-                                loadAd(AdRequest.Builder().build())
+                                loadAd(AdManager.buildAdRequest())
                                 adViewInstance = this
                             }
                         }

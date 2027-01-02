@@ -3,6 +3,9 @@ package com.biblevault.app.core.ads
 import android.app.Activity
 import android.content.Context
 import android.util.Log
+import com.biblevault.app.core.privacy.AgeBand
+import com.biblevault.app.core.privacy.AgePolicy
+import com.biblevault.app.core.privacy.AgePolicyState
 import com.google.android.ump.ConsentInformation
 import com.google.android.ump.ConsentRequestParameters
 import com.google.android.ump.FormError
@@ -31,17 +34,83 @@ object ConsentManager {
     private val _canRequestAdsFlow = MutableStateFlow(false)
     val canRequestAdsFlow: StateFlow<Boolean> = _canRequestAdsFlow.asStateFlow()
 
-    fun requestConsent(activity: Activity, onConsentCompleted: () -> Unit) {
+    fun refreshForFreeUser(
+        activity: Activity,
+        ageBand: AgeBand = AgePolicyState.currentBand,
+        finished: (Boolean) -> Unit
+    ) {
+        if (activity.isFinishing || activity.isDestroyed) {
+            finished(false)
+            return
+        }
+        val appContext = activity.applicationContext
+        val currentStatePolicy = AgePolicyState.currentPolicy
+        val policy = if (currentStatePolicy.ageBand == ageBand) currentStatePolicy else AgePolicy.resolve(ageBand)
+        if (!policy.allowAdsAtAll) {
+            _canRequestAdsFlow.value = false
+            _isPrivacyOptionsRequired.value = false
+            AdManager.closeAdGate()
+            finished(false)
+            return
+        }
+        val consentInformation: ConsentInformation = UserMessagingPlatform.getConsentInformation(appContext)
+        val callbackInvoked = AtomicBoolean(false)
+        fun complete() {
+            val allowed = policy.allowAdsAtAll && consentInformation.canRequestAds()
+            if (!allowed) AdManager.closeAdGate()
+            _canRequestAdsFlow.value = allowed
+            updatePrivacyOptionsStatus(consentInformation)
+            if (callbackInvoked.compareAndSet(false, true)) finished(allowed)
+        }
+        val params = ConsentRequestParameters.Builder()
+            .setTagForUnderAgeOfConsent(policy.requiresUnderAgeOfConsentTag)
+            .build()
+        consentInformation.requestConsentInfoUpdate(
+            activity,
+            params,
+            {
+                if (activity.isFinishing || activity.isDestroyed) {
+                    complete()
+                    return@requestConsentInfoUpdate
+                }
+                UserMessagingPlatform.loadAndShowConsentFormIfRequired(activity) {
+                    complete()
+                }
+            },
+            {
+                complete()
+            }
+        )
+    }
+
+    fun requestConsent(
+        activity: Activity,
+        ageBand: AgeBand = AgePolicyState.currentBand,
+        onConsentCompleted: () -> Unit
+    ) {
         if (activity.isFinishing || activity.isDestroyed) {
             return
         }
 
         val appContext = activity.applicationContext
+        // Always derive effective policy from AgePolicyState so unverified self-declared adults remain restricted
+        val currentStatePolicy = AgePolicyState.currentPolicy
+        val policy = if (currentStatePolicy.ageBand == ageBand) currentStatePolicy else AgePolicy.resolve(ageBand)
+
+        // Never request ads or initialize ad SDK when age eligibility forbids or is unverified/unknown
+        if (!policy.allowAdsAtAll) {
+            _canRequestAdsFlow.value = false
+            _isPrivacyOptionsRequired.value = false
+            AdManager.applyAgePolicy(appContext, policy)
+            return
+        }
+
         val consentInformation: ConsentInformation = UserMessagingPlatform.getConsentInformation(appContext)
         val callbackInvoked = AtomicBoolean(false)
 
         fun notifyIfAllowed() {
-            val allowed = consentInformation.canRequestAds()
+            val allowed = policy.allowAdsAtAll && consentInformation.canRequestAds()
+            if (!allowed) AdManager.closeAdGate()
             _canRequestAdsFlow.value = allowed
             updatePrivacyOptionsStatus(consentInformation)
             if (allowed && callbackInvoked.compareAndSet(false, true)) {
@@ -53,7 +122,7 @@ object ConsentManager {
         notifyIfAllowed()
 
         val params = ConsentRequestParameters.Builder()
-            .setTagForUnderAgeOfConsent(false)
+            .setTagForUnderAgeOfConsent(policy.requiresUnderAgeOfConsentTag)
             .build()
 
         consentInformation.requestConsentInfoUpdate(
@@ -97,6 +166,7 @@ object ConsentManager {
                 Log.w(TAG, "Privacy options form error: ${formError.errorCode}: ${formError.message}")
             }
             val allowed = consentInformation.canRequestAds()
+            if (!allowed) AdManager.closeAdGate()
             _canRequestAdsFlow.value = allowed
             updatePrivacyOptionsStatus(consentInformation)
             if (allowed) {
@@ -113,8 +183,13 @@ object ConsentManager {
     }
 
     fun canRequestAds(context: Context): Boolean {
+        if (!AgePolicyState.currentPolicy.allowAdsAtAll) {
+            _canRequestAdsFlow.value = false
+            return false
+        }
         return try {
             val allowed = UserMessagingPlatform.getConsentInformation(context.applicationContext).canRequestAds()
+            if (!allowed) AdManager.closeAdGate()
             _canRequestAdsFlow.value = allowed
             allowed
         } catch (_: Throwable) {

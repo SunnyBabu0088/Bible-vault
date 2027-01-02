@@ -63,7 +63,10 @@ fun AskScreen(
     initialContextVerse: String? = null,
     onContextConsumed: () -> Unit = {},
     onNavigateToUpgrade: () -> Unit = {},
-    onNavigateToVerseRef: ((String, Int, Int) -> Unit)? = null
+    onNavigateToAuth: () -> Unit = {},
+    onNavigateToStories: () -> Unit = {},
+    onNavigateToVerseRef: ((String, Int, Int) -> Unit)? = null,
+    agePolicyViewModel: com.biblevault.app.feature.privacy.AgePolicyViewModel = com.biblevault.app.feature.privacy.activityAgePolicyViewModel()
 ) {
     val context = LocalContext.current
     val currentConv by viewModel.currentConversation.collectAsState()
@@ -74,6 +77,16 @@ fun AskScreen(
     val activeVerseContext by viewModel.activeVerseContext.collectAsState()
     val lastReadMode by viewModel.lastReadMode.collectAsState()
     val aiVoiceState by viewModel.aiVoiceState.collectAsState()
+    val isProUser by viewModel.isProUser.collectAsState()
+    val pendingRewardedQuestion by viewModel.pendingRewardedQuestion.collectAsState()
+    val rewardedAdStatusMessage by viewModel.rewardedAdStatusMessage.collectAsState()
+    val dailyQuota by viewModel.dailyQuota.collectAsState()
+    val isVerifyingReward by viewModel.isVerifyingReward.collectAsState()
+    val enhancingMessageId by viewModel.enhancingMessageId.collectAsState()
+    val pendingDraftQuestion by viewModel.pendingDraftQuestion.collectAsState()
+    val liveAiEnabled = com.biblevault.app.core.config.FeatureFlags.LIVE_AI_ENABLED
+    val isDailyLimitReached = liveAiEnabled && dailyQuota.isLimitReached()
+    val isComposerBlocked = liveAiEnabled && isProUser && isDailyLimitReached
 
     DisposableEffect(Unit) {
         onDispose {
@@ -92,6 +105,11 @@ fun AskScreen(
     var reportTargetMessage by remember { mutableStateOf<AiMessage?>(null) }
     var reportReason by remember { mutableStateOf("Inaccurate or misleading theology") }
     var reportComment by remember { mutableStateOf("") }
+
+    // Server-side 18+ adult verification request state (contextual only when user taps Verify 18+)
+    var showAgeVerificationDialog by remember { mutableStateOf(false) }
+    var ageVerificationNote by remember { mutableStateOf("") }
+    var isSubmittingAgeRequest by remember { mutableStateOf(false) }
 
     // Automatic Bible language following for Voice Input (Telugu vs English)
     var voiceLanguage by remember(activeVerseContext, lastReadMode) {
@@ -190,16 +208,90 @@ fun AskScreen(
         }
     }
 
-    // Trigger interstitial evaluation after every 2 completed AI responses
+    // Preload rewarded ad only for eligible verified-adult Free users; never load for Pro or restricted users
+    val currentAgeBand by com.biblevault.app.core.privacy.AgePolicyState.ageBand.collectAsState()
+    val currentPolicy = remember(currentAgeBand, isProUser) {
+        com.biblevault.app.core.privacy.AgePolicyState.currentPolicy
+    }
+    LaunchedEffect(liveAiEnabled, isProUser, currentAgeBand, currentPolicy.allowAdsAtAll) {
+        if (liveAiEnabled && !isProUser && currentPolicy.allowAdsAtAll) {
+            AdManager.preloadRewardedAd(context)
+        }
+    }
+
+    // Clear composer only when a question is actually submitted (after Pro bypass or Rewarded Ad earn)
     LaunchedEffect(Unit) {
-        viewModel.responseCompletedEvent.collect {
-            val activity = context as? Activity
-            // Small natural delay (650ms) so message render & scroll finishes before ad appears
-            kotlinx.coroutines.delay(650)
-            AdManager.onAiResponseCompleted(
-                activity = activity,
-                isVoiceSpeaking = viewModel.aiVoiceState.value.isSpeaking
+        viewModel.questionDispatchedEvent.collect { submittedPrompt ->
+            if (inputText.trim() == submittedPrompt) {
+                inputText = ""
+            }
+        }
+    }
+
+    // Show user-friendly status when rewarded ad is unavailable or 18+ verification is required
+    LaunchedEffect(rewardedAdStatusMessage) {
+        rewardedAdStatusMessage?.let { msg ->
+            val currentStatus = com.biblevault.app.core.privacy.AgePolicyState.verificationStatus.value
+            val quotaStatus = com.biblevault.app.core.privacy.AgeVerificationStatus.fromStored(dailyQuota.ageVerificationStatus)
+            val isAlreadyPending =
+                currentStatus == com.biblevault.app.core.privacy.AgeVerificationStatus.PENDING_REVIEW ||
+                    quotaStatus == com.biblevault.app.core.privacy.AgeVerificationStatus.PENDING_REVIEW
+            val isRevokedOrVerified =
+                com.biblevault.app.core.privacy.AgePolicyState.currentPolicy.isAgeVerified ||
+                    currentStatus == com.biblevault.app.core.privacy.AgeVerificationStatus.REVOKED ||
+                    quotaStatus == com.biblevault.app.core.privacy.AgeVerificationStatus.REVOKED
+            val isUnverifiedAgePrompt = !isAlreadyPending &&
+                !isRevokedOrVerified &&
+                !dailyQuota.agePolicyStoreUnavailable &&
+                (msg.contains("Request 18+", ignoreCase = true) ||
+                    msg.contains("server-side age verification", ignoreCase = true)) &&
+                !msg.contains("pending manual review", ignoreCase = true) &&
+                !msg.contains("pending review", ignoreCase = true) &&
+                !msg.contains("database is temporarily unavailable", ignoreCase = true) &&
+                !msg.contains("revoked", ignoreCase = true) &&
+                !msg.contains("under-18", ignoreCase = true) &&
+                !msg.contains("not deployed", ignoreCase = true)
+            val result = snackbarHostState.showSnackbar(
+                message = msg,
+                actionLabel = if (isUnverifiedAgePrompt) "Request 18+" else null,
+                duration = SnackbarDuration.Long
             )
+            if (result == SnackbarResult.ActionPerformed && isUnverifiedAgePrompt) {
+                showAgeVerificationDialog = true
+            }
+            viewModel.clearRewardedAdStatusMessage()
+        }
+    }
+
+    // Automatically refresh authoritative server-side age policy on resume (no reinstall needed after approval)
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+                agePolicyViewModel.refreshAgePolicy()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+        }
+    }
+
+    // Redirect signed-out or expired-session Ask AI requests to existing Sign In screen
+    LaunchedEffect(Unit) {
+        viewModel.navigateToAuthEvent.collect {
+            onNavigateToAuth()
+        }
+    }
+
+    // Restore user's drafted question after returning from authentication
+    LaunchedEffect(pendingDraftQuestion) {
+        val draft = pendingDraftQuestion
+        if (!draft.isNullOrBlank()) {
+            if (inputText.isBlank()) {
+                inputText = draft
+            }
+            viewModel.consumePendingDraft()
         }
     }
 
@@ -257,19 +349,51 @@ fun AskScreen(
                             Column {
                                 Text(
                                     text = "BibleNova AI",
-                                    style = MaterialTheme.typography.titleMedium,
+                                    style = MaterialTheme.typography.titleSmall,
                                     fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSurface
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1
                                 )
                                 Text(
-                                    text = "Personal Bible Study Assistant",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f)
+                                    text = "Bible Study",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
+                                    maxLines = 1
                                 )
                             }
                         }
                     },
                     actions = {
+                        // Outlined book icon + "Stories" immediately beside New Conversation (+)
+                        Surface(
+                            onClick = onNavigateToStories,
+                            shape = RoundedCornerShape(10.dp),
+                            color = Color.Transparent,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)),
+                            modifier = Modifier
+                                .padding(end = 2.dp)
+                                .height(32.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.MenuBook,
+                                    contentDescription = "Bible Stories",
+                                    tint = MaterialTheme.colorScheme.onSurface,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                                Spacer(Modifier.width(4.dp))
+                                Text(
+                                    text = "Stories",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1
+                                )
+                            }
+                        }
                         IconButton(
                             onClick = {
                                 if (messages.isNotEmpty()) {
@@ -277,47 +401,54 @@ fun AskScreen(
                                 } else {
                                     viewModel.resetConversation()
                                 }
-                            }
+                            },
+                            modifier = Modifier.size(36.dp)
                         ) {
                             Icon(
                                 Icons.Rounded.AddComment,
                                 contentDescription = "New Conversation",
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(20.dp)
                             )
                         }
-                        IconButton(onClick = { showHistory = true }) {
+                        IconButton(
+                            onClick = { showHistory = true },
+                            modifier = Modifier.size(36.dp)
+                        ) {
                             Icon(
                                 Icons.Rounded.History,
                                 contentDescription = "Conversation History",
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(20.dp)
                             )
                         }
-                        // Premium "Upgrade" button immediately beside "Past Conversations"
+                        // Premium "Upgrade" button immediately beside "History"
                         Surface(
                             onClick = onNavigateToUpgrade,
-                            shape = RoundedCornerShape(12.dp),
+                            shape = RoundedCornerShape(10.dp),
                             color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.85f),
                             border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
                             modifier = Modifier
-                                .padding(end = 12.dp)
-                                .height(34.dp)
+                                .padding(end = 8.dp)
+                                .height(32.dp)
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 10.dp),
+                                modifier = Modifier.padding(horizontal = 8.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Icon(
                                     imageVector = Icons.Rounded.AutoAwesome,
                                     contentDescription = "Upgrade to Pro",
                                     tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                                    modifier = Modifier.size(14.dp)
+                                    modifier = Modifier.size(13.dp)
                                 )
-                                Spacer(Modifier.width(5.dp))
+                                Spacer(Modifier.width(3.dp))
                                 Text(
                                     text = "Upgrade",
-                                    style = MaterialTheme.typography.labelMedium,
+                                    style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    maxLines = 1
                                 )
                             }
                         }
@@ -335,6 +466,107 @@ fun AskScreen(
                 .fillMaxSize()
                 .padding(top = padding.calculateTopPadding())
         ) {
+            // Daily Usage Quota Strip (server-enforced, resets midnight UTC shown in local time)
+            // Hides Live AI quota counter while LIVE_AI_ENABLED=false; preserves independent prepared-answer quota.
+            val localLimDisplay = if (dailyQuota.localAnswersLimit > 0) {
+                dailyQuota.localAnswersLimit
+            } else {
+                DailyQuotaStatus.FREE_DAILY_LOCAL_ANSWERS_LIMIT
+            }
+            val localRemDisplay = dailyQuota.localAnswersRemaining.coerceAtLeast(0)
+            val isLocalExhausted = !isProUser && localLimDisplay > 0 && localRemDisplay <= 0
+            val stripAlert = if (liveAiEnabled) isDailyLimitReached else isLocalExhausted
+            Surface(
+                color = if (stripAlert) {
+                    MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.55f)
+                } else {
+                    MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    val remaining = dailyQuota.effectiveRemaining()
+                    val localRem = localRemDisplay
+                    val localLim = localLimDisplay
+                    val localReset = dailyQuota.formattedLocalResetTime()
+                    val countdown = dailyQuota.formattedTimeUntilReset()
+                    val allExhausted = !isProUser && isDailyLimitReached && localRem <= 0
+                    val quotaLabel = when {
+                        !liveAiEnabled && isProUser ->
+                            "Pro • Bible Answers: Unlimited • Resets $localReset"
+                        !liveAiEnabled && isLocalExhausted ->
+                            "Bible Answers: 0/$localLim • Resets in $countdown ($localReset)"
+                        !liveAiEnabled ->
+                            "Bible Answers: $localRem/$localLim • Resets $localReset"
+                        isDailyLimitReached && isProUser ->
+                            "Pro • Live AI: 0/${dailyQuota.limit} • Bible Answers: Unlimited • Resets $localReset"
+                        isProUser ->
+                            "Pro • Live AI: $remaining/${dailyQuota.limit} • Bible Answers: Unlimited • Resets $localReset"
+                        allExhausted ->
+                            "Live AI: 0/${dailyQuota.limit} • Bible Answers: 0/$localLim • Resets in $countdown ($localReset)"
+                        else ->
+                            "Live AI: $remaining/${dailyQuota.limit} • Bible Answers: $localRem/$localLim • Resets $localReset"
+                    }
+
+                    Text(
+                        text = quotaLabel,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = if (stripAlert) FontWeight.Bold else FontWeight.Medium,
+                        color = if (stripAlert) {
+                            MaterialTheme.colorScheme.onErrorContainer
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                        modifier = Modifier.weight(1f)
+                    )
+
+                    if (stripAlert && !isProUser && com.biblevault.app.core.config.FeatureFlags.NEW_PURCHASES_ENABLED) {
+                        TextButton(
+                            onClick = onNavigateToUpgrade,
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                            modifier = Modifier.height(28.dp)
+                        ) {
+                            Text(
+                                text = "Upgrade",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                }
+            }
+
+            if (isVerifyingReward) {
+                Surface(
+                    color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(14.dp),
+                            strokeWidth = 2.dp
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = "Verifying ad reward…",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                        )
+                    }
+                }
+            }
+
             // Verse Context Banner if opened from specific verse
             if (activeVerseContext != null) {
                 Surface(
@@ -398,6 +630,7 @@ fun AskScreen(
                         AiMessageRow(
                             message = msg,
                             voiceState = aiVoiceState,
+                            isEnhancing = enhancingMessageId == msg.id,
                             onReferenceClick = { ref ->
                                 onNavigateToVerseRef?.invoke(ref.bookId, ref.chapter, ref.verseStart)
                             },
@@ -408,6 +641,9 @@ fun AskScreen(
                             onReportClick = {
                                 reportTargetMessage = msg
                                 reportComment = ""
+                            },
+                            onAskAiClick = {
+                                viewModel.requestLiveAiEnhancement(msg)
                             }
                         )
                     }
@@ -422,16 +658,25 @@ fun AskScreen(
                         item(key = "error_banner") {
                             AiErrorBanner(
                                 errorState = errorState!!,
-                                onRetry = { viewModel.retryLast() }
+                                onRetry = {
+                                    if (errorState is AiErrorState.Authentication) {
+                                        onNavigateToAuth()
+                                    } else {
+                                        viewModel.retryLast()
+                                    }
+                                },
+                                actionLabel = if (errorState is AiErrorState.Authentication) "Sign In" else "Retry"
                             )
                         }
                     }
 
-                    val hasAiResponse = messages.any { it.role != "user" }
+                    val hasAiResponse = messages.any {
+                        it.role != "user" && it.source != com.biblevault.app.core.offline.AnswerSource.CLARIFICATION
+                    }
                     if (hasAiResponse && !isGenerating && errorState == null) {
                         item(key = "ask_native_ad") {
                             AskNativeAdSection(
-                                isEligible = true,
+                                isEligible = !isProUser && currentPolicy.allowAdsAtAll,
                                 modifier = Modifier.padding(top = 4.dp)
                             )
                         }
@@ -442,7 +687,7 @@ fun AskScreen(
             // Quick Prompt Suggestion Bar (during active chat)
             if (messages.isNotEmpty()) {
                 QuickPromptRow(
-                    isGenerating = isGenerating,
+                    isGenerating = isGenerating || isComposerBlocked || isVerifyingReward,
                     onSelectPrompt = { prompt ->
                         viewModel.sendMessage(prompt)
                     }
@@ -453,7 +698,7 @@ fun AskScreen(
             AiInputBar(
                 text = inputText,
                 onTextChange = { inputText = it },
-                isGenerating = isGenerating,
+                isGenerating = isGenerating || isComposerBlocked || isVerifyingReward,
                 voiceState = voiceInputState,
                 onStartVoiceInput = {
                     viewModel.stopAiSpeech()
@@ -483,8 +728,75 @@ fun AskScreen(
                     voiceInputManager.stopListening()
                     val prompt = inputText.trim()
                     if (prompt.isNotBlank()) {
-                        viewModel.sendMessage(prompt)
-                        inputText = ""
+                        val submittedImmediately = viewModel.sendMessage(prompt)
+                        if (submittedImmediately) {
+                            inputText = ""
+                        }
+                    }
+                }
+            )
+        }
+
+        // Free-user opt-in Rewarded Ad Consent Dialog ("Watch an ad to unlock 1 AI answer.")
+        if (liveAiEnabled && pendingRewardedQuestion != null) {
+            AlertDialog(
+                onDismissRequest = { viewModel.dismissRewardedConsentDialog() },
+                icon = {
+                    Icon(
+                        imageVector = Icons.Rounded.PlayCircle,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                },
+                title = {
+                    Text(
+                        text = "Unlock AI Answer",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                },
+                text = {
+                    val remaining = dailyQuota.effectiveRemaining()
+                    Text(
+                        text = "Watch an ad to unlock 1 AI answer. ($remaining of ${dailyQuota.limit} left today)",
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                },
+                confirmButton = {
+                    Button(
+                        enabled = !isVerifyingReward,
+                        onClick = {
+                            val activity = context as? Activity
+                            val grantId = java.util.UUID.randomUUID().toString()
+                            viewModel.prepareRewardedUnlock { intent ->
+                                AdManager.showRewardedAdForAiAnswer(
+                                    activity = activity,
+                                    ssvUserId = intent.userId,
+                                    ssvCustomData = intent.rewardNonce,
+                                    onRewardEarned = {
+                                        com.biblevault.app.debug.DebugStagingMockSsv.completeRewardIfLocalStaging(
+                                            userId = intent.userId,
+                                            rewardNonce = intent.rewardNonce
+                                        ) {
+                                            viewModel.onRewardedAdEarnedAndSubmit(grantId)
+                                        }
+                                    },
+                                    onAdUnavailable = {
+                                        viewModel.onRewardedAdUnavailable()
+                                    },
+                                    onDismissedWithoutReward = {
+                                        viewModel.onRewardedAdDismissedWithoutReward()
+                                    }
+                                )
+                            }
+                        }
+                    ) {
+                        Text("Watch Ad")
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { viewModel.dismissRewardedConsentDialog() }) {
+                        Text("Cancel")
                     }
                 }
             )
@@ -518,14 +830,7 @@ fun AskScreen(
                     Button(
                         onClick = {
                             showNewChatConfirm = false
-                            val activity = context as? Activity
-                            if (activity != null) {
-                                AdManager.showInterstitialIfAllowed(activity) {
-                                    viewModel.deleteCurrentConversation()
-                                }
-                            } else {
-                                viewModel.deleteCurrentConversation()
-                            }
+                            viewModel.deleteCurrentConversation()
                         }
                     ) {
                         Text("Start New")
@@ -613,20 +918,128 @@ fun AskScreen(
                     }
                 },
                 confirmButton = {
+                    val isSubmittingReport by viewModel.isSubmittingReport.collectAsState()
                     Button(
+                        enabled = !isSubmittingReport,
                         onClick = {
-                            reportTargetMessage = null
-                            coroutineScope.launch {
-                                snackbarHostState.showSnackbar("Thank you. This response has been flagged for theological and policy review.")
+                            val target = reportTargetMessage ?: return@Button
+                            viewModel.submitAiReport(
+                                messageId = target.id,
+                                reason = reportReason,
+                                details = reportComment,
+                                responseSnippet = target.content
+                            ) { result ->
+                                result.onSuccess {
+                                    reportTargetMessage = null
+                                    reportComment = ""
+                                    coroutineScope.launch {
+                                        snackbarHostState.showSnackbar("Report saved for moderation and theological review. Thank you.")
+                                    }
+                                }.onFailure { err ->
+                                    coroutineScope.launch {
+                                        snackbarHostState.showSnackbar(err.message ?: "Unable to submit report. Please try again.")
+                                    }
+                                }
                             }
                         }
                     ) {
-                        Text("Submit Report")
+                        Text(if (isSubmittingReport) "Submitting..." else "Submit Report")
                     }
                 },
                 dismissButton = {
                     TextButton(onClick = { reportTargetMessage = null }) {
                         Text("Cancel")
+                    }
+                }
+            )
+        }
+
+        // Contextual Server-Side 18+ Adult Verification Request Dialog (never auto-approves)
+        if (showAgeVerificationDialog) {
+            val currentVerificationStatus by com.biblevault.app.core.privacy.AgePolicyState.verificationStatus.collectAsState()
+            val pendingNow = currentVerificationStatus ==
+                com.biblevault.app.core.privacy.AgeVerificationStatus.PENDING_REVIEW ||
+                dailyQuota.ageVerificationStatus.equals("pending_review", ignoreCase = true)
+            AlertDialog(
+                onDismissRequest = { if (!isSubmittingAgeRequest) showAgeVerificationDialog = false },
+                icon = {
+                    Icon(
+                        imageVector = Icons.Rounded.VerifiedUser,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                },
+                title = {
+                    Text(
+                        text = if (pendingNow) "Verification Pending Review" else "Request 18+ Verification",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            text = if (pendingNow) {
+                                "Your 18+ verification request is already pending manual review. You do not need to submit another request."
+                            } else {
+                                "Live Gemini explanations are strictly for verified adults (18+). Submitting a request records it for manual review — self-declaration alone does not grant access. Do not enter a date of birth or government ID number."
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        if (!pendingNow) {
+                            OutlinedTextField(
+                                value = ageVerificationNote,
+                                onValueChange = { ageVerificationNote = it.take(300) },
+                                placeholder = { Text("Optional non-PII note (e.g., closed tester account)", style = MaterialTheme.typography.bodySmall) },
+                                modifier = Modifier.fillMaxWidth(),
+                                maxLines = 3,
+                                textStyle = MaterialTheme.typography.bodySmall
+                            )
+                        }
+                    }
+                },
+                confirmButton = {
+                    if (pendingNow) {
+                        Button(
+                            onClick = {
+                                agePolicyViewModel.refreshAgePolicy()
+                                showAgeVerificationDialog = false
+                            }
+                        ) {
+                            Text("Refresh Status")
+                        }
+                    } else {
+                        Button(
+                            enabled = !isSubmittingAgeRequest,
+                            onClick = {
+                                isSubmittingAgeRequest = true
+                                agePolicyViewModel.requestAdultAgeVerification(
+                                    ageVerificationNote.ifBlank { "Requesting manual 18+ adult verification for Ask AI." }
+                                ) { res ->
+                                    isSubmittingAgeRequest = false
+                                    showAgeVerificationDialog = false
+                                    ageVerificationNote = ""
+                                    coroutineScope.launch {
+                                        res.onSuccess {
+                                            snackbarHostState.showSnackbar("Verification request submitted for manual review.")
+                                        }.onFailure { err ->
+                                            snackbarHostState.showSnackbar(err.message ?: "Unable to submit verification request.")
+                                        }
+                                    }
+                                }
+                            }
+                        ) {
+                            Text(if (isSubmittingAgeRequest) "Submitting..." else "Submit Request")
+                        }
+                    }
+                },
+                dismissButton = {
+                    TextButton(
+                        enabled = !isSubmittingAgeRequest,
+                        onClick = { showAgeVerificationDialog = false }
+                    ) {
+                        Text("Close")
                     }
                 }
             )
@@ -671,14 +1084,7 @@ fun AskScreen(
                                 Surface(
                                     onClick = {
                                         showHistory = false
-                                        val activity = context as? Activity
-                                        if (activity != null) {
-                                            AdManager.showInterstitialIfAllowed(activity) {
-                                                viewModel.loadConversation(conv.id)
-                                            }
-                                        } else {
-                                            viewModel.loadConversation(conv.id)
-                                        }
+                                        viewModel.loadConversation(conv.id)
                                     },
                                     color = Color.Transparent,
                                     modifier = Modifier.fillMaxWidth()
@@ -726,12 +1132,14 @@ fun AskScreen(
 fun AiMessageRow(
     message: AiMessage,
     voiceState: AiVoiceState,
+    isEnhancing: Boolean = false,
     onReferenceClick: (BibleReference) -> Unit,
     onPlayVoice: () -> Unit,
     onPauseVoice: () -> Unit,
     onResumeVoice: () -> Unit,
     onStopVoice: () -> Unit,
-    onReportClick: () -> Unit = {}
+    onReportClick: () -> Unit = {},
+    onAskAiClick: (() -> Unit)? = null
 ) {
     val isUser = message.role == "user"
 
@@ -742,6 +1150,7 @@ fun AiMessageRow(
         if (!isUser) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier.padding(start = 6.dp, bottom = 6.dp)
             ) {
                 Text(
@@ -751,6 +1160,18 @@ fun AiMessageRow(
                     color = MaterialTheme.colorScheme.tertiary,
                     letterSpacing = 0.5.sp
                 )
+                Surface(
+                    shape = RoundedCornerShape(6.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f)
+                ) {
+                    Text(
+                        text = com.biblevault.app.core.offline.AnswerSource.displayLabel(message.source),
+                        style = MaterialTheme.typography.labelSmall,
+                        fontSize = 10.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                    )
+                }
             }
         }
 
@@ -769,12 +1190,25 @@ fun AiMessageRow(
             modifier = Modifier.widthIn(max = 330.dp)
         ) {
             Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
-                Text(
-                    text = message.content,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = if (isUser) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
-                    lineHeight = 22.sp
-                )
+                if (isUser) {
+                    val isTeluguUser = remember(message.content) {
+                        BibleMarkdownParser.containsTelugu(message.content)
+                    }
+                    Text(
+                        text = message.content,
+                        style = MaterialTheme.typography.bodyMedium.copy(
+                            platformStyle = androidx.compose.ui.text.PlatformTextStyle(includeFontPadding = true)
+                        ),
+                        color = MaterialTheme.colorScheme.onPrimary,
+                        lineHeight = if (isTeluguUser) 26.sp else 22.sp
+                    )
+                } else {
+                    BibleMarkdownText(
+                        markdown = message.content,
+                        textColor = MaterialTheme.colorScheme.onSurface,
+                        onReferenceClick = onReferenceClick
+                    )
+                }
 
                 // Referenced Scripture Chips
                 if (message.references.isNotEmpty()) {
@@ -858,6 +1292,53 @@ fun AiMessageRow(
                         tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
                         modifier = Modifier.size(15.dp)
                     )
+                }
+
+                // Explicit optional live AI enhancement button ONLY beneath locally retrieved answers
+                // (hidden while LIVE_AI_ENABLED=false; never recursively added to AI-generated responses or Stories)
+                val showAskAiButton = com.biblevault.app.core.config.FeatureFlags.LIVE_AI_ENABLED &&
+                    onAskAiClick != null &&
+                    message.source != com.biblevault.app.core.offline.AnswerSource.AI_GENERATED &&
+                    message.source != com.biblevault.app.core.offline.AnswerSource.CACHED_AI &&
+                    message.source != com.biblevault.app.core.offline.AnswerSource.BIBLE_STORY
+                if (showAskAiButton) {
+                    val isDarkTheme = LocalThemeManager.current.isDark
+                    val violetAccent = if (isDarkTheme) BibleNovaVoiceColors.VioletPrimaryDark else BibleNovaVoiceColors.VioletPrimaryLight
+                    Surface(
+                        shape = RoundedCornerShape(20.dp),
+                        color = violetAccent.copy(alpha = if (isDarkTheme) 0.16f else 0.10f),
+                        border = BorderStroke(1.dp, violetAccent.copy(alpha = 0.42f)),
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(20.dp))
+                            .clickable(enabled = !isEnhancing) { onAskAiClick.invoke() }
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            if (isEnhancing) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(12.dp),
+                                    strokeWidth = 1.8.dp,
+                                    color = violetAccent
+                                )
+                            } else {
+                                Icon(
+                                    imageVector = Icons.Rounded.AutoAwesome,
+                                    contentDescription = "Ask AI for deeper explanation",
+                                    tint = violetAccent,
+                                    modifier = Modifier.size(14.dp)
+                                )
+                            }
+                            Text(
+                                text = "Ask AI",
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = violetAccent
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -1195,7 +1676,8 @@ fun AiGeneratingIndicator() {
 @Composable
 fun AiErrorBanner(
     errorState: AiErrorState,
-    onRetry: () -> Unit
+    onRetry: () -> Unit,
+    actionLabel: String = "Retry"
 ) {
     Surface(
         shape = RoundedCornerShape(16.dp),
@@ -1237,7 +1719,7 @@ fun AiErrorBanner(
                 shape = RoundedCornerShape(8.dp),
                 modifier = Modifier.height(36.dp)
             ) {
-                Text("Retry", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                Text(actionLabel, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
             }
         }
     }

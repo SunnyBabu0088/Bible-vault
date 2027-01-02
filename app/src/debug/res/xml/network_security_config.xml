@@ -1,10 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <network-security-config>
-    <!-- In debug builds: Allow cleartext traffic so physical Android phones can connect to laptop's local IP -->
-    <base-config cleartextTrafficPermitted="true">
+    <!-- Debug ONLY: allow cleartext solely to loopback for the isolated local staging harness
+         via `adb reverse tcp:3910 tcp:3910`. Release builds strictly enforce HTTPS for all hosts. -->
+    <base-config cleartextTrafficPermitted="false">
         <trust-anchors>
             <certificates src="system" />
-            <certificates src="user" />
         </trust-anchors>
     </base-config>
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">127.0.0.1</domain>
+        <domain includeSubdomains="false">localhost</domain>
+    </domain-config>
 </network-security-config>

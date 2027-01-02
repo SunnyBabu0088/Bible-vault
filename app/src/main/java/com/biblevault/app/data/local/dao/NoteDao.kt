@@ -19,6 +19,12 @@ interface NoteDao {
     @Query("SELECT * FROM notes")
     suspend fun getAllNotesList(): List<NoteEntity>
 
+    @Query("SELECT * FROM notes WHERE translationId = :translationId")
+    suspend fun getNotesListForTranslation(translationId: String): List<NoteEntity>
+
+    @Query("UPDATE notes SET chapterNumber = :chapterNumber, verseNumber = :verseNumber WHERE id = :id")
+    suspend fun updateNoteReference(id: Long, chapterNumber: Int, verseNumber: Int)
+
     @Update
     suspend fun updateNote(note: NoteEntity)
 

@@ -1,0 +1,4196 @@
+[
+  {
+    "id": "QA_JESUS_001",
+    "topic": "Jesus Christ",
+    "questionEn": "Who is Jesus Christ?",
+    "questionTe": "యేసు క్రీస్తు ఎవరు?",
+    "romanizedAliases": [
+      "yesu evaru",
+      "yesu kreesthu evaru",
+      "yeshu evaru",
+      "yesayya evaru"
+    ],
+    "answerEn": "Scripture presents Jesus Christ as the eternal Son of God who became human to save sinners. Through His sinless life, death on the cross, and resurrection, He offers reconciliation with God to all who believe.",
+    "answerTe": "బైబిల్ ప్రకారం యేసు క్రీస్తు దేవుని ఏకైక కుమారుడు, లోక రక్షణ కొరకు మనుష్య రూపం దాల్చినవాడు. తన సిలువ మరణం, పునరుత్థానం ద్వారా విశ్వసించే ప్రతి ఒక్కరికీ దేవునితో సమాధానం మరియు నిత్యజీవం ఇస్తాడు.",
+    "references": [
+      {
+        "bookId": "JHN",
+        "chapter": 1,
+        "verseStart": 1
+      },
+      {
+        "bookId": "JHN",
+        "chapter": 1,
+        "verseStart": 14
+      },
+      {
+        "bookId": "JHN",
+        "chapter": 3,
+        "verseStart": 16
+      },
+      {
+        "bookId": "JHN",
+        "chapter": 14,
+        "verseStart": 6
+      }
+    ],
+    "keywords": [
+      "jesus",
+      "christ",
+      "son of god",
+      "savior",
+      "యేసు",
+      "క్రీస్తు",
+      "yesu"
+    ],
+    "reviewStatus": "UNREVIEWED_DRAFT"
+  },
+  {
+    "id": "QA_JESUS_002",
+    "topic": "Jesus Christ",
+    "questionEn": "Why did Jesus die on the cross?",
+    "questionTe": "యేసు సిలువపై ఎందుకు మరణించాడు?",
+    "romanizedAliases": [
+      "yesu siluvapai enduku chanipoyadu",
+      "jesus cross enduku"
+    ],
+    "answerEn": "According to the New Testament, Jesus died voluntarily as a sacrifice for the sins of humanity. His death pays the penalty of sin so believers can receive forgiveness and eternal life.",
+    "answerTe": "కొత్త నిబంధన ప్రకారం మానవుల పాపాలకు ప్రాయశ్చిత్తముగా యేసు సిలువపై తన ప్రాణాన్ని స్వచ్ఛందంగా అర్పించాడు. దీని ద్వారా విశ్వసించేవారికి పాప క్షమాపణ మరియు నిత్యజీవం లభిస్తాయి.",
+    "references": [
+      {
+        "bookId": "ISA",
+        "chapter": 53,
+        "verseStart": 5
+      },
+      {
+        "bookId": "ROM",
+        "chapter": 5,
+        "verseStart": 8
+      },
+      {
+        "bookId": "1PE",
+        "chapter": 2,
+        "verseStart": 24
+      }
+    ],
+    "keywords": [
+      "cross",
+      "death",
+      "sacrifice",
+      "sin",
+      "సిలువ",
+      "మరణం",
+      "siluva"
+    ],
+    "reviewStatus": "UNREVIEWED_DRAFT"
+  },
+  {
+    "id": "QA_JESUS_003",
+    "topic": "Jesus Christ",
+    "questionEn": "What does John 3:16 mean?",
+    "questionTe": "యోహాను 3:16 యొక్క అర్థం ఏమిటి?",
+    "romanizedAliases": [
+      "yohanu 3 16 artham",
+      "john 3 16 meaning"
+    ],
+    "answerEn": "John 3:16 summarizes the gospel: God loved the world so deeply that He gave His only begotten Son, Jesus Christ. Everyone who puts their faith in Him receives eternal life rather than perishing.",
+    "answerTe": "యోహాను 3:16 సువార్త సారాంశాన్ని వివరిస్తుంది: దేవుడు లోకమును ఎంతో ప్రేమించి తన ఏకైక కుమారుడైన యేసును అనుగ్రహించాడు. ఆయనయందు విశ్వాసముంచే ప్రతివాడు నశింపక నిత్యజీవం పొందుతాడు.",
+    "references": [
+      {
+        "bookId": "JHN",
+        "chapter": 3,
+        "verseStart": 16
+      },
+      {
+        "bookId": "JHN",
+        "chapter": 3,
+        "verseStart": 17
+      }
+    ],
+    "keywords": [
+      "john 3:16",
+      "gospel",
+      "eternal life",
+      "love",
+      "యోహాను",
+      "నిత్యజీవం",
+      "yohanu"
+    ],
+    "reviewStatus": "UNREVIEWED_DRAFT"
+  },
+  {
+    "id": "QA_JESUS_004",
+    "topic": "Jesus Christ",
+    "questionEn": "What did Jesus say about being the way, truth, and life?",
+    "questionTe": "యేసు మార్గము, సత్యము, జీవము అని ఏమి చెప్పాడు?",
+    "romanizedAliases": [
+      "margamu satyamu jeevamu",
+      "way truth life jesus"
+    ],
+    "answerEn": "In John 14:6, Jesus declares that He is the way, the truth, and the life, and that no one comes to the Father except through Him. Christian theology understands this as Christ's unique role as mediator between God and humanity.",
+    "answerTe": "యోహాను 14:6 లో యేసు తానే మార్గము, సత్యము, జీవము అనియు, తన ద్వారానే తప్ప తండ్రి యొద్దకు ఎవరును రాలేరనియు స్పష్టంగా ప్రకటించాడు. ఇది మానవుని దేవునితో కలిపే ఆయన ప్రత్యేక స్థానమును చూపిస్తుంది.",
+    "references": [
+      {
+        "bookId": "JHN",
+        "chapter": 14,
+        "verseStart": 6
+      },
+      {
+        "bookId": "1TI",
+        "chapter": 2,
+        "verseStart": 5
+      }
+    ],
+    "keywords": [
+      "way",
+      "truth",
+      "life",
+      "mediator",
+      "మార్గము",
+      "సత్యము",
+      "జీవము"
+    ],
+    "reviewStatus": "UNREVIEWED_DRAFT"
+  },
+  {
+    "id": "QA_JESUS_005",
+    "topic": "Jesus Christ",
+    "questionEn": "What is the Good Shepherd passage about?",
+    "questionTe": "మంచి కాపరి గురించి బైబిల్ ఏమి చెబుతుంది?",
+    "romanizedAliases": [
+      "manchi kapari evaru",
+      "good shepherd jesus"
+    ],
+    "answerEn": "Jesus calls Himself the Good Shepherd who knows His sheep personally and lays down His life for them. Like Psalm 23, it reassures believers of Christ's guidance, protection, and care.",
+    "answerTe": "యేసు తనను తాను మంచి కాపరిగా వర్ణిస్తూ, తన గొర్రెలను ఎరిగి వాటి కొరకు తన ప్రాణాన్ని పెడతానని చెప్పాడు. ఇది కీర్తనలు 23 వలె ఆయన నడిపింపును, సంరక్షణను తెలియజేస్తుంది.",
+    "references": [
+      {
+        "bookId": "JHN",
+        "chapter": 10,
+        "verseStart": 11
+      },
+      {
+        "bookId": "JHN",
+        "chapter": 10,
+        "verseStart": 14
+      },
+      {
+        "bookId": "PSA",
+        "chapter": 23,
+        "verseStart": 1
+      }
+    ],
+    "keywords": [
+      "shepherd",
+      "sheep",
+      "protection",
+      "కాపరి",
+      "మంచి కాపరి",
+      "kapari"
+    ],
+    "reviewStatus": "UNREVIEWED_DRAFT"
+  },
+  {
+    "id": "QA_JESUS_006",
+    "topic": "Jesus Christ",
+    "questionEn": "What is the Sermon on the Mount?",
+    "questionTe": "కొండపై ప్రసంగం అంటే ఏమిటి?",
+    "romanizedAliases": [
+      "kondapai prasangam enti",
+      "sermon on the mount telugu"
+    ],
+    "answerEn": "Recorded in Matthew 5–7, the Sermon on the Mount is Jesus' core teaching on life in God's kingdom. It includes the Beatitudes, guidance on loving enemies, the Lord's Prayer, and building life on Christ's words.",
+    "answerTe": "మత్తయి 5–7 అధ్యాయాలలో ఉన్న కొండపై ప్రసంగం దేవుని రాజ్య జీవన విధానాన్ని బోధిస్తుంది. ఇందులో ధన్యతలు, శత్రువులను ప్రేమించడం, ప్రభువు నేర్పిన ప్రార్థన, మరియు వాక్యంపై జీవితాన్ని కట్టుకోవడం వంటివి ఉన్నాయి.",
+    "references": [
+      {
+        "bookId": "MAT",
+        "chapter": 5,
+        "verseStart": 1,
+        "verseEnd": 12
+      },
+      {
+        "bookId": "MAT",
+        "chapter": 7,
+        "verseStart": 24,
+        "verseEnd": 27
+      }
+    ],
+    "keywords": [
+      "sermon",
+      "mount",
+      "beatitudes",
+      "కొండపై ప్రసంగం",
+      "ధన్యతలు",
+      "kondapai"
+    ],
+    "reviewStatus": "UNREVIEWED_DRAFT"
+  },
+  {
+    "id": "QA_JESUS_007",
+    "topic": "Jesus Christ",
+    "questionEn": "What are the Beatitudes?",
+    "questionTe": "ధన్యతలు అంటే ఏమిటి?",
+    "romanizedAliases": [
+      "dhanyatalu enti",
+      "beatitudes meaning"
+    ],
+    "answerEn": "The Beatitudes in Matthew 5:3–12 are eight blessings Jesus spoke describing attitudes of humility, mercy, purity, and peacemaking that reflect God's kingdom.",
+    "answerTe": "మత్తయి 5:3–12 లో యేసు చెప్పిన ధన్యతలు దేవుని రాజ్యంలో ఆశీర్వదించబడే వినయం, కనికరం, హృదయ శుద్ధి, సమాధానపరిచే స్వభావం వంటి గుణాలను వివరిస్తాయి.",
+    "references": [
+      {
+        "bookId": "MAT",
+        "chapter": 5,
+        "verseStart": 3,
+        "verseEnd": 12
+      }
+    ],
+    "keywords": [
+      "beatitudes",
+      "blessed",
+      "humility",
+      "ధన్యతలు",
+      "dhanyatalu"
+    ],
+    "reviewStatus": "UNREVIEWED_DRAFT"
+  },
+  {
+    "id": "QA_JESUS_008",
+    "topic": "Jesus Christ",
+    "questionEn": "What is the Great Commission?",
+    "questionTe": "మహా ఆజ్ఞ (సువార్త ఆజ్ఞ) అంటే ఏమిటి?",
+    "romanizedAliases": [
+      "maha ajna enti",
+      "great commission jesus"
+    ],
+    "answerEn": "Before ascending to heaven, Jesus commanded His disciples in Matthew 28:18–20 to go and make disciples of all nations, baptizing them and teaching them to obey everything He commanded, promising to be with them always.",
+    "answerTe": "పరలోకానికి ఆరోహణమయ్యే ముందు మత్తయి 28:18–20 లో యేసు తన శిష్యులను సమస్త జనులను శిష్యులుగా చేసి, బాప్తిస్మమిచ్చి, తన ఆజ్ఞలను బోధించమని ఆజ్ఞాపించాడు మరియు ఎల్లప్పుడూ తోడుగా ఉంటానని వాగ్దానం చేశాడు.",
+    "references": [
+      {
+        "bookId": "MAT",
+        "chapter": 28,
+        "verseStart": 18,
+        "verseEnd": 20
+      },
+      {
+        "bookId": "MRK",
+        "chapter": 16,
+        "verseStart": 15
+      }
+    ],
+    "keywords": [
+      "commission",
+      "disciples",
+      "baptism",
+      "gospel",
+      "మహా ఆజ్ఞ",
+      "శిష్యులు",
+      "suvartha"
+    ],
+    "reviewStatus": "UNREVIEWED_DRAFT"
+  },
+  {
+    "id": "QA_JESUS_009",
+    "topic": "Jesus Christ",
+    "questionEn": "Did Jesus live a sinless life?",
+    "questionTe": "యేసు పాపరహిత జీవితం జీవించాడా?",
+    "romanizedAliases": [
+      "yesu paparahituda",
+      "jesus without sin"
+    ],
+    "answerEn": "Yes. Scripture explicitly teaches that Jesus was tempted in every way like us yet remained completely without sin, qualifying Him to be our perfect High Priest and sacrifice.",
+    "answerTe": "అవును. యేసు మనవలె సమస్త విషయాల్లో శోధింపబడినప్పటికీ ఏ పాపమును చేయని పరిశుద్ధుడు అని బైబిల్ స్పష్టం చేస్తుంది. అందుకే ఆయన పరిపూర్ణమైన ప్రధాన యాజకుడు మరియు బలియాగము అయ్యాడు.",
+    "references": [
+      {
+        "bookId": "HEB",
+        "chapter": 4,
+        "verseStart": 15
+      },
+      {
+        "bookId": "2CO",
+        "chapter": 5,
+        "verseStart": 21
+      },
+      {
+        "bookId": "1PE",
+        "chapter": 2,
+        "verseStart": 22
+      }
+    ],
+    "keywords": [
+      "sinless",
+      "tempted",
+      "holy",
+      "high priest",
+      "పాపరహితుడు",
+      "పరిశుద్ధుడు"
+    ],
+    "reviewStatus": "UNREVIEWED_DRAFT"
+  },
+  {
+    "id": "QA_JESUS_010",
+    "topic": "Jesus Christ",
+    "questionEn": "Will Jesus return again?",
+    "questionTe": "యేసు మరలా వస్తాడా?",
+    "romanizedAliases": [
+      "yesu malli vastada",
+      "second coming jesus"
+    ],
+    "answerEn": "The New Testament promises that Jesus will return visibly in glory to judge the living and the dead, gather believers, and establish God's everlasting kingdom. Scripture also notes no one knows the exact day or hour.",
+    "answerTe": "కొత్త నిబంధన ప్రకారం యేసు మహిమతో మరలా తిరిగి వచ్చి న్యాయం తీర్చి, విశ్వాసులను సమకూర్చి, దేవుని నిత్య రాజ్యాన్ని స్థాపిస్తాడు. అయితే ఆ దినము, ఆ గడియ ఎవరికీ తెలియదని బైబిల్ చెబుతుంది.",
+    "references": [
+      {
+        "bookId": "MAT",
+        "chapter": 24,
+        "verseStart": 36
+      },
+      {
+        "bookId": "ACT",
+        "chapter": 1,
+        "verseStart": 11
+      },
+      {
+        "bookId": "REV",
+        "chapter": 22,
+        "verseStart": 20
+      }
+    ],
+    "keywords": [
+      "second coming",
+      "return",
+      "glory",
+      "రెండవ రాకడ",
+      "yesu rakada"
+    ],
+    "reviewStatus": "UNREVIEWED_DRAFT"
+  },
+  {
+    "id": "QA_GOD_001",
+    "topic": "God and Holy Spirit",
+    "questionEn": "Who is God according to the Bible?",
+    "questionTe": "బైబిల్ ప్రకారం దేవుడు ఎవరు?",
+    "romanizedAliases": [
+      "devudu evaru",
+      "who is god bible"
+    ],
+    "answerEn": "The Bible reveals God as the eternal Creator of heaven and earth—holy, loving, righteous, merciful, all-powerful, and unchanging. Scripture also teaches He is spirit and worthy of worship in spirit and truth.",
+    "answerTe": "బైబిల్ దేవుని ఆకాశమును, భూమిని సృష్టించిన నిత్యుడిగా, పరిశుద్ధుడుగా, ప్రేమమయుడుగా, నీతిమంతుడుగా మరియు సర్వశక్తుడుగా పరిచయం చేస్తుంది. ఆయన ఆత్మ స్వరూపి గనుక ఆత్మతోను సత్యముతోను ఆరాధింపబడాలి.",
+    "references": [
+      {
+        "bookId": "GEN",
+        "chapter": 1,
+        "verseStart": 1
+      },
+      {
+        "bookId": "JHN",
+        "chapter": 4,
+        "verseStart": 24
+      },
+      {
+        "bookId": "1JN",
+        "chapter": 4,
+        "verseStart": 8
+      },
+      {
+        "bookId": "MAL",
+        "chapter": 3,
+        "verseStart": 6
+      }
+    ],
+    "keywords": [
+      "god",
+      "creator",
+      "holy",
+      "almighty",
+      "దేవుడు",
+      "సృష్టికర్త",
+      "devudu"
+    ],
+    "reviewStatus": "UNREVIEWED_DRAFT"
+  },
+  {
+    "id": "QA_GOD_002",
+    "topic": "God and Holy Spirit",
+    "questionEn": "Who is the Holy Spirit?",
+    "questionTe": "పరిశుద్ధాత్మ ఎవరు?",
+    "romanizedAliases": [
+      "parishudha atma evaru",
+      "pavitra atma evaru",
+      "holy spirit"
+    ],
+    "answerEn": "Scripture presents the Holy Spirit as God's personal presence who dwells in believers, teaches truth, convicts of sin, comforts, guides, and empowers Christian living and witness.",
+    "answerTe": "బైబిల్ పరిశుద్ధాత్మను విశ్వాసులలో నివసించే దేవుని ఆత్మగా బోధిస్తుంది. ఆయన సత్యమును బోధిస్తాడు, పాపమును గూర్చి ఒప్పిస్తాడు, ఆదరిస్తాడు, నడిపిస్తాడు మరియు సాక్ష్యమివ్వడానికి శక్తిని ఇస్తాడు.",
+    "references": [
+      {
+        "bookId": "JHN",
+        "chapter": 14,
+        "verseStart": 16,
+        "verseEnd": 17
+      },
+      {
+        "bookId": "JHN",
+        "chapter": 14,
+        "verseStart": 26
+      },
+      {
+        "bookId": "ACT",
+        "chapter": 1,
+        "verseStart": 8
+      }
+    ],
+    "keywords": [
+      "holy spirit",
+      "comforter",
+      "helper",
+      "పరిశుద్ధాత్మ",
+      "ఆదరణకర్త",
+      "parishudhathma"
+    ],
+    "reviewStatus": "UNREVIEWED_DRAFT"
+  },
+  {
+    "id": "QA_GOD_003",
+    "topic": "God and Holy Spirit",
+    "questionEn": "What is the fruit of the Spirit?",
+    "questionTe": "ఆత్మ ఫలములు అంటే ఏమిటి?",
+    "romanizedAliases": [
+      "atma phalamulu enti",
+      "fruit of the spirit telugu"
+    ],
+    "answerEn": "In Galatians 5:22–23, Paul lists the fruit of the Spirit as love, joy, peace, longsuffering, gentleness, goodness, faith, meekness, and temperance. These qualities grow as believers walk with God.",
+    "answerTe": "గలతీయులకు 5:22–23 ప్రకారం ఆత్మ ఫలములు ప్రేమ, సంతోషము, సమాధానము, దీర్ఘశాంతము, దయాళుత్వము, మంచితనము, విశ్వాసము, సాత్వికము, ఆశానిగ్రహము. దేవునితో నడుస్తున్నప్పుడు ఇవి మన జీవితంలో ఫలిస్తాయి.",
+    "references": [
+      {
+        "bookId": "GAL",
+        "chapter": 5,
+        "verseStart": 22,
+        "verseEnd": 23
+      }
+    ],
+    "keywords": [
+      "fruit",
+      "spirit",
+      "galatians",
+      "love",
+      "joy",
+      "peace",
+      "ఆత్మ ఫలములు",
+      "ఫలము"
+    ],
+    "reviewStatus": "UNREVIEWED_DRAFT"
+  },
+  {
+    "id": "QA_GOD_004",
+    "topic": "God and Holy Spirit",
+    "questionEn": "What does the Bible say about the Trinity?",
+    "questionTe": "త్రిత్వం (తండ్రి, కుమారుడు, పరిశుద్ధాత్మ) గురించి బైబిల్ ఏమి చెబుతుంది?",
+    "romanizedAliases": [
+      "trithvam enti",
+      "trinity bible"
+    ],
+    "answerEn": "While the word 'Trinity' does not appear in the Bible text itself, Scripture reveals one God in three distinct persons: Father, Son (Jesus Christ), and Holy Spirit—seen together at Jesus' baptism and in the Great Commission.",
+    "answerTe": "‘త్రిత్వం’ అనే పదం బైబిల్‌లో నేరుగా లేనప్పటికీ, ఒక్కడే దేవుడు తండ్రిగా, కుమారునిగా (యేసు క్రీస్తుగా), పరిశుద్ధాత్మగా బయలుపరచబడినట్టు యేసు బాప్తిస్మం మరియు మహా ఆజ్ఞలో స్పష్టంగా కనిపిస్తుంది.",
+    "references": [
+      {
+        "bookId": "MAT",
+        "chapter": 28,
+        "verseStart": 19
+      },
+      {
+        "bookId": "MAT",
+        "chapter": 3,
+        "verseStart": 16,
+        "verseEnd": 17
+      },
+      {
+        "bookId": "2CO",
+        "chapter": 13,
+        "verseStart": 14
+      }
+    ],
+    "keywords": [
+      "trinity",
+      "father",
+      "son",
+      "spirit",
+      "త్రిత్వం",
+      "trithvam"
+    ],
+    "reviewStatus": "UNREVIEWED_DRAFT"
+  },
+  {
+    "id": "QA_GOD_005",
+    "topic": "God and Holy Spirit",
+    "questionEn": "Is God always with us?",
+    "questionTe": "దేవుడు ఎల్లప్పుడూ మనతో ఉంటాడా?",
+    "romanizedAliases": [
+      "devudu manatho untada",
+      "is god with me"
+    ],
+    "answerEn": "Yes. God repeatedly promises His presence to His people—telling Joshua to be courageous, promising in Hebrews never to leave or forsake believers, and assuring them in Matthew 28:20 that Christ is with them always.",
+    "answerTe": "అవును. దేవుడు తన ప్రజలను ఎన్నడూ విడువను, ఎడబాయను అని వాగ్దానం చేశాడు. యెహోషువతో చెప్పినట్లు మరియు యేసు మత్తయి 28:20 లో చెప్పినట్లు ఆయన ఎల్లప్పుడూ మనతో ఉంటాడు.",
+    "references": [
+      {
+        "bookId": "JOS",
+        "chapter": 1,
+        "verseStart": 9
+      },
+      {
+        "bookId": "HEB",
+        "chapter": 13,
+        "verseStart": 5
+      },
+      {
+        "bookId": "MAT",
+        "chapter": 28,
+        "verseStart": 20
+      }
+    ],
+    "keywords": [
+      "presence",
+      "never leave",
+      "with us",
+      "తోడు",
+      "దేవుని తోడు",
+      "devudu thodu"
+    ],
+    "reviewStatus": "UNREVIEWED_DRAFT"
+  },
+  {
+    "id": "QA_GOD_006",
+    "topic": "God and Holy Spirit",
+    "questionEn": "Does God hear my prayers?",
+    "questionTe": "దేవుడు నా ప్రార్థనలు వింటాడా?",
+    "romanizedAliases": [
+      "devudu prardhana vintada",
+      "does god hear prayer"
+    ],
+    "answerEn": "Scripture teaches that God draws near to all who call on Him in truth and listens when believers pray according to His will. His answer may be yes, wait, or a wiser alternative.",
+    "answerTe": "సత్యముతో తనకు మొఱ్ఱపెట్టు వారందరికీ దేవుడు సమీపముగా ఉంటాడని, తన చిత్తానుసారంగా చేసే ప్రార్థనలను ఆయన తప్పక ఆలకిస్తాడని బైబిల్ హామీ ఇస్తుంది.",
+    "references": [
+      {
+        "bookId": "PSA",
+        "chapter": 145,
+        "verseStart": 18
+      },
+      {
+        "bookId": "1JN",
+        "chapter": 5,
+        "verseStart": 14
+      },
+      {
+        "bookId": "JER",
+        "chapter": 29,
+        "verseStart": 12
+      }
+    ],
+    "keywords": [
+      "hear prayer",
+      "listen",
+      "answer",
+      "ప్రార్థన వింటాడా",
+      "prardhana"
+    ],
+    "reviewStatus": "UNREVIEWED_DRAFT"
+  },
+  {
+    "id": "QA_GOD_007",
+    "topic": "God and Holy Spirit",
+    "questionEn": "How can we know God's will?",
+    "questionTe": "దేవుని చిత్తమును ఎలా తెలుసుకోవాలి?",
+    "romanizedAliases": [
+      "devuni chittam ela telusukovali",
+      "gods will"
+    ],
+    "answerEn": "The Bible guides believers to know God's will by reading Scripture, praying for wisdom, obeying clear commands (like living morally and gratefully), and allowing the mind to be renewed by God's Word.",
+    "answerTe": "బైబిల్ వాక్యము చదువుట ద్వారా, జ్ఞానం కొరకు ప్రార్థించుట ద్వారా, దేవుని స్పష్టమైన ఆజ్ఞలకు లోబడుట ద్వారా మరియు మనస్సును వాక్యంతో నూతనపరచుకొనుట ద్వారా దేవుని చిత్తాన్ని తెలుసుకోవచ్చు.",
+    "references": [
+      {
+        "bookId": "ROM",
+        "chapter": 12,
+        "verseStart": 2
+      },
+      {
+        "bookId": "PRO",
+        "chapter": 3,
+        "verseStart": 5,
+        "verseEnd": 6
+      },
+      {
+        "bookId": "JAS",
+        "chapter": 1,
+        "verseStart": 5
+      },
+      {
+        "bookId": "1TH",
+        "chapter": 5,
+        "verseStart": 18
+      }
+    ],
+    "keywords": [
+      "will of god",
+      "guidance",
+      "wisdom",
+      "చిత్తం",
+      "దేవుని చిత్తం",
+      "chittam"
+    ],
+    "reviewStatus": "UNREVIEWED_DRAFT"
+  },
+  {
+    "id": "QA_GOD_008",
+    "topic": "God and Holy Spirit",
+    "questionEn": "What does it mean that God is love?",
+    "questionTe": "దేవుడు ప్రేమస్వరూపి అంటే ఏమిటి?",
+    "romanizedAliases": [
+      "devudu prema swarupi",
+      "god is love"
+    ],
+    "answerEn": "1 John 4:8 teaches that love is essential to God's nature, not merely one of His actions. His love is proven by sending Christ to save us even while we were sinners—yet His love also remains holy and just.",
+    "answerTe": "1 యోహాను 4:8 ప్రకారం ప్రేమ అనేది దేవుని స్వభావం. మనం పాపులమై ఉండగానే క్రీస్తును మన కొరకు మరణించడానికి పంపడమే దేవుని అపారమైన ప్రేమకు రుజువు.",
+    "references": [
+      {
+        "bookId": "1JN",
+        "chapter": 4,
+        "verseStart": 8
+      },
+      {
+        "bookId": "1JN",
+        "chapter": 4,
+        "verseStart": 10
+      },
+      {
+        "bookId": "ROM",
+        "chapter": 5,
+        "verseStart": 8
+      }
+    ],
+    "keywords": [
+      "god is love",
+      "agape",
+      "mercy",
+      "ప్రేమ",
+      "దేవుని ప్రేమ",
+      "prema"
+    ],
+    "reviewStatus": "UNREVIEWED_DRAFT"
+  },
+  {
+    "id": "QA_GOD_009",
+    "topic": "God and Holy Spirit",
+    "questionEn": "Does God change His promises?",
+    "questionTe": "దేవుడు తన వాగ్దానాలను మారుస్తాడా?",
+    "romanizedAliases": [
+      "devudu marathada",
+      "god unchanging promises"
+    ],
+    "answerEn": "Scripture teaches that God is faithful and unchanging. What He promises in His Word stands firm across generations, unlike shifting human moods or circumstances.",
+    "answerTe": "దేవుడు నమ్మకమైనవాడు మరియు మారనివాడు అని బైబిల్ బోధిస్తుంది. మనుషులు మారినా, పరిస్థితులు మారినా దేవుని వాక్యము మరియు వాగ్దానములు స్థిరంగా నిలుస్తాయి.",
+    "references": [
+      {
+        "bookId": "MAL",
+        "chapter": 3,
+        "verseStart": 6
+      },
+      {
+        "bookId": "NUM",
+        "chapter": 23,
+        "verseStart": 19
+      },
+      {
+        "bookId": "HEB",
+        "chapter": 13,
+        "verseStart": 8
+      },
+      {
+        "bookId": "2CO",
+        "chapter": 1,
+        "verseStart": 20
+      }
+    ],
+    "keywords": [
+      "faithful",
+      "unchanging",
+      "promises",
+      "వాగ్దానములు",
+      "నమ్మకమైనవాడు"
+    ],
+    "reviewStatus": "UNREVIEWED_DRAFT"
+  },
+  {
+    "id": "QA_GOD_010",
+    "topic": "God and Holy Spirit",
+    "questionEn": "Why does God allow trials and suffering?",
+    "questionTe": "దేవుడు కష్టాలను ఎందుకు అనుమతిస్తాడు?",
+    "romanizedAliases": [
+      "devudu kashtalu enduku istadu",
+      "why suffering bible"
+    ],
+    "answerEn": "The Bible does not give one simple answer for every pain, yet it shows that God remains close to the brokenhearted and can use trials to deepen endurance, character, and hope—ultimately promising to wipe away every tear.",
+    "answerTe": "ప్రతి కష్టానికి ఒకే కారణాన్ని బైబిల్ చెప్పదు, కానీ విరిగిన హృదయం గలవారికి దేవుడు సమీపంగా ఉండి, శ్రమల ద్వారా సహనం మరియు విశ్వాసాన్ని పెంపొందిస్తాడు. చివరకు ప్రతి కన్నీటిని తుడిచివేస్తానని వాగ్దానం చేశాడు.",
+    "references": [
+      {
+        "bookId": "ROM",
+        "chapter": 8,
+        "verseStart": 28
+      },
+      {
+        "bookId": "PSA",
+        "chapter": 34,
+        "verseStart": 18
+      },
+      {
+        "bookId": "JAS",
+        "chapter": 1,
+        "verseStart": 2,
+        "verseEnd": 4
+      },
+      {
+        "bookId": "REV",
+        "chapter": 21,
+        "verseStart": 4
+      }
+    ],
+    "keywords": [
+      "suffering",
+      "trials",
+      "pain",
+      "comfort",
+      "కష్టాలు",
+      "శ్రమలు",
+      "kashtalu"
+    ],
+    "reviewStatus": "UNREVIEWED_DRAFT"
+  },
+  {
+    "id": "QA_FAITH_001",
+    "topic": "Faith and Salvation",
+    "questionEn": "What is faith according to the Bible?",
+    "questionTe": "బైబిల్ ప్రకారం విశ్వాసం అంటే ఏమిటి?",
+    "romanizedAliases": [
+      "vishwasam ante enti",
+      "viswasam ante enti",
+      "what is faith"
+    ],
+    "answerEn": "Hebrews 11:1 defines faith as the substance of things hoped for and the evidence of things not seen. It means trusting God's character and promises even when outcomes are invisible.",
+    "answerTe": "హెబ్రీయులకు 11:1 ప్రకారం విశ్వాసమనునది నిరీక్షింపబడువాటి యొక్క నిజ స్వరూపమును, అదృశ్యమైనవి ఉన్నవనుటకు రుజువును అయి ఉన్నది. కనిపించకపోయినా దేవుని వాగ్దానాలను నమ్మడమే నిజమైన విశ్వాసం.",
+    "references": [
+      {
+        "bookId": "HEB",
+        "chapter": 11,
+        "verseStart": 1
+      },
+      {
+        "bookId": "HEB",
+        "chapter": 11,
+        "verseStart": 6
+      },
+      {
+        "bookId": "2CO",
+        "chapter": 5,
+        "verseStart": 7
+      }
+    ],
+    "keywords": [
+      "faith",
+      "trust",
+      "belief",
+      "hebrews 11",
+      "విశ్వాసం",
+      "vishwasam"
+    ],
+    "reviewStatus": "UNREVIEWED_DRAFT"
+  },
+  {
+    "id": "QA_FAITH_002",
+    "topic": "Faith and Salvation",
+    "questionEn": "How can a person be saved?",
+    "questionTe": "ఒక వ్యక్తి ఎలా రక్షణ పొందగలడు?",
+    "romanizedAliases": [
+      "rakshana ela pondali",
+      "how to be saved bible"
+    ],
+    "answerEn": "Scripture teaches that salvation is a free gift of God's grace, received through repentance and faith in Jesus Christ as Lord and Savior—not earned by human good works.",
+    "answerTe": "బైబిల్ ప్రకారం రక్షణ మనుషుల స్వంత క్రియల ద్వారా కాదు గానీ, దేవుని కృప ద్వారా యేసు క్రీస్తునందు విశ్వాసముంచి, పాపముల విషయమై పశ్చాత్తాపపడినప్పుడు ఉచితంగా లభిస్తుంది.",
+    "references": [
+      {
+        "bookId": "EPH",
+        "chapter": 2,
+        "verseStart": 8,
+        "verseEnd": 9
+      },
+      {
+        "bookId": "ROM",
+        "chapter": 10,
+        "verseStart": 9,
+        "verseEnd": 10
+      },
+      {
+        "bookId": "ACT",
+        "chapter": 16,
+        "verseStart": 31
+      }
+    ],
+    "keywords": [
+      "salvation",
+      "saved",
+      "grace",
+      "repentance",
+      "రక్షణ",
+      "కృప",
+      "rakshana"
+    ],
+    "reviewStatus": "UNREVIEWED_DRAFT"
+  },
+  {
+    "id": "QA_FAITH_003",
+    "topic": "Faith and Salvation",
+    "questionEn": "What does grace mean?",
+    "questionTe": "కృప అంటే ఏమిటి?",
+    "romanizedAliases": [
+      "krupa ante enti",
+      "grace meaning bible"
+    ],
+    "answerEn": "Grace means God's undeserved favor and kindness toward sinners. Ephesians 2:8–9 teaches that salvation comes by grace through faith, so no one can boast of earning it.",
+    "answerTe": "కృప అనగా అర్హత లేని వారికి దేవుడు చూపించే ఉచితమైన దయ మరియు ప్రేమ. మనం ఏ క్రియల వలన కాక దేవుని కృప చేతనే రక్షింపబడ్డామని ఎఫెసీయులకు 2:8–9 బోధిస్తుంది.",
+    "references": [
+      {
+        "bookId": "EPH",
+        "chapter": 2,
+        "verseStart": 8,
+        "verseEnd": 9
+      },
+      {
+        "bookId": "ROM",
+        "chapter": 3,
+        "verseStart": 24
+      },
+      {
+        "bookId": "2CO",
+        "chapter": 12,
+        "verseStart": 9
+      }
+    ],
+    "keywords": [
+      "grace",
+      "favor",
+      "mercy",
+      "gift",
+      "కృప",
+      "krupa"
+    ],
+    "reviewStatus": "UNREVIEWED_DRAFT"
+  },
+  {
+    "id": "QA_FAITH_004",
+    "topic": "Faith and Salvation",
+    "questionEn": "What is repentance?",
+    "questionTe": "మారుమనస్సు (పశ్చాత్తాపం) అంటే ఏమిటి?",
+    "romanizedAliases": [
+      "marumanassu ante enti",
+      "repentance meaning"
+    ],
+    "answerEn": "Repentance means more than feeling sorry—it is a genuine change of heart and mind that turns away from sin and turns toward God in faith and obedience.",
+    "answerTe": "మారుమనస్సు అంటే కేవలం బాధపడటమే కాదు; పాప మార్గాన్ని విడిచిపెట్టి, హృదయపూర్వకంగా దేవుని వైపుకు తిరిగి ఆయన మార్గంలో నడవడం.",
+    "references": [
+      {
+        "bookId": "ACT",
+        "chapter": 3,
+        "verseStart": 19
+      },
+      {
+        "bookId": "1JN",
+        "chapter": 1,
+        "verseStart": 9
+      },
+      {
+        "bookId": "2CO",
+        "chapter": 7,
+        "verseStart": 10
+      }
+    ],
+    "keywords": [
+      "repentance",
+      "turn",
+      "confess",
+      "sin",
+      "మారుమనస్సు",
+      "పశ్చాత్తాపం",
+      "marumanassu"
+    ],
+    "reviewStatus": "UNREVIEWED_DRAFT"
+  },
+  {
+    "id": "QA_FAITH_005",
+    "topic": "Faith and Salvation",
+    "questionEn": "What does Romans 8:28 mean?",
+    "questionTe": "రోమీయులకు 8:28 యొక్క అర్థం ఏమిటి?",
+    "romanizedAliases": [
+      "romiyulaku 8 28 artham",
+      "romans 8 28 meaning"
+    ],
+    "answerEn": "Romans 8:28 promises that God works all things—not just pleasant ones—together for the ultimate good of those who love Him and are called according to His purpose (explained in verse 29 as becoming like Christ).",
+    "answerTe": "రోమీయులకు 8:28 ప్రకారం దేవుని ప్రేమించేవారికి, ఆయన సంకల్పం చొప్పున పిలువబడినవారికి మేలు కలుగుటకై సమస్తమును సమకూడి జరుగుతున్నవి. దేవుడు కష్టాలను సైతం మన ఆత్మీయ మేలు కొరకు వినియోగిస్తాడు.",
+    "references": [
+      {
+        "bookId": "ROM",
+        "chapter": 8,
+        "verseStart": 28
+      },
+      {
+        "bookId": "ROM",
+        "chapter": 8,
+        "verseStart": 29
+      }
+    ],
+    "keywords": [
+      "romans 8:28",
+      "all things",
+      "good",
+      "purpose",
+      "రోమీయులకు",
+      "మేలు"
+    ],
+    "reviewStatus": "UNREVIEWED_DRAFT"
+  },
+  {
+    "id": "QA_FAITH_006",
+    "topic": "Faith and Salvation",
+    "questionEn": "How are faith and works connected?",
+    "questionTe": "విశ్వాసం మరియు క్రియల మధ్య సంబంధం ఏమిటి?",
+    "romanizedAliases": [
+      "vishwasam kriyalu",
+      "faith without works"
+    ],
+    "answerEn": "Paul emphasizes that we are saved by grace through faith alone, not works (Ephesians 2:8–9), while James clarifies that living, genuine faith naturally produces love and good deeds (James 2:17).",
+    "answerTe": "మనం క్రియల ద్వారా కాదు విశ్వాసం ద్వారానే రక్షింపబడతామని పౌలు బోధిస్తే (ఎఫెసీ 2:8–9), నిజమైన విశ్వాసం మంచి క్రియల ద్వారా తనను తాను రుజువు చేసుకుంటుందని యాకోబు స్పష్టం చేస్తాడు (యాకోబు 2:17).",
+    "references": [
+      {
+        "bookId": "EPH",
+        "chapter": 2,
+        "verseStart": 8,
+        "verseEnd": 10
+      },
+      {
+        "bookId": "JAS",
+        "chapter": 2,
+        "verseStart": 17
+      }
+    ],
+    "keywords": [
+      "faith",
+      "works",
+      "deeds",
+      "james",
+      "క్రియలు",
+      "విశ్వాసం"
+    ],
+    "reviewStatus": "UNREVIEWED_DRAFT"
+  },
+  {
+    "id": "QA_FAITH_007",
+    "topic": "Faith and Salvation",
+    "questionEn": "What does it mean to be born again?",
+    "questionTe": "క్రొత్తగా జన్మించడం అంటే ఏమిటి?",
+    "romanizedAliases": [
+      "krottaga janminchadam",
+      "born again meaning"
+    ],
+    "answerEn": "When Jesus told Nicodemus 'ye must be born again' (John 3:3), He described a spiritual rebirth brought about by the Holy Spirit that gives a believer a new heart, new desires, and eternal life.",
+    "answerTe": "నికోదేముతో యేసు 'క్రొత్తగా జన్మించాలి' అన్న మాట శారీరక జన్మ గురించి కాదు; పరిశుద్ధాత్మ ద్వారా హృదయం మారి దేవుని బిడ్డగా నూతన ఆత్మీయ జీవితం పొందడాన్ని సూచిస్తుంది.",
+    "references": [
+      {
+        "bookId": "JHN",
+        "chapter": 3,
+        "verseStart": 3
+      },
+      {
+        "bookId": "JHN",
+        "chapter": 3,
+        "verseStart": 5,
+        "verseEnd": 7
+      },
+      {
+        "bookId": "2CO",
+        "chapter": 5,
+        "verseStart": 17
+      }
+    ],
+    "keywords": [
+      "born again",
+      "new birth",
+      "nicodemus",
+      "క్రొత్తగా జన్మించు",
+      "నూతన సృష్టి"
+    ],
+    "reviewStatus": "UNREVIEWED_DRAFT"
+  },
+  {
+    "id": "QA_FAITH_008",
+    "topic": "Faith and Salvation",
+    "questionEn": "What is eternal life?",
+    "questionTe": "నిత్యజీవం అంటే ఏమిటి?",
+    "romanizedAliases": [
+      "nityajeevam ante enti",
+      "eternal life meaning"
+    ],
+    "answerEn": "In John 17:3, Jesus defines eternal life not only as living forever, but as knowing the only true God and Jesus Christ personally. It begins now through faith and lasts forever.",
+    "answerTe": "యోహాను 17:3 లో యేసు నిత్యజీవాన్ని కేవలం అనంతమైన ఆయుష్షుగా కాక, సత్య దేవుడైన తండ్రిని, ఆయన పంపిన యేసు క్రీస్తును ఎరిగియుండటంగా వివరించాడు.",
+    "references": [
+      {
+        "bookId": "JHN",
+        "chapter": 17,
+        "verseStart": 3
+      },
+      {
+        "bookId": "JHN",
+        "chapter": 10,
+        "verseStart": 10
+      },
+      {
+        "bookId": "ROM",
+        "chapter": 6,
+        "verseStart": 23
+      }
+    ],
+    "keywords": [
+      "eternal life",
+      "forever",
+      "heaven",
+      "నిత్యజీవం",
+      "nityajeevam"
+    ],
+    "reviewStatus": "UNREVIEWED_DRAFT"
+  },
+  {
+    "id": "QA_FAITH_009",
+    "topic": "Faith and Salvation",
+    "questionEn": "Is there condemnation for those in Christ?",
+    "questionTe": "క్రీస్తునందు ఉన్నవారికి శిక్షావిధి ఉందా?",
+    "romanizedAliases": [
+      "kreesthu shiksha vidhi",
+      "no condemnation romans 8"
+    ],
+    "answerEn": "Romans 8:1 assures believers that there is now no condemnation for those who are in Christ Jesus. Because Christ bore sin's judgment, God welcomes believers as His children.",
+    "answerTe": "రోమీయులకు 8:1 ప్రకారం క్రీస్తు యేసునందు ఉన్నవారికి ఏ శిక్షావిధియు లేదు. యేసు మన పాప శిక్షను భరించాడు కాబట్టి విశ్వాసులు దేవుని యెదుట నిర్దోషులుగా అంగీకరింపబడతారు.",
+    "references": [
+      {
+        "bookId": "ROM",
+        "chapter": 8,
+        "verseStart": 1
+      },
+      {
+        "bookId": "JHN",
+        "chapter": 5,
+        "verseStart": 24
+      }
+    ],
+    "keywords": [
+      "condemnation",
+      "forgiven",
+      "justified",
+      "శిక్షావిధి",
+      "క్షమాపణ"
+    ],
+    "reviewStatus": "UNREVIEWED_DRAFT"
+  },
+  {
+    "id": "QA_FAITH_010",
+    "topic": "Faith and Salvation",
+    "questionEn": "Can anything separate us from God's love?",
+    "questionTe": "దేవుని ప్రేమ నుండి మనలను ఏదైనా వేరు చేయగలదా?",
+    "romanizedAliases": [
+      "devuni prema nundi veru",
+      "separate from gods love"
+    ],
+    "answerEn": "Paul declares in Romans 8:38–39 that neither death, life, angels, powers, present troubles, nor future fears can separate believers from the love of God in Christ Jesus.",
+    "answerTe": "రోమీయులకు 8:38–39 ప్రకారం మరణమైనను, జీవమైనను, శ్రమలైనను, రాబోవు కాలమైనను క్రీస్తు యేసునందున్న దేవుని ప్రేమ నుండి మనలను ఏదియు వేరు చేయనేరదు.",
+    "references": [
+      {
+        "bookId": "ROM",
+        "chapter": 8,
+        "verseStart": 38,
+        "verseEnd": 39
+      }
+    ],
+    "keywords": [
+      "separate",
+      "gods love",
+      "security",
+      "వేరు చేయలేవు",
+      "దేవుని ప్రేమ"
+    ],
+    "reviewStatus": "UNREVIEWED_DRAFT"
+  },
+  {
+    "id": "QA_PRAYER_001",
+    "topic": "Prayer and Fasting",
+    "questionEn": "How should we pray?",
+    "questionTe": "మనం ఎలా ప్రార్థించాలి?",
+    "romanizedAliases": [
+      "prardhana ela cheyali",
+      "prarthana ela cheyali",
+      "how to pray"
+    ],
+    "answerEn": "Jesus taught believers to pray sincerely and simply—not to impress others. Using the Lord's Prayer as a pattern, we praise God, seek His will, ask for daily needs, request and offer forgiveness, and ask for protection.",
+    "answerTe": "యేసు వేషధారణ లేకుండా నిజాయితీగా, సరళంగా ప్రార్థించమని నేర్పించాడు. ప్రభువు నేర్పిన ప్రార్థన నమూనా ప్రకారం దేవుని స్తుతించి, ఆయన చిత్తమును కోరుతూ, అనుదిన అవసరాలు, క్షమాపణ, రక్షణ కొరకు ప్రార్థించాలి.",
+    "references": [
+      {
+        "bookId": "MAT",
+        "chapter": 6,
+        "verseStart": 5,
+        "verseEnd": 13
+      },
+      {
+        "bookId": "LUK",
+        "chapter": 11,
+        "verseStart": 1,
+        "verseEnd": 4
+      }
+    ],
+    "keywords": [
+      "pray",
+      "prayer",
+      "how to pray",
+      "ప్రార్థన",
+      "prardhana",
+      "prarthana"
+    ],
+    "reviewStatus": "UNREVIEWED_DRAFT"
+  },
+  {
+    "id": "QA_PRAYER_002",
+    "topic": "Prayer and Fasting",
+    "questionEn": "What is the Lord's Prayer?",
+    "questionTe": "ప్రభువు నేర్పిన ప్రార్థన ఏమిటి?",
+    "romanizedAliases": [
+      "prabhu prardhana",
+      "lords prayer telugu"
+    ],
+    "answerEn": "Recorded in Matthew 6:9–13, the Lord's Prayer begins 'Our Father which art in heaven, Hallowed be thy name' and models reverence, surrender to God's kingdom, dependence, forgiveness, and deliverance from evil.",
+    "answerTe": "మత్తయి 6:9–13 లో ఉన్న 'పరలోకమందున్న మా తండ్రీ' అనే ప్రార్థనలో దేవుని మహిమ, ఆయన రాజ్యము, అనుదిన ఆహారం, క్షమాపణ మరియు కీడు నుండి విముక్తి కోరడం వంటి అంశాలు ఉన్నాయి.",
+    "references": [
+      {
+        "bookId": "MAT",
+        "chapter": 6,
+        "verseStart": 9,
+        "verseEnd": 13
+      }
+    ],
+    "keywords": [
+      "lords prayer",
+      "our father",
+      "పరలోకమందున్న మా తండ్రీ",
+      "prabhu prardhana"
+    ],
+    "reviewStatus": "UNREVIEWED_DRAFT"
+  },
+  {
+    "id": "QA_PRAYER_003",
+    "topic": "Prayer and Fasting",
+    "questionEn": "Why should we pray without ceasing?",
+    "questionTe": "ఎడతెగక ప్రార్థన ఎందుకు చేయాలి?",
+    "romanizedAliases": [
+      "edategaka prardhana",
+      "pray without ceasing"
+    ],
+    "answerEn": "1 Thessalonians 5:17 encourages continual dependence on God throughout daily life—not endless spoken speeches, but an ongoing habit of turning our thoughts, gratitude, and needs toward Him.",
+    "answerTe": "1 థెస్సలొనీకయులకు 5:17 లోని 'ఎడతెగక ప్రార్థన చేయుడి' అంటే రోజంతా దేవునితో నిరంతర సహవాసం కలిగి, ప్రతి స్థితిలో ఆయనపై ఆధారపడటం మరియు కృతజ్ఞత చెల్లించడం.",
+    "references": [
+      {
+        "bookId": "1TH",
+        "chapter": 5,
+        "verseStart": 16,
+        "verseEnd": 18
+      },
+      {
+        "bookId": "EPH",
+        "chapter": 6,
+        "verseStart": 18
+      }
+    ],
+    "keywords": [
+      "unceasing",
+      "always pray",
+      "constant",
+      "ఎడతెగక",
+      "ప్రార్థన"
+    ],
+    "reviewStatus": "UNREVIEWED_DRAFT"
+  },
+  {
+    "id": "QA_PRAYER_004",
+    "topic": "Prayer and Fasting",
+    "questionEn": "What does the Bible say about fasting?",
+    "questionTe": "ఉపవాసం గురించి బైబిల్ ఏమి చెబుతుంది?",
+    "romanizedAliases": [
+      "upavasam ante enti",
+      "fasting bible telugu"
+    ],
+    "answerEn": "Biblical fasting is voluntarily abstaining from food for a time to focus deeply on prayer, humility, and seeking God. Jesus taught it should be done privately before God rather than for public show.",
+    "answerTe": "బైబిల్ ప్రకారం ఉపవాసం అంటే ఆధ్యాత్మిక ధ్యానం మరియు ప్రార్థనపై మనస్సు నిలుపడానికి కొంతకాలం ఆహారాన్ని మానివేసి దేవుని వెతకడం. ఇతరులకు చూపించుకోవడానికి కాక రహస్యంగా చేయాలని యేసు బోధించాడు.",
+    "references": [
+      {
+        "bookId": "MAT",
+        "chapter": 6,
+        "verseStart": 16,
+        "verseEnd": 18
+      },
+      {
+        "bookId": "ISA",
+        "chapter": 58,
+        "verseStart": 6,
+        "verseEnd": 7
+      },
+      {
+        "bookId": "ACT",
+        "chapter": 13,
+        "verseStart": 2,
+        "verseEnd": 3
+      }
+    ],
+    "keywords": [
+      "fasting",
+      "fast",
+      "humility",
+      "ఉపవాసం",
+      "upavasam"
+    ],
+    "reviewStatus": "UNREVIEWED_DRAFT"
+  },
+  {
+    "id": "QA_PRAYER_005",
+    "topic": "Prayer and Fasting",
+    "questionEn": "Why do some prayers seem unanswered?",
+    "questionTe": "కొన్ని ప్రార్థనలకు వెంటనే జవాబు ఎందుకు రాదు?",
+    "romanizedAliases": [
+      "prardhana javabu enduku radu",
+      "unanswered prayer bible"
+    ],
+    "answerEn": "Scripture mentions several reasons prayers may appear delayed or denied: God's timing differs from ours, selfish motives, unconfessed sin, or God withholding something less than His best.",
+    "answerTe": "ప్రార్థనలకు జవాబు ఆలస్యం కావడానికి బైబిల్ కొన్ని కారణాలను చెబుతుంది: దేవుని సమయం వేరుగా ఉండటం, స్వార్థపూరిత ఉద్దేశాలు, ఒప్పుకొనని పాపం, లేదా అంతకంటే మేలైనది దేవుడు దాచియుంచడం.",
+    "references": [
+      {
+        "bookId": "JAS",
+        "chapter": 4,
+        "verseStart": 3
+      },
+      {
+        "bookId": "ISA",
+        "chapter": 55,
+        "verseStart": 8,
+        "verseEnd": 9
+      },
+      {
+        "bookId": "PSA",
+        "chapter": 66,
+        "verseStart": 18
+      },
+      {
+        "bookId": "2CO",
+        "chapter": 12,
+        "verseStart": 8,
+        "verseEnd": 9
+      }
+    ],
+    "keywords": [
+      "unanswered",
+      "delay",
+      "timing",
+      "జవాబు",
+      "ఆలస్యం"
+    ],
+    "reviewStatus": "UNREVIEWED_DRAFT"
+  },
+  {
+    "id": "QA_PRAYER_006",
+    "topic": "Prayer and Fasting",
+    "questionEn": "Should we pray in Jesus' name?",
+    "questionTe": "మనం యేసు నామంలో ఎందుకు ప్రార్థించాలి?",
+    "romanizedAliases": [
+      "yesu namamlo enduku prardhinchali",
+      "pray in jesus name"
+    ],
+    "answerEn": "Jesus invited disciples to ask in His name (John 14:13–14). Praying in Jesus' name is not a magic phrase—it means approaching God through Christ's mediation and aligning requests with His character and will.",
+    "answerTe": "యేసు తన నామంలో అడగమని బోధించాడు (యోహాను 14:13–14). యేసు నామంలో ప్రార్థించడం అంటే ఆయన మధ్యవర్తిత్వం ద్వారా, ఆయన చిత్తానికి అనుగుణంగా దేవుని సన్నిధికి వెళ్లడం.",
+    "references": [
+      {
+        "bookId": "JHN",
+        "chapter": 14,
+        "verseStart": 13,
+        "verseEnd": 14
+      },
+      {
+        "bookId": "JHN",
+        "chapter": 16,
+        "verseStart": 23,
+        "verseEnd": 24
+      }
+    ],
+    "keywords": [
+      "jesus name",
+      "mediator",
+      "యేసు నామము",
+      "yesu namam"
+    ],
+    "reviewStatus": "UNREVIEWED_DRAFT"
+  },
+  {
+    "id": "QA_PRAYER_007",
+    "topic": "Prayer and Fasting",
+    "questionEn": "What is thanksgiving in prayer?",
+    "questionTe": "ప్రార్థనలో కృతజ్ఞత చెల్లించడం ఎందుకు ముఖ్యం?",
+    "romanizedAliases": [
+      "kruthagnatha prardhana",
+      "thanksgiving prayer bible"
+    ],
+    "answerEn": "Scripture encourages believers to bring requests with thanksgiving. Gratitude shifts attention from anxiety to God's past faithfulness and strengthens peace in the heart.",
+    "answerTe": "ప్రతి విషయంలో కృతజ్ఞతాస్తుతులు చెల్లించాలని బైబిల్ ప్రోత్సహిస్తుంది. కృతజ్ఞత మన దృష్టిని చింతల నుండి దేవుని నమ్మకత్వం వైపుకు మళ్లించి హృదయంలో శాంతిని కలిగిస్తుంది.",
+    "references": [
+      {
+        "bookId": "PHP",
+        "chapter": 4,
+        "verseStart": 6,
+        "verseEnd": 7
+      },
+      {
+        "bookId": "PSA",
+        "chapter": 100,
+        "verseStart": 4
+      },
+      {
+        "bookId": "1TH",
+        "chapter": 5,
+        "verseStart": 18
+      }
+    ],
+    "keywords": [
+      "thanksgiving",
+      "gratitude",
+      "praise",
+      "కృతజ్ఞత",
+      "స్తుతి"
+    ],
+    "reviewStatus": "UNREVIEWED_DRAFT"
+  },
+  {
+    "id": "QA_PRAYER_008",
+    "topic": "Prayer and Fasting",
+    "questionEn": "What does it mean to pray for enemies?",
+    "questionTe": "శత్రువుల కొరకు ప్రార్థించడం అంటే ఏమిటి?",
+    "romanizedAliases": [
+      "shathruvulu prardhana",
+      "pray for enemies"
+    ],
+    "answerEn": "In Matthew 5:44, Jesus commands believers to love their enemies and pray for those who persecute them. Prayer softens bitterness and asks God to bring mercy, change, and peace.",
+    "answerTe": "మత్తయి 5:44 లో యేసు శత్రువులను ప్రేమించమని, హింసించువారి కొరకు ప్రార్థించమని ఆజ్ఞాపించాడు. ఇది మన హృదయంలోని ద్వేషాన్ని తొలగించి దేవుని క్షమాగుణాన్ని చూపిస్తుంది.",
+    "references": [
+      {
+        "bookId": "MAT",
+        "chapter": 5,
+        "verseStart": 44
+      },
+      {
+        "bookId": "LUK",
+        "chapter": 6,
+        "verseStart": 27,
+        "verseEnd": 28
+      }
+    ],
+    "keywords": [
+      "enemies",
+      "persecute",
+      "love",
+      "శత్రువులు",
+      "క్షమ"
+    ],
+    "reviewStatus": "UNREVIEWED_DRAFT"
+  },
+  {
+    "id": "QA_PRAYER_009",
+    "topic": "Prayer and Fasting",
+    "questionEn": "Does God listen to quiet or whispered prayers?",
+    "questionTe": "మనస్సులో చేసే ప్రార్థనను దేవుడు వింటాడా?",
+    "romanizedAliases": [
+      "manasulo prardhana",
+      "silent prayer bible"
+    ],
+    "answerEn": "Yes. Hannah prayed silently in her heart (1 Samuel 1:13), and God heard and answered her. God sees the heart and does not require loud speech to hear a sincere prayer.",
+    "answerTe": "అవును. హన్నా తన హృదయంలో మౌనంగా ప్రార్థించినప్పుడు దేవుడు ఆమె ప్రార్థనను విని జవాబిచ్చాడు. దేవుడు పైమాటలకంటే హృదయాన్ని చూస్తాడు.",
+    "references": [
+      {
+        "bookId": "1SA",
+        "chapter": 1,
+        "verseStart": 13
+      },
+      {
+        "bookId": "PSA",
+        "chapter": 139,
+        "verseStart": 4
+      },
+      {
+        "bookId": "MAT",
+        "chapter": 6,
+        "verseStart": 6
+      }
+    ],
+    "keywords": [
+      "silent prayer",
+      "hannah",
+      "heart",
+      "మౌన ప్రార్థన",
+      "హన్నా"
+    ],
+    "reviewStatus": "UNREVIEWED_DRAFT"
+  },
+  {
+    "id": "QA_PRAYER_010",
+    "topic": "Prayer and Fasting",
+    "questionEn": "What is intercessory prayer?",
+    "questionTe": "విజ్ఞాపన ప్రార్థన అంటే ఏమిటి?",
+    "romanizedAliases": [
+      "vignapana prardhana",
+      "intercessory prayer"
+    ],
+    "answerEn": "Intercessory prayer means praying on behalf of other people—family, leaders, the sick, the church, and those in need—reflecting Christ's own compassion and love.",
+    "answerTe": "విజ్ఞాపన ప్రార్థన అంటే ఇతరుల కొరకు—కుటుంబం, రోగులు, సంఘం, నాయకులు మరియు అవసరంలో ఉన్నవారి కొరకు దేవుని సన్నిధిలో మొఱ్ఱపెట్టడం.",
+    "references": [
+      {
+        "bookId": "1TI",
+        "chapter": 2,
+        "verseStart": 1
+      },
+      {
+        "bookId": "JAS",
+        "chapter": 5,
+        "verseStart": 16
+      },
+      {
+        "bookId": "EPH",
+        "chapter": 6,
+        "verseStart": 18
+      }
+    ],
+    "keywords": [
+      "intercession",
+      "pray for others",
+      "విజ్ఞాపన",
+      "vignapana"
+    ],
+    "reviewStatus": "UNREVIEWED_DRAFT"
+  },
+  {
+    "id": "QA_LOVE_001",
+    "topic": "Love and Forgiveness",
+    "questionEn": "What does 1 Corinthians 13 say about love?",
+    "questionTe": "1 కొరింథీయులకు 13 ప్రేమ గురించి ఏమి చెబుతుంది?",
+    "romanizedAliases": [
+      "1 korinthi 13 prema",
+      "1 corinthians 13 love"
+    ],
+    "answerEn": "1 Corinthians 13 describes genuine Christian love as patient, kind, humble, forgiving, truthful, and enduring—stating that without love, even impressive gifts accomplish nothing.",
+    "answerTe": "1 కొరింథీయులకు 13 ప్రకారం నిజమైన ప్రేమ దీర్ఘకాలం సహించును, దయ చూపును, అసూయపడదు, గర్వపడదు, కీడు తలంచదు. ప్రేమ లేకుండా ఏ వరములు ఉన్నా అవి వ్యర్థమే.",
+    "references": [
+      {
+        "bookId": "1CO",
+        "chapter": 13,
+        "verseStart": 4,
+        "verseEnd": 7
+      },
+      {
+        "bookId": "1CO",
+        "chapter": 13,
+        "verseStart": 13
+      }
+    ],
+    "keywords": [
+      "love",
+      "patient",
+      "kind",
+      "corinthians",
+      "ప్రేమ",
+      "సహనం"
+    ],
+    "reviewStatus": "UNREVIEWED_DRAFT"
+  },
+  {
+    "id": "QA_LOVE_002",
+    "topic": "Love and Forgiveness",
+    "questionEn": "How many times should we forgive someone?",
+    "questionTe": "ఇతరులను ఎన్నిసార్లు క్షమించాలి?",
+    "romanizedAliases": [
+      "ennisarlu kshaminchali",
+      "how many times forgive"
+    ],
+    "answerEn": "When Peter asked whether seven times was enough, Jesus replied 'seventy times seven' (Matthew 18:22)—teaching that forgiveness should be generous and continual, just as God forgives us.",
+    "answerTe": "ఏడు సార్లు క్షమిస్తే సరిపోతుందా అని పేతురు అడిగినప్పుడు, యేసు 'డెబ్బది ఏడ్ల మట్టుకు' అన్నాడు (మత్తయి 18:22)—అనగా దేవుడు మనల్ని క్షమించినట్లు మనం నిరంతరం క్షమించాలని అర్థం.",
+    "references": [
+      {
+        "bookId": "MAT",
+        "chapter": 18,
+        "verseStart": 21,
+        "verseEnd": 22
+      },
+      {
+        "bookId": "EPH",
+        "chapter": 4,
+        "verseStart": 32
+      }
+    ],
+    "keywords": [
+      "forgive",
+      "forgiveness",
+      "peter",
+      "seventy times seven",
+      "క్షమ",
+      "క్షమాపణ",
+      "kshama"
+    ],
+    "reviewStatus": "UNREVIEWED_DRAFT"
+  },
+  {
+    "id": "QA_LOVE_003",
+    "topic": "Love and Forgiveness",
+    "questionEn": "What are the two greatest commandments?",
+    "questionTe": "అతి ముఖ్యమైన రెండు ఆజ్ఞలు ఏవి?",
+    "romanizedAliases": [
+      "rendu mukhya ajnalu",
+      "greatest commandments"
+    ],
+    "answerEn": "Jesus summarized the entire law in two commands: love the Lord your God with all your heart, soul, and mind, and love your neighbor as yourself.",
+    "answerTe": "యేసు ధర్మశాస్త్ర సారాంశాన్ని రెండు ఆజ్ఞలుగా చెప్పాడు: నీ పూర్ణహృదయముతో, పూర్ణాత్మతో, పూర్ణమనస్సుతో దేవుని ప్రేమించుట మరియు నిన్ను వలె నీ పొరుగువానిని ప్రేమించుట.",
+    "references": [
+      {
+        "bookId": "MAT",
+        "chapter": 22,
+        "verseStart": 37,
+        "verseEnd": 40
+      },
+      {
+        "bookId": "MRK",
+        "chapter": 12,
+        "verseStart": 30,
+        "verseEnd": 31
+      }
+    ],
+    "keywords": [
+      "greatest commandment",
+      "neighbor",
+      "love god",
+      "రెండు ఆజ్ఞలు",
+      "పొరుగువాడు"
+    ],
+    "reviewStatus": "UNREVIEWED_DRAFT"
+  },
+  {
+    "id": "QA_LOVE_004",
+    "topic": "Love and Forgiveness",
+    "questionEn": "Does God forgive big or repeated sins?",
+    "questionTe": "దేవుడు పెద్ద పాపాలను కూడా క్షమిస్తాడా?",
+    "romanizedAliases": [
+      "devudu pedda papalu kshamisthada",
+      "does god forgive all sins"
+    ],
+    "answerEn": "Yes. 1 John 1:9 promises that if we genuinely confess our sins, God is faithful and just to forgive us and cleanse us from all unrighteousness. True repentance turns back to God.",
+    "answerTe": "అవును. మనం పాపములను నిజాయితీగా ఒప్పుకున్నప్పుడు ఆయన నమ్మకమును నీతిమంతుడును గనుక మన పాపములను క్షమించి సమస్త దుర్నీతి నుండి మనల్ని శుద్ధి చేస్తాడని 1 యోహాను 1:9 వాగ్దానం చేస్తుంది.",
+    "references": [
+      {
+        "bookId": "1JN",
+        "chapter": 1,
+        "verseStart": 9
+      },
+      {
+        "bookId": "ISA",
+        "chapter": 1,
+        "verseStart": 18
+      },
+      {
+        "bookId": "PSA",
+        "chapter": 103,
+        "verseStart": 12
+      }
+    ],
+    "keywords": [
+      "forgive sins",
+      "cleanse",
+      "confess",
+      "పాప క్షమాపణ",
+      "kshama"
+    ],
+    "reviewStatus": "UNREVIEWED_DRAFT"
+  },
+  {
+    "id": "QA_LOVE_005",
+    "topic": "Love and Forgiveness",
+    "questionEn": "What is the Golden Rule?",
+    "questionTe": "సువర్ణ నియమం (Golden Rule) అంటే ఏమిటి?",
+    "romanizedAliases": [
+      "suvarna niyamam",
+      "golden rule bible"
+    ],
+    "answerEn": "In Matthew 7:12, Jesus teaches: do to others whatever you would want them to do to you. It guides practical kindness, fairness, and respect in daily relationships.",
+    "answerTe": "మత్తయి 7:12 లో యేసు చెప్పినట్లు ఇతరులు మీకు ఏది చేయాలని మీరు కోరుకుంటున్నారో, మీరును వారికీ అదే చేయుడి. ఇది దైనందిన సంబంధాలలో న్యాయం, దయను నేర్పిస్తుంది.",
+    "references": [
+      {
+        "bookId": "MAT",
+        "chapter": 7,
+        "verseStart": 12
+      },
+      {
+        "bookId": "LUK",
+        "chapter": 6,
+        "verseStart": 31
+      }
+    ],
+    "keywords": [
+      "golden rule",
+      "others",
+      "kindness",
+      "సువర్ణ నియమం"
+    ],
+    "reviewStatus": "UNREVIEWED_DRAFT"
+  },
+  {
+    "id": "QA_LOVE_006",
+    "topic": "Love and Forgiveness",
+    "questionEn": "How do I forgive someone who hurt me deeply?",
+    "questionTe": "నన్ను బాధపెట్టినవారిని ఎలా క్షమించాలి?",
+    "romanizedAliases": [
+      "badhapettina varini kshaminchadam",
+      "forgiving hurt bible"
+    ],
+    "answerEn": "Forgiveness does not excuse wrongdoing or ignore healthy boundaries—it releases revenge and hands justice to God. Praying for healing and remembering Christ's forgiveness helps the process over time.",
+    "answerTe": "క్షమించడం అంటే తప్పును సమర్థించడం కాదు; ప్రతీకారాన్ని విడిచిపెట్టి న్యాయాన్ని దేవుని చేతికి అప్పగించడం. దేవుని క్షమాపణను జ్ఞాపకం చేసుకుంటూ ప్రార్థించినప్పుడు హృదయం క్రమంగా స్వస్థత పొందుతుంది.",
+    "references": [
+      {
+        "bookId": "COL",
+        "chapter": 3,
+        "verseStart": 13
+      },
+      {
+        "bookId": "ROM",
+        "chapter": 12,
+        "verseStart": 19
+      },
+      {
+        "bookId": "EPH",
+        "chapter": 4,
+        "verseStart": 31,
+        "verseEnd": 32
+      }
+    ],
+    "keywords": [
+      "forgive hurt",
+      "bitterness",
+      "boundaries",
+      "క్షమించు",
+      "బాధ"
+    ],
+    "reviewStatus": "UNREVIEWED_DRAFT"
+  },
+  {
+    "id": "QA_LOVE_007",
+    "topic": "Love and Forgiveness",
+    "questionEn": "Should I also forgive myself?",
+    "questionTe": "నన్ను నేను క్షమించుకోవాలా?",
+    "romanizedAliases": [
+      "nannu nenu kshaminchukovadam",
+      "forgive myself bible"
+    ],
+    "answerEn": "When God forgives a repentant person, He removes condemnation and separates sin as far as the east is from the west. Continuing to condemn yourself ignores the sufficiency of Christ's cross.",
+    "answerTe": "పశ్చాత్తాపపడినవారిని దేవుడు పూర్తిగా క్షమించి వారి పాపాలను తూర్పుకు పడమరకు ఎంత దూరమో అంత దూరం ఉంచుతాడు. క్రీస్తు సిలువ క్షమాపణను విశ్వసించి మనల్ని మనం అపరాధ భావం నుండి విడుదల చేసుకోవాలి.",
+    "references": [
+      {
+        "bookId": "PSA",
+        "chapter": 103,
+        "verseStart": 12
+      },
+      {
+        "bookId": "ROM",
+        "chapter": 8,
+        "verseStart": 1
+      },
+      {
+        "bookId": "1JN",
+        "chapter": 3,
+        "verseStart": 20
+      }
+    ],
+    "keywords": [
+      "forgive myself",
+      "guilt",
+      "shame",
+      "అపరాధ భావం",
+      "క్షమ"
+    ],
+    "reviewStatus": "UNREVIEWED_DRAFT"
+  },
+  {
+    "id": "QA_LOVE_008",
+    "topic": "Love and Forgiveness",
+    "questionEn": "How should Christians treat their parents?",
+    "questionTe": "తల్లిదండ్రులను ఎలా గౌరవించాలి?",
+    "romanizedAliases": [
+      "tallidandrulanu gouravinchadam",
+      "honor parents bible"
+    ],
+    "answerEn": "The fifth commandment instructs children to honor their father and mother, and the New Testament repeats this call to respect, care for, and appreciate parents.",
+    "answerTe": "పది ఆజ్ఞలలో ఐదవది నీ తండ్రిని నీ తల్లిని సన్మానించుమని ఆజ్ఞాపిస్తుంది. కొత్త నిబంధన కూడా తల్లిదండ్రులను గౌరవించడం మరియు వారి బాగోగులు చూడటం ప్రాముఖ్యమని చెబుతుంది.",
+    "references": [
+      {
+        "bookId": "EXO",
+        "chapter": 20,
+        "verseStart": 12
+      },
+      {
+        "bookId": "EPH",
+        "chapter": 6,
+        "verseStart": 1,
+        "verseEnd": 3
+      }
+    ],
+    "keywords": [
+      "parents",
+      "honor",
+      "family",
+      "తల్లిదండ్రులు",
+      "గౌరవం"
+    ],
+    "reviewStatus": "UNREVIEWED_DRAFT"
+  },
+  {
+    "id": "QA_LOVE_009",
+    "topic": "Love and Forgiveness",
+    "questionEn": "What does the Bible say about loving the poor and needy?",
+    "questionTe": "పేదలకు సహాయం చేయడం గురించి బైబిల్ ఏమి చెబుతుంది?",
+    "romanizedAliases": [
+      "pedhalaku sahayam",
+      "help the poor bible"
+    ],
+    "answerEn": "Scripture repeatedly teaches that genuine love for God shows itself in compassion for the poor, hungry, and vulnerable, encouraging generous and humble giving.",
+    "answerTe": "పేదలకు, ఆకలిగొన్నవారికి, బలహీనులకు దయ చూపడం నిజమైన దైవభక్తికి గుర్తు అని బైబిల్ అనేకచోట్ల బోధిస్తుంది.",
+    "references": [
+      {
+        "bookId": "PRO",
+        "chapter": 19,
+        "verseStart": 17
+      },
+      {
+        "bookId": "MAT",
+        "chapter": 25,
+        "verseStart": 35,
+        "verseEnd": 40
+      },
+      {
+        "bookId": "1JN",
+        "chapter": 3,
+        "verseStart": 17,
+        "verseEnd": 18
+      }
+    ],
+    "keywords": [
+      "poor",
+      "needy",
+      "generosity",
+      "charity",
+      "పేదలు",
+      "సహాయం"
+    ],
+    "reviewStatus": "UNREVIEWED_DRAFT"
+  },
+  {
+    "id": "QA_LOVE_010",
+    "topic": "Love and Forgiveness",
+    "questionEn": "How should believers handle anger?",
+    "questionTe": "కోపాన్ని ఎలా నియంత్రించుకోవాలి?",
+    "romanizedAliases": [
+      "kopam ela tagginchukovali",
+      "anger control bible"
+    ],
+    "answerEn": "Scripture advises being slow to speak and slow to anger, not letting bitterness linger overnight, and replacing wrath with kindness and self-control.",
+    "answerTe": "వినడానికి త్వరపడేవారిగా, మాట్లాడటానికి మరియు కోపపడటానికి నిదానించేవారిగా ఉండాలని బైబిల్ బోధిస్తుంది. కోపం పాపానికి దారితీయకుండా శాంతిని, ఆశానిగ్రహాన్ని పాటించాలి.",
+    "references": [
+      {
+        "bookId": "JAS",
+        "chapter": 1,
+        "verseStart": 19,
+        "verseEnd": 20
+      },
+      {
+        "bookId": "EPH",
+        "chapter": 4,
+        "verseStart": 26,
+        "verseEnd": 27
+      },
+      {
+        "bookId": "PRO",
+        "chapter": 15,
+        "verseStart": 1
+      }
+    ],
+    "keywords": [
+      "anger",
+      "wrath",
+      "self control",
+      "కోపం",
+      "శాంతం"
+    ],
+    "reviewStatus": "UNREVIEWED_DRAFT"
+  },
+  {
+    "id": "QA_FEAR_001",
+    "topic": "Fear, Anxiety and Encouragement",
+    "questionEn": "What does the Bible say when I feel afraid?",
+    "questionTe": "భయపడినప్పుడు బైబిల్ ఏమి చెబుతుంది?",
+    "romanizedAliases": [
+      "bhayam vesinappudu",
+      "bayam pogottukovali",
+      "fear bible verses"
+    ],
+    "answerEn": "Scripture repeatedly comforts fearful hearts with God's presence: Isaiah 41:10 promises He strengthens and upholds His people, and 2 Timothy 1:7 teaches God gives power, love, and a sound mind—not fear.",
+    "answerTe": "భయపడినప్పుడు దేవుడు ‘భయపడకుము, నేను నీకు తోడైయున్నాను’ అని ధైర్యపరుస్తాడు. దేవుడు మనకు భయముగల ఆత్మను కాక శక్తి, ప్రేమ, ఇంద్రియనిగ్రహము గల ఆత్మనే ఇచ్చాడు.",
+    "references": [
+      {
+        "bookId": "ISA",
+        "chapter": 41,
+        "verseStart": 10
+      },
+      {
+        "bookId": "2TI",
+        "chapter": 1,
+        "verseStart": 7
+      },
+      {
+        "bookId": "PSA",
+        "chapter": 56,
+        "verseStart": 3
+      }
+    ],
+    "keywords": [
+      "fear",
+      "afraid",
+      "scared",
+      "courage",
+      "భయం",
+      "ధైర్యం",
+      "bhayam"
+    ],
+    "reviewStatus": "UNREVIEWED_DRAFT"
+  },
+  {
+    "id": "QA_FEAR_002",
+    "topic": "Fear, Anxiety and Encouragement",
+    "questionEn": "What does the Bible say about anxiety and worry?",
+    "questionTe": "ఆందోళన మరియు చింత గురించి బైబిల్ ఏమి చెబుతుంది?",
+    "romanizedAliases": [
+      "chinta andolana",
+      "anxiety worry bible"
+    ],
+    "answerEn": "Philippians 4:6–7 invites believers to replace anxious worry with thankful prayer, promising God's guarding peace. 1 Peter 5:7 encourages casting every care on Him because He genuinely cares.",
+    "answerTe": "దేనిని గూర్చియు చింతపడకుండా ప్రార్థన ద్వారా విజ్ఞాపనములు దేవునికి తెలియజేస్తే, సమస్త జ్ఞానమునకు మించిన దేవుని సమాధానము మన హృదయాలను కాపాడుతుంది. ఆయన మన చింతలన్నింటిని మోస్తాడు.",
+    "references": [
+      {
+        "bookId": "PHP",
+        "chapter": 4,
+        "verseStart": 6,
+        "verseEnd": 7
+      },
+      {
+        "bookId": "1PE",
+        "chapter": 5,
+        "verseStart": 7
+      },
+      {
+        "bookId": "MAT",
+        "chapter": 6,
+        "verseStart": 34
+      }
+    ],
+    "keywords": [
+      "anxiety",
+      "worry",
+      "stress",
+      "peace",
+      "ఆందోళన",
+      "చింత",
+      "chinta"
+    ],
+    "reviewStatus": "UNREVIEWED_DRAFT"
+  },
+  {
+    "id": "QA_FEAR_003",
+    "topic": "Fear, Anxiety and Encouragement",
+    "questionEn": "What is Psalm 23 about?",
+    "questionTe": "కీర్తనలు 23 దేని గురించి?",
+    "romanizedAliases": [
+      "keertanalu 23 artham",
+      "kirthanalu 23",
+      "psalm 23 meaning"
+    ],
+    "answerEn": "Psalm 23 is David's psalm trusting the Lord as a faithful Shepherd who provides rest, guidance, protection even in dark valleys, comfort, and goodness throughout life.",
+    "answerTe": "కీర్తనలు 23 దావీదు దేవుని తన కాపరిగా నమ్ముకుని రాసిన గీతం. పచ్చిక బయళ్లలో నడిపించడం, మరణ ఛాయా లోయలో కూడా భయం లేకుండా కాపాడటం, ఎల్లప్పుడూ కృపాక్షేమములు అనుగ్రహించడం గురించి చెబుతుంది.",
+    "references": [
+      {
+        "bookId": "PSA",
+        "chapter": 23,
+        "verseStart": 1,
+        "verseEnd": 6
+      }
+    ],
+    "keywords": [
+      "psalm 23",
+      "shepherd",
+      "valley",
+      "comfort",
+      "కీర్తనలు 23",
+      "కాపరి",
+      "keertanalu"
+    ],
+    "reviewStatus": "UNREVIEWED_DRAFT"
+  },
+  {
+    "id": "QA_FEAR_004",
+    "topic": "Fear, Anxiety and Encouragement",
+    "questionEn": "How can I find peace during hard times?",
+    "questionTe": "కష్ట సమయాల్లో శాంతిని ఎలా పొందాలి?",
+    "romanizedAliases": [
+      "kashtallo shanti",
+      "peace hard times bible"
+    ],
+    "answerEn": "Jesus offers His own peace—different from temporary worldly calm. Fixing our minds on God in prayer and trusting His Word brings steady inward peace even amid storms.",
+    "answerTe": "లోకము ఇచ్చునట్లుగా కాక తన ప్రత్యేకమైన శాంతిని యేసు అనుగ్రహిస్తాడు. ప్రార్థనతో మన మనస్సును దేవునియందు నిలిపినప్పుడు శ్రమలలోనూ హృదయానికి స్థిరమైన సమాధానం లభిస్తుంది.",
+    "references": [
+      {
+        "bookId": "JHN",
+        "chapter": 14,
+        "verseStart": 27
+      },
+      {
+        "bookId": "ISA",
+        "chapter": 26,
+        "verseStart": 3
+      },
+      {
+        "bookId": "PHP",
+        "chapter": 4,
+        "verseStart": 7
+      }
+    ],
+    "keywords": [
+      "peace",
+      "calm",
+      "storm",
+      "hard times",
+      "శాంతి",
+      "సమాధానం",
+      "shanti"
+    ],
+    "reviewStatus": "UNREVIEWED_DRAFT"
+  },
+  {
+    "id": "QA_FEAR_005",
+    "topic": "Fear, Anxiety and Encouragement",
+    "questionEn": "Does the Bible offer hope when I feel discouraged?",
+    "questionTe": "నిరాశ కలిగినప్పుడు బైబిల్ ఇచ్చే ఆదరణ ఏమిటి?",
+    "romanizedAliases": [
+      "nirasa badha",
+      "discouraged hope bible"
+    ],
+    "answerEn": "Yes. Scripture acknowledges grief and discouragement—even psalms express tears—yet reminds believers that joy comes in the morning and God renews the strength of those who wait on Him.",
+    "answerTe": "అవును. కీర్తనలలో భక్తులు సైతం తమ బాధలను దేవునితో పంచుకున్నారు. రాత్రి వేళ ఏడ్పు వచ్చినా ఉదయాన్నే సంతోషం వస్తుందని, దేవుని కొరకు ఎదురుచూసేవారు నూతన బలాన్ని పొందుతారని బైబిల్ ధైర్యం ఇస్తుంది.",
+    "references": [
+      {
+        "bookId": "PSA",
+        "chapter": 30,
+        "verseStart": 5
+      },
+      {
+        "bookId": "ISA",
+        "chapter": 40,
+        "verseStart": 31
+      },
+      {
+        "bookId": "PSA",
+        "chapter": 42,
+        "verseStart": 11
+      }
+    ],
+    "keywords": [
+      "discouraged",
+      "hope",
+      "strength",
+      "sad",
+      "నిరాశ",
+      "ఆదరణ",
+      "ధైర్యం"
+    ],
+    "reviewStatus": "UNREVIEWED_DRAFT"
+  },
+  {
+    "id": "QA_FEAR_006",
+    "topic": "Fear, Anxiety and Encouragement",
+    "questionEn": "What does Joshua 1:9 teach about courage?",
+    "questionTe": "యెహోషువ 1:9 ధైర్యం గురించి ఏమి బోధిస్తుంది?",
+    "romanizedAliases": [
+      "yehoshuva 1 9",
+      "joshua 1 9 meaning"
+    ],
+    "answerEn": "As Joshua stepped into daunting leadership, God commanded him to be strong and courageous—not because he was fearless, but because the Lord Himself promised to go with him everywhere.",
+    "answerTe": "పెద్ద బాధ్యత స్వీకరించబోతున్న యెహోషువతో దేవుడు ‘బలము తెచ్చుకొని ధైర్యముగా ఉండుము, నేను నీకు తోడైయున్నాను’ అని అన్నాడు. మన ధైర్యానికి మూలం దేవుని తోడే.",
+    "references": [
+      {
+        "bookId": "JOS",
+        "chapter": 1,
+        "verseStart": 9
+      }
+    ],
+    "keywords": [
+      "joshua 1:9",
+      "courage",
+      "strong",
+      "fear",
+      "యెహోషువ",
+      "ధైర్యం"
+    ],
+    "reviewStatus": "UNREVIEWED_DRAFT"
+  },
+  {
+    "id": "QA_FEAR_007",
+    "topic": "Fear, Anxiety and Encouragement",
+    "questionEn": "What does Psalm 91 promise?",
+    "questionTe": "కీర్తనలు 91 ఏమి వాగ్దానం చేస్తుంది?",
+    "romanizedAliases": [
+      "keertanalu 91 artham",
+      "psalm 91 protection"
+    ],
+    "answerEn": "Psalm 91 pictures God as a refuge and fortress for those who trust Him—promising His spiritual protection, faithfulness, and deliverance, though Scripture elsewhere reminds believers they may still walk through earthly trials with Him.",
+    "answerTe": "కీర్తనలు 91 దేవుని ఆశ్రయించువారికి ఆయన కోటగా, కేడెముగా ఉండి కాపాడుతాడని వివరిస్తుంది. శ్రమలు వచ్చినా దేవుని రక్షణ మరియు ఆశ్రయం విశ్వాసులకు బలాన్నిస్తాయి.",
+    "references": [
+      {
+        "bookId": "PSA",
+        "chapter": 91,
+        "verseStart": 1,
+        "verseEnd": 4
+      },
+      {
+        "bookId": "PSA",
+        "chapter": 91,
+        "verseStart": 14,
+        "verseEnd": 16
+      }
+    ],
+    "keywords": [
+      "psalm 91",
+      "refuge",
+      "protection",
+      "fortress",
+      "కీర్తనలు 91",
+      "ఆశ్రయం"
+    ],
+    "reviewStatus": "UNREVIEWED_DRAFT"
+  },
+  {
+    "id": "QA_FEAR_008",
+    "topic": "Fear, Anxiety and Encouragement",
+    "questionEn": "What does Philippians 4:13 really mean?",
+    "questionTe": "ఫిలిప్పీయులకు 4:13 యొక్క నిజమైన అర్థం ఏమిటి?",
+    "romanizedAliases": [
+      "philippians 4 13 meaning",
+      "filippiyulaku 4 13"
+    ],
+    "answerEn": "In context, Paul wrote Philippians 4:13 while imprisoned, explaining that Christ gives strength to remain content in both abundance and poverty—not as a blanket promise to win every worldly competition.",
+    "answerTe": "చెరసాలలో ఉండి పౌలు రాసిన ఫిలిప్పీయులకు 4:13 ప్రకారం, కడుపు నిండినా లేక ఆకలిగా ఉన్నా, ప్రతి పరిస్థితిలోనూ తృప్తిగా జీవించే బలాన్ని క్రీస్తు అనుగ్రహిస్తాడనేది దీని అసలు అర్థం.",
+    "references": [
+      {
+        "bookId": "PHP",
+        "chapter": 4,
+        "verseStart": 11,
+        "verseEnd": 13
+      }
+    ],
+    "keywords": [
+      "philippians 4:13",
+      "strength",
+      "content",
+      "ఫిలిప్పీయులకు",
+      "బలం"
+    ],
+    "reviewStatus": "UNREVIEWED_DRAFT"
+  },
+  {
+    "id": "QA_FEAR_009",
+    "topic": "Fear, Anxiety and Encouragement",
+    "questionEn": "What verses help when I feel lonely?",
+    "questionTe": "ఒంటరిగా అనిపించినప్పుడు ఏ వచనాలు ఆదరిస్తాయి?",
+    "romanizedAliases": [
+      "ontaritanam bible",
+      "lonely bible verses"
+    ],
+    "answerEn": "Scripture reminds believers they are never truly abandoned: God calls Himself a Father to the fatherless, stays close to the brokenhearted, and promises His abiding presence.",
+    "answerTe": "మనుషులు దూరమైనా దేవుడు ఎప్పుడూ విడిచిపెట్టడని, విరిగిన హృదయం గలవారికి ఆయన దగ్గరగా ఉంటాడని బైబిల్ ధైర్యం ఇస్తుంది.",
+    "references": [
+      {
+        "bookId": "DEU",
+        "chapter": 31,
+        "verseStart": 6
+      },
+      {
+        "bookId": "PSA",
+        "chapter": 27,
+        "verseStart": 10
+      },
+      {
+        "bookId": "PSA",
+        "chapter": 34,
+        "verseStart": 18
+      }
+    ],
+    "keywords": [
+      "lonely",
+      "alone",
+      "comfort",
+      "ఒంటరితనం",
+      "ఆదరణ"
+    ],
+    "reviewStatus": "UNREVIEWED_DRAFT"
+  },
+  {
+    "id": "QA_FEAR_010",
+    "topic": "Fear, Anxiety and Encouragement",
+    "questionEn": "Where does rest for a weary soul come from?",
+    "questionTe": "అలసిపోయిన మనస్సుకు విశ్రాంతి ఎక్కడ దొరుకుతుంది?",
+    "romanizedAliases": [
+      "vishranti ela pondali",
+      "rest weary soul jesus"
+    ],
+    "answerEn": "In Matthew 11:28–30, Jesus invites all who labor and are heavy laden to come to Him, promising gentle rest for their souls as they learn from Him.",
+    "answerTe": "మత్తయి 11:28–30 లో ప్రయాసపడి భారం మోస్తున్నవారందరూ తన యొద్దకు రమ్మని, తాను వారికి విశ్రాంతి ఇస్తానని యేసు ప్రేమతో పిలుస్తున్నాడు.",
+    "references": [
+      {
+        "bookId": "MAT",
+        "chapter": 11,
+        "verseStart": 28,
+        "verseEnd": 30
+      }
+    ],
+    "keywords": [
+      "rest",
+      "weary",
+      "burden",
+      "comfort",
+      "విశ్రాంతి",
+      "భారం",
+      "vishranti"
+    ],
+    "reviewStatus": "UNREVIEWED_DRAFT"
+  },
+  {
+    "id": "QA_CHAR_001",
+    "topic": "Bible Characters",
+    "questionEn": "Who was Abraham?",
+    "questionTe": "అబ్రాహాము ఎవరు?",
+    "romanizedAliases": [
+      "abrahamu evaru",
+      "who was abraham"
+    ],
+    "answerEn": "Abraham is honored as the father of faith. God called him to leave his homeland and promised to bless all nations through his descendants—a promise fulfilled spiritually through Jesus Christ.",
+    "answerTe": "అబ్రాహాము విశ్వాసులకు తండ్రిగా పిలువబడతాడు. దేవుని పిలుపుకు లోబడి తన స్వదేశాన్ని విడిచి వెళ్లాడు; అతని సంతానం ద్వారా సమస్త జనములు ఆశీర్వదించబడతాయని దేవుడు వాగ్దానం చేశాడు.",
+    "references": [
+      {
+        "bookId": "GEN",
+        "chapter": 12,
+        "verseStart": 1,
+        "verseEnd": 3
+      },
+      {
+        "bookId": "ROM",
+        "chapter": 4,
+        "verseStart": 3
+      },
+      {
+        "bookId": "HEB",
+        "chapter": 11,
+        "verseStart": 8
+      }
+    ],
+    "keywords": [
+      "abraham",
+      "faith",
+      "covenant",
+      "అబ్రాహాము",
+      "abrahamu"
+    ],
+    "reviewStatus": "UNREVIEWED_DRAFT"
+  },
+  {
+    "id": "QA_CHAR_002",
+    "topic": "Bible Characters",
+    "questionEn": "Who was Moses?",
+    "questionTe": "మోషే ఎవరు?",
+    "romanizedAliases": [
+      "moshe evaru",
+      "who was moses"
+    ],
+    "answerEn": "Moses was the prophet God chose to lead Israel out of slavery in Egypt, part the Red Sea by God's power, and receive the Ten Commandments at Mount Sinai.",
+    "answerTe": "ఐగుప్తు బానిసత్వం నుండి ఇశ్రాయేలీయులను విడిపించి, ఎర్ర సముద్రాన్ని దాటించి, సీనాయి కొండపై దేవుని నుండి పది ఆజ్ఞలను పొందిన ప్రవక్త మోషే.",
+    "references": [
+      {
+        "bookId": "EXO",
+        "chapter": 3,
+        "verseStart": 10
+      },
+      {
+        "bookId": "EXO",
+        "chapter": 14,
+        "verseStart": 21,
+        "verseEnd": 22
+      },
+      {
+        "bookId": "DEU",
+        "chapter": 34,
+        "verseStart": 10
+      }
+    ],
+    "keywords": [
+      "moses",
+      "egypt",
+      "exodus",
+      "ten commandments",
+      "మోషే",
+      "moshe"
+    ],
+    "reviewStatus": "UNREVIEWED_DRAFT"
+  },
+  {
+    "id": "QA_CHAR_003",
+    "topic": "Bible Characters",
+    "questionEn": "Who was King David?",
+    "questionTe": "దావీదు రాజు ఎవరు?",
+    "romanizedAliases": [
+      "david raju evaru",
+      "davidu evaru",
+      "who was david"
+    ],
+    "answerEn": "David started as a shepherd boy, defeated Goliath by trusting God, became Israel's second king, wrote many Psalms, and was called a man after God's own heart despite his failures and repentance.",
+    "answerTe": "దావీదు గొర్రెల కాపరిగా ఉండి దేవునియందు విశ్వాసంతో గొల్యాతును ఓడించి ఇశ్రాయేలుకు రాజుగా మారాడు. అనేక కీర్తనలు రాశాడు; తప్పులు చేసినా పశ్చాత్తాపపడి దేవుని హృదయానుసారుడని పిలువబడ్డాడు.",
+    "references": [
+      {
+        "bookId": "1SA",
+        "chapter": 17,
+        "verseStart": 45,
+        "verseEnd": 50
+      },
+      {
+        "bookId": "ACT",
+        "chapter": 13,
+        "verseStart": 22
+      },
+      {
+        "bookId": "PSA",
+        "chapter": 51,
+        "verseStart": 1,
+        "verseEnd": 2
+      }
+    ],
+    "keywords": [
+      "david",
+      "goliath",
+      "king",
+      "psalms",
+      "దావీదు",
+      "davidu"
+    ],
+    "reviewStatus": "UNREVIEWED_DRAFT"
+  },
+  {
+    "id": "QA_CHAR_004",
+    "topic": "Bible Characters",
+    "questionEn": "Who was the Apostle Paul?",
+    "questionTe": "అపొస్తలుడైన పౌలు ఎవరు?",
+    "romanizedAliases": [
+      "paulu evaru",
+      "apostle paul"
+    ],
+    "answerEn": "Originally Saul, a fierce persecutor of Christians, Paul encountered the risen Jesus on the road to Damascus. Transformed into a missionary, he spread the gospel across the Roman world and wrote much of the New Testament.",
+    "answerTe": "మొదట క్రైస్తవులను హింసించిన సౌలు, దమస్కు మార్గంలో పునరుత్థానమైన యేసును కలుసుకుని పౌలుగా మారాడు. అనేక సంఘాలను స్థాపించి కొత్త నిబంధనలో చాలా పత్రికలు రాశాడు.",
+    "references": [
+      {
+        "bookId": "ACT",
+        "chapter": 9,
+        "verseStart": 3,
+        "verseEnd": 6
+      },
+      {
+        "bookId": "ACT",
+        "chapter": 9,
+        "verseStart": 15
+      },
+      {
+        "bookId": "PHP",
+        "chapter": 3,
+        "verseStart": 7,
+        "verseEnd": 8
+      }
+    ],
+    "keywords": [
+      "paul",
+      "saul",
+      "damascus",
+      "epistles",
+      "పౌలు",
+      "paulu"
+    ],
+    "reviewStatus": "UNREVIEWED_DRAFT"
+  },
+  {
+    "id": "QA_CHAR_005",
+    "topic": "Bible Characters",
+    "questionEn": "Who was the Apostle Peter?",
+    "questionTe": "అపొస్తలుడైన పేతురు ఎవరు?",
+    "romanizedAliases": [
+      "pethuru evaru",
+      "peter apostle"
+    ],
+    "answerEn": "Peter was a fisherman whom Jesus called to become one of His closest disciples. Though he denied Jesus out of fear, the risen Christ restored him, and Peter boldly preached at Pentecost.",
+    "answerTe": "చేపలు పట్టేవాడైన పేతురును యేసు తన ముఖ్య శిష్యుడిగా పిలిచాడు. భయంతో యేసును ఎరుగనని చెప్పినప్పటికీ, యేసు అతనిని పునరుద్ధరించి పెంతెకోస్తు దినమున ధైర్యంగా సువార్త ప్రకటించేలా ఉపయోగించాడు.",
+    "references": [
+      {
+        "bookId": "MAT",
+        "chapter": 4,
+        "verseStart": 18,
+        "verseEnd": 19
+      },
+      {
+        "bookId": "JHN",
+        "chapter": 21,
+        "verseStart": 15,
+        "verseEnd": 17
+      },
+      {
+        "bookId": "ACT",
+        "chapter": 2,
+        "verseStart": 14
+      }
+    ],
+    "keywords": [
+      "peter",
+      "disciple",
+      "pentecost",
+      "పేతురు",
+      "pethuru"
+    ],
+    "reviewStatus": "UNREVIEWED_DRAFT"
+  },
+  {
+    "id": "QA_CHAR_006",
+    "topic": "Bible Characters",
+    "questionEn": "Who was Job and what does his story teach?",
+    "questionTe": "యోబు ఎవరు? అతని కథ ఏమి బోధిస్తుంది?",
+    "romanizedAliases": [
+      "yobu evaru",
+      "story of job"
+    ],
+    "answerEn": "Job was a righteous man who suffered immense loss—wealth, children, and health—yet refused to curse God. His book explores human suffering, honest lament, humility, and God's sovereign wisdom.",
+    "answerTe": "యోబు నీతిమంతుడు అయినప్పటికీ తన సంపద, పిల్లలు, ఆరోగ్యాన్ని కోల్పోయాడు. అయినప్పటికీ దేవుని దూషించలేదు. అతని కథ శ్రమలలో విశ్వాసం, వినయం మరియు దేవుని జ్ఞానాన్ని చూపిస్తుంది.",
+    "references": [
+      {
+        "bookId": "JOB",
+        "chapter": 1,
+        "verseStart": 1
+      },
+      {
+        "bookId": "JOB",
+        "chapter": 1,
+        "verseStart": 21,
+        "verseEnd": 22
+      },
+      {
+        "bookId": "JOB",
+        "chapter": 42,
+        "verseStart": 5,
+        "verseEnd": 6
+      }
+    ],
+    "keywords": [
+      "job",
+      "suffering",
+      "patience",
+      "యోబు",
+      "yobu"
+    ],
+    "reviewStatus": "UNREVIEWED_DRAFT"
+  },
+  {
+    "id": "QA_CHAR_007",
+    "topic": "Bible Characters",
+    "questionEn": "Who was Daniel?",
+    "questionTe": "దానియేలు ఎవరు?",
+    "romanizedAliases": [
+      "daniyelu evaru",
+      "who was daniel"
+    ],
+    "answerEn": "Daniel was a faithful Jewish exile in Babylon who prayed three times daily despite a royal decree banning it. God protected him in the lions' den and gave him prophetic visions.",
+    "answerTe": "బబులోను చెరలో ఉన్నప్పుడు రాజ ఆజ్ఞను లెక్కచేయక రోజుకు మూడుసార్లు దేవునికి ప్రార్థించిన నమ్మకమైన భక్తుడు దానియేలు. సింహాల గుహలో దేవుడు అతనిని సురక్షితంగా కాపాడాడు.",
+    "references": [
+      {
+        "bookId": "DAN",
+        "chapter": 6,
+        "verseStart": 10
+      },
+      {
+        "bookId": "DAN",
+        "chapter": 6,
+        "verseStart": 22
+      }
+    ],
+    "keywords": [
+      "daniel",
+      "lions den",
+      "prayer",
+      "దానియేలు",
+      "daniyelu"
+    ],
+    "reviewStatus": "UNREVIEWED_DRAFT"
+  },
+  {
+    "id": "QA_CHAR_008",
+    "topic": "Bible Characters",
+    "questionEn": "Who was Ruth?",
+    "questionTe": "రూతు ఎవరు?",
+    "romanizedAliases": [
+      "ruthu evaru",
+      "who was ruth"
+    ],
+    "answerEn": "Ruth was a Moabite woman known for her loyal love to her mother-in-law Naomi and her trust in Israel's God. She married Boaz and became an ancestor of King David and Jesus Christ.",
+    "answerTe": "రూతు తన అత్త నయోమికి చూపిన నమ్మకమైన ప్రేమకు ప్రసిద్ధి. ఆమె బోయజును వివాహం చేసుకుని దావీదు రాజుకు మరియు యేసు క్రీస్తుకు పూర్వీకురాలైంది.",
+    "references": [
+      {
+        "bookId": "RUT",
+        "chapter": 1,
+        "verseStart": 16,
+        "verseEnd": 17
+      },
+      {
+        "bookId": "MAT",
+        "chapter": 1,
+        "verseStart": 5
+      }
+    ],
+    "keywords": [
+      "ruth",
+      "naomi",
+      "loyalty",
+      "boaz",
+      "రూతు",
+      "ruthu"
+    ],
+    "reviewStatus": "UNREVIEWED_DRAFT"
+  },
+  {
+    "id": "QA_CHAR_009",
+    "topic": "Bible Characters",
+    "questionEn": "Who was Esther?",
+    "questionTe": "ఎస్తేరు ఎవరు?",
+    "romanizedAliases": [
+      "estheru evaru",
+      "queen esther"
+    ],
+    "answerEn": "Esther was a Jewish queen in Persia who risked her life to speak to the king and save her people from destruction—remembered for stepping forward 'for such a time as this.'",
+    "answerTe": "పారసీక రాణిగా ఉన్న యూదు స్త్రీ ఎస్తేరు. తన ప్రాణాలకు తెగించి రాజుతో మాట్లాడి తన ప్రజలను నాశనం నుండి కాపాడిన ధైర్యవంతురాలు.",
+    "references": [
+      {
+        "bookId": "EST",
+        "chapter": 4,
+        "verseStart": 14
+      },
+      {
+        "bookId": "EST",
+        "chapter": 4,
+        "verseStart": 16
+      }
+    ],
+    "keywords": [
+      "esther",
+      "queen",
+      "courage",
+      "ఎస్తేరు",
+      "estheru"
+    ],
+    "reviewStatus": "UNREVIEWED_DRAFT"
+  },
+  {
+    "id": "QA_CHAR_010",
+    "topic": "Bible Characters",
+    "questionEn": "Who was John the Baptist?",
+    "questionTe": "బాప్తిస్మమిచ్చు యోహాను ఎవరు?",
+    "romanizedAliases": [
+      "baptism yohanu evaru",
+      "john the baptist"
+    ],
+    "answerEn": "John the Baptist was the prophet sent to prepare the way for Jesus by preaching repentance, baptizing in the Jordan River, and identifying Jesus as 'the Lamb of God.'",
+    "answerTe": "యేసు క్రీస్తుకు మార్గమును సిద్ధం చేయడానికి పంపబడిన ప్రవక్త బాప్తిస్మమిచ్చు యోహాను. యొర్దాను నదిలో బాప్తిస్మమిస్తూ యేసును ‘లోక పాపమును మోసుకొనిపోవు దేవుని గొర్రెపిల్ల’ అని ప్రకటించాడు.",
+    "references": [
+      {
+        "bookId": "MAT",
+        "chapter": 3,
+        "verseStart": 1,
+        "verseEnd": 3
+      },
+      {
+        "bookId": "JHN",
+        "chapter": 1,
+        "verseStart": 29
+      }
+    ],
+    "keywords": [
+      "john the baptist",
+      "jordan",
+      "lamb of god",
+      "బాప్తిస్మ యోహాను"
+    ],
+    "reviewStatus": "UNREVIEWED_DRAFT"
+  },
+  {
+    "id": "QA_EVENT_001",
+    "topic": "Old and New Testament Events",
+    "questionEn": "How did God create the world?",
+    "questionTe": "దేవుడు లోకాన్ని ఎలా సృష్టించాడు?",
+    "romanizedAliases": [
+      "devudu srushti ela chesadu",
+      "creation genesis"
+    ],
+    "answerEn": "Genesis 1–2 describes God creating the heavens, earth, light, land, seas, plants, animals, and humanity—making humans uniquely in His own image across six days and resting on the seventh.",
+    "answerTe": "ఆదికాండము 1–2 అధ్యాయాల ప్రకారం దేవుడు తన మాట ద్వారా ఆకాశమును, భూమిని, వెలుగును, ప్రాణులను మరియు తన స్వరూపంలో మానవులను ఆరు రోజుల్లో సృష్టించి ఏడవ రోజు విశ్రాంతి తీసుకున్నాడు.",
+    "references": [
+      {
+        "bookId": "GEN",
+        "chapter": 1,
+        "verseStart": 1
+      },
+      {
+        "bookId": "GEN",
+        "chapter": 1,
+        "verseStart": 27
+      },
+      {
+        "bookId": "GEN",
+        "chapter": 2,
+        "verseStart": 2
+      }
+    ],
+    "keywords": [
+      "creation",
+      "genesis",
+      "six days",
+      "image of god",
+      "సృష్టి",
+      "ఆదికాండము"
+    ],
+    "reviewStatus": "UNREVIEWED_DRAFT"
+  },
+  {
+    "id": "QA_EVENT_002",
+    "topic": "Old and New Testament Events",
+    "questionEn": "What happened with Noah and the ark?",
+    "questionTe": "నోవాహు ఓడ కథ ఏమిటి?",
+    "romanizedAliases": [
+      "novahu oda katha",
+      "noahs ark"
+    ],
+    "answerEn": "When human violence filled the earth, God instructed righteous Noah to build an ark to preserve his family and animals through a great flood. Afterward, God placed a rainbow as a covenant sign never to destroy all flesh by a flood again.",
+    "answerTe": "భూమి అక్రమంతో నిండినప్పుడు నీతిమంతుడైన నోవాహును ఓడ నిర్మించమని దేవుడు ఆజ్ఞాపించాడు. మహా జలప్రళయం నుండి నోవాహు కుటుంబాన్ని, జంతువులను రక్షించి, మళ్లీ అలాంటి జలప్రళయం రాదని ఇంద్రధనుస్సును నిబంధన గుర్తుగా ఇచ్చాడు.",
+    "references": [
+      {
+        "bookId": "GEN",
+        "chapter": 6,
+        "verseStart": 8,
+        "verseEnd": 9
+      },
+      {
+        "bookId": "GEN",
+        "chapter": 6,
+        "verseStart": 14
+      },
+      {
+        "bookId": "GEN",
+        "chapter": 9,
+        "verseStart": 13
+      }
+    ],
+    "keywords": [
+      "noah",
+      "ark",
+      "flood",
+      "rainbow",
+      "నోవాహు",
+      "ఓడ",
+      "novahu"
+    ],
+    "reviewStatus": "UNREVIEWED_DRAFT"
+  },
+  {
+    "id": "QA_EVENT_003",
+    "topic": "Old and New Testament Events",
+    "questionEn": "What is the Exodus from Egypt?",
+    "questionTe": "ఐగుప్తు నుండి నిర్గమం అంటే ఏమిటి?",
+    "romanizedAliases": [
+      "aigupthu nirgamam",
+      "exodus red sea"
+    ],
+    "answerEn": "The Exodus describes how God freed the enslaved Israelites from Pharaoh in Egypt through Moses, including the Passover and the miraculous parting of the Red Sea.",
+    "answerTe": "ఐగుప్తు రాజు ఫరో బానిసత్వం నుండి మోషే ద్వారా దేవుడు ఇశ్రాయేలీయులను పస్కా మరియు ఎర్ర సముద్రాన్ని పాయలుగా చేసి విడిపించిన చారిత్రక సంఘటనే నిర్గమం.",
+    "references": [
+      {
+        "bookId": "EXO",
+        "chapter": 12,
+        "verseStart": 13
+      },
+      {
+        "bookId": "EXO",
+        "chapter": 14,
+        "verseStart": 21,
+        "verseEnd": 22
+      }
+    ],
+    "keywords": [
+      "exodus",
+      "egypt",
+      "passover",
+      "red sea",
+      "నిర్గమం",
+      "ఐగుప్తు"
+    ],
+    "reviewStatus": "UNREVIEWED_DRAFT"
+  },
+  {
+    "id": "QA_EVENT_004",
+    "topic": "Old and New Testament Events",
+    "questionEn": "What happened at the Tower of Babel?",
+    "questionTe": "బాబెలు గోపురం వద్ద ఏమి జరిగింది?",
+    "romanizedAliases": [
+      "babelu gopuram katha",
+      "tower of babel"
+    ],
+    "answerEn": "In Genesis 11, people united in pride to build a tower to make a name for themselves instead of filling the earth. God confused their languages and scattered them across the world.",
+    "answerTe": "ఆదికాండము 11 లో మనుషులు గర్వంతో తమకు పేరు సంపాదించుకోవడానికి బాబెలు గోపురాన్ని కట్టబోయారు. దేవుడు వారి భాషను తారుమారు చేసి భూమిపై నలుదిక్కులకు చెదరగొట్టాడు.",
+    "references": [
+      {
+        "bookId": "GEN",
+        "chapter": 11,
+        "verseStart": 4
+      },
+      {
+        "bookId": "GEN",
+        "chapter": 11,
+        "verseStart": 7,
+        "verseEnd": 9
+      }
+    ],
+    "keywords": [
+      "babel",
+      "tower",
+      "languages",
+      "బాబెలు గోపురం"
+    ],
+    "reviewStatus": "UNREVIEWED_DRAFT"
+  },
+  {
+    "id": "QA_EVENT_005",
+    "topic": "Old and New Testament Events",
+    "questionEn": "What happened to Jonah and the great fish?",
+    "questionTe": "యోనా మరియు పెద్ద చేప కథ ఏమిటి?",
+    "romanizedAliases": [
+      "yona pedda chepa",
+      "jonah whale"
+    ],
+    "answerEn": "Jonah tried to flee God's call to warn Nineveh. After a storm, he was swallowed by a great fish, prayed for three days and nights, repented, was released, and preached—showing God's mercy even toward Israel's enemies.",
+    "answerTe": "నీనెవె పట్టణానికి వెళ్లాలన్న దేవుని ఆజ్ఞ నుండి యోనా పారిపోవడానికి ప్రయత్నించి పెద్ద చేప కడుపులో మూడు రోజులు ఉన్నాడు. పశ్చాత్తాపపడి ప్రార్థించిన తర్వాత బయటకు వచ్చి ప్రకటించాడు; ఇది దేవుని క్షమాగుణాన్ని చూపిస్తుంది.",
+    "references": [
+      {
+        "bookId": "JON",
+        "chapter": 1,
+        "verseStart": 17
+      },
+      {
+        "bookId": "JON",
+        "chapter": 2,
+        "verseStart": 1,
+        "verseEnd": 2
+      },
+      {
+        "bookId": "JON",
+        "chapter": 3,
+        "verseStart": 10
+      }
+    ],
+    "keywords": [
+      "jonah",
+      "fish",
+      "nineveh",
+      "mercy",
+      "యోనా",
+      "చేప",
+      "yona"
+    ],
+    "reviewStatus": "UNREVIEWED_DRAFT"
+  },
+  {
+    "id": "QA_EVENT_006",
+    "topic": "Old and New Testament Events",
+    "questionEn": "What happened to David and Goliath?",
+    "questionTe": "దావీదు గొల్యాతును ఎలా ఓడించాడు?",
+    "romanizedAliases": [
+      "davidu golyathu",
+      "david and goliath"
+    ],
+    "answerEn": "While Israel's army trembled before the giant Goliath, young David stepped forward trusting the Lord's name—not armor—and struck him down with a sling and stone.",
+    "answerTe": "ఇశ్రాయేలు సైన్యం భయపడినప్పుడు యువకుడైన దావీదు ఆయుధాలను కాక దేవుని నామాన్ని నమ్ముకుని వడిసెల, రాతితో గొల్యాతును ఓడించాడు.",
+    "references": [
+      {
+        "bookId": "1SA",
+        "chapter": 17,
+        "verseStart": 45,
+        "verseEnd": 50
+      }
+    ],
+    "keywords": [
+      "david",
+      "goliath",
+      "sling",
+      "faith",
+      "దావీదు",
+      "గొల్యాతు"
+    ],
+    "reviewStatus": "UNREVIEWED_DRAFT"
+  },
+  {
+    "id": "QA_EVENT_007",
+    "topic": "Old and New Testament Events",
+    "questionEn": "What is the Last Supper?",
+    "questionTe": "ప్రభువు రాత్రి భోజనం (చివరి విందు) అంటే ఏమిటి?",
+    "romanizedAliases": [
+      "chivari vindu",
+      "last supper communion"
+    ],
+    "answerEn": "On the night before His crucifixion, Jesus shared Passover with His disciples, giving bread as a symbol of His broken body and the cup as His blood of the new covenant—instituting Communion.",
+    "answerTe": "సిలువ వేయబడే ముందు రాత్రి యేసు తన శిష్యులతో పస్కా భోజనం చేస్తూ, రొట్టెను తన శరీరంగాను, పాత్రను కొత్త నిబంధన రక్తంగాను ఇచ్చి ప్రభువు బల్లను స్థాపించాడు.",
+    "references": [
+      {
+        "bookId": "MAT",
+        "chapter": 26,
+        "verseStart": 26,
+        "verseEnd": 28
+      },
+      {
+        "bookId": "1CO",
+        "chapter": 11,
+        "verseStart": 23,
+        "verseEnd": 26
+      }
+    ],
+    "keywords": [
+      "last supper",
+      "communion",
+      "bread",
+      "cup",
+      "చివరి విందు",
+      "ప్రభువు బల్ల"
+    ],
+    "reviewStatus": "UNREVIEWED_DRAFT"
+  },
+  {
+    "id": "QA_EVENT_008",
+    "topic": "Old and New Testament Events",
+    "questionEn": "What happened on the Day of Pentecost?",
+    "questionTe": "పెంతెకోస్తు దినమున ఏమి జరిగింది?",
+    "romanizedAliases": [
+      "penthekostu dinam",
+      "pentecost acts 2"
+    ],
+    "answerEn": "Fifty days after Passover, the Holy Spirit descended on the gathered disciples in Acts 2 like wind and tongues of fire, enabling them to speak in other languages and launch the early church as 3,000 believed.",
+    "answerTe": "అపొస్తలుల కార్యములు 2 లో పెంతెకోస్తు దినమున పరిశుద్ధాత్మ శిష్యులపై దిగి వచ్చింది. వారు వివిధ భాషలలో దేవుని గొప్ప కార్యాలను ప్రకటించగా ఆరోజు 3,000 మంది విశ్వసించారు.",
+    "references": [
+      {
+        "bookId": "ACT",
+        "chapter": 2,
+        "verseStart": 1,
+        "verseEnd": 4
+      },
+      {
+        "bookId": "ACT",
+        "chapter": 2,
+        "verseStart": 41
+      }
+    ],
+    "keywords": [
+      "pentecost",
+      "holy spirit",
+      "early church",
+      "పెంతెకోస్తు"
+    ],
+    "reviewStatus": "UNREVIEWED_DRAFT"
+  },
+  {
+    "id": "QA_EVENT_009",
+    "topic": "Old and New Testament Events",
+    "questionEn": "What happened at Jesus' baptism?",
+    "questionTe": "యేసు బాప్తిస్మ సమయంలో ఏమి జరిగింది?",
+    "romanizedAliases": [
+      "yesu baptism",
+      "jesus baptism jordan"
+    ],
+    "answerEn": "John baptized Jesus in the Jordan River to fulfill all righteousness. As Jesus came out of the water, heaven opened, the Holy Spirit descended like a dove, and the Father affirmed Him as His beloved Son.",
+    "answerTe": "యొర్దాను నదిలో యేసు బాప్తిస్మం పొందినప్పుడు ఆకాశం తెరవబడి, పరిశుద్ధాత్మ పావురం వలె ఆయనపై దిగివచ్చింది; తండ్రి ‘ఈయన నా ప్రియ కుమారుడు’ అని సాక్ష్యమిచ్చాడు.",
+    "references": [
+      {
+        "bookId": "MAT",
+        "chapter": 3,
+        "verseStart": 13,
+        "verseEnd": 17
+      }
+    ],
+    "keywords": [
+      "baptism",
+      "jordan",
+      "dove",
+      "బాప్తిస్మం"
+    ],
+    "reviewStatus": "UNREVIEWED_DRAFT"
+  },
+  {
+    "id": "QA_EVENT_010",
+    "topic": "Old and New Testament Events",
+    "questionEn": "What happened at the Ascension of Jesus?",
+    "questionTe": "యేసు ఆరోహణం అంటే ఏమిటి?",
+    "romanizedAliases": [
+      "yesu arohanam",
+      "ascension of jesus"
+    ],
+    "answerEn": "Forty days after His resurrection, Jesus blessed His disciples on the Mount of Olives and was lifted into heaven before their eyes, promising the Holy Spirit and His future return.",
+    "answerTe": "పునరుత్థానమైన 40 రోజుల తరువాత యేసు శిష్యులను ఆశీర్వదించి పరలోకానికి ఆరోహణమయ్యాడు మరియు పరిశుద్ధాత్మను, తన రెండవ రాకడను వాగ్దానం చేశాడు.",
+    "references": [
+      {
+        "bookId": "ACT",
+        "chapter": 1,
+        "verseStart": 9,
+        "verseEnd": 11
+      },
+      {
+        "bookId": "LUK",
+        "chapter": 24,
+        "verseStart": 50,
+        "verseEnd": 51
+      }
+    ],
+    "keywords": [
+      "ascension",
+      "heaven",
+      "olives",
+      "ఆరోహణం"
+    ],
+    "reviewStatus": "UNREVIEWED_DRAFT"
+  },
+  {
+    "id": "QA_CMD_001",
+    "topic": "Ten Commandments",
+    "questionEn": "What are the Ten Commandments?",
+    "questionTe": "పది ఆజ్ఞలు ఏవి?",
+    "romanizedAliases": [
+      "padi ajnalu evi",
+      "ten commandments list"
+    ],
+    "answerEn": "Given through Moses in Exodus 20, the Ten Commandments call for exclusive worship of God, no idols, honoring God's name, keeping the Sabbath, honoring parents, and avoiding murder, adultery, theft, lying, and coveting.",
+    "answerTe": "నిర్గమకాండము 20 లో దేవుడు మోషే ద్వారా ఇచ్చిన పది ఆజ్ఞలు: వేరే దేవుళ్లను పూజించకూడదు, విగ్రహారాధన చేయకూడదు, దేవుని నామాన్ని వ్యర్థంగా ఎత్తకూడదు, విశ్రాంతి దినాన్ని ఆచరించాలి, తల్లిదండ్రులను గౌరవించాలి, నరహత్య, వ్యభిచారం, దొంగతనం, అబద్ధ సాక్ష్యం, దురాశ కూడదు.",
+    "references": [
+      {
+        "bookId": "EXO",
+        "chapter": 20,
+        "verseStart": 1,
+        "verseEnd": 17
+      },
+      {
+        "bookId": "DEU",
+        "chapter": 5,
+        "verseStart": 6,
+        "verseEnd": 21
+      }
+    ],
+    "keywords": [
+      "ten commandments",
+      "exodus 20",
+      "law",
+      "పది ఆజ్ఞలు",
+      "padi ajnalu"
+    ],
+    "reviewStatus": "UNREVIEWED_DRAFT"
+  },
+  {
+    "id": "QA_CMD_002",
+    "topic": "Ten Commandments",
+    "questionEn": "What does the first commandment mean?",
+    "questionTe": "మొదటి ఆజ్ఞ అర్థం ఏమిటి?",
+    "romanizedAliases": [
+      "modati ajna",
+      "first commandment"
+    ],
+    "answerEn": "'Thou shalt have no other gods before me' calls believers to place the one true God above everything else—money, power, pride, or any rival loyalty.",
+    "answerTe": "‘నేను తప్ప వేరొక దేవుడు నీకు ఉండకూడదు’ అంటే డబ్బు, అధికారం లేదా మరేదీ కాక ఒక్క సత్య దేవునికే మన జీవితంలో మొదటి స్థానం ఇవ్వాలి.",
+    "references": [
+      {
+        "bookId": "EXO",
+        "chapter": 20,
+        "verseStart": 3
+      },
+      {
+        "bookId": "MAT",
+        "chapter": 6,
+        "verseStart": 24
+      }
+    ],
+    "keywords": [
+      "first commandment",
+      "no other gods",
+      "మొదటి ఆజ్ఞ"
+    ],
+    "reviewStatus": "UNREVIEWED_DRAFT"
+  },
+  {
+    "id": "QA_CMD_003",
+    "topic": "Ten Commandments",
+    "questionEn": "Why does the Bible forbid stealing?",
+    "questionTe": "బైబిల్ దొంగతనాన్ని ఎందుకు నిషేధిస్తుంది?",
+    "romanizedAliases": [
+      "dongatanam enduku kudadu",
+      "do not steal"
+    ],
+    "answerEn": "The eighth commandment protects neighbors' property and promotes honesty and hard work, encouraging believers to work honestly so they can share with those in need.",
+    "answerTe": "ఎనిమిదవ ఆజ్ఞ ఇతరుల ఆస్తిని గౌరవించమని మరియు నిజాయితీగా కష్టపడి పనిచేసి అవసరంలో ఉన్నవారికి సహాయం చేయమని బోధిస్తుంది.",
+    "references": [
+      {
+        "bookId": "EXO",
+        "chapter": 20,
+        "verseStart": 15
+      },
+      {
+        "bookId": "EPH",
+        "chapter": 4,
+        "verseStart": 28
+      }
+    ],
+    "keywords": [
+      "stealing",
+      "theft",
+      "honesty",
+      "దొంగతనం"
+    ],
+    "reviewStatus": "UNREVIEWED_DRAFT"
+  },
+  {
+    "id": "QA_CMD_004",
+    "topic": "Ten Commandments",
+    "questionEn": "What does the Bible say about lying?",
+    "questionTe": "అబద్ధం చెప్పడం గురించి బైబిల్ ఏమి చెబుతుంది?",
+    "romanizedAliases": [
+      "abaddam cheppadam",
+      "lying bible"
+    ],
+    "answerEn": "The ninth commandment forbids bearing false witness. Scripture teaches that God loves truthfulness and urges believers to speak honestly in love.",
+    "answerTe": "తొమ్మిదవ ఆజ్ఞ అబద్ధ సాక్ష్యం చెప్పకూడదని ఆజ్ఞాపిస్తుంది. దేవుడు సత్యమును ప్రేమిస్తాడు గనుక మనం ప్రేమతో సత్యమే మాట్లాడాలి.",
+    "references": [
+      {
+        "bookId": "EXO",
+        "chapter": 20,
+        "verseStart": 16
+      },
+      {
+        "bookId": "PRO",
+        "chapter": 12,
+        "verseStart": 22
+      },
+      {
+        "bookId": "EPH",
+        "chapter": 4,
+        "verseStart": 25
+      }
+    ],
+    "keywords": [
+      "lying",
+      "truth",
+      "false witness",
+      "అబద్ధం",
+      "సత్యం"
+    ],
+    "reviewStatus": "UNREVIEWED_DRAFT"
+  },
+  {
+    "id": "QA_CMD_005",
+    "topic": "Ten Commandments",
+    "questionEn": "What is the Sabbath commandment?",
+    "questionTe": "విశ్రాంతి దినం ఆజ్ఞ అంటే ఏమిటి?",
+    "romanizedAliases": [
+      "vishranti dinam",
+      "sabbath meaning"
+    ],
+    "answerEn": "Exodus 20:8–11 remembers God's rest after creation and calls people to pause weekly labor for worship, rest, and renewal. Jesus clarified the Sabbath was made for human good.",
+    "answerTe": "దేవుడు సృష్టి తరువాత విశ్రాంతి తీసుకున్నట్లుగా వారంలో ఒక దినాన్ని ఆరాధన మరియు విశ్రాంతి కొరకు కేటాయించాలని ఈ ఆజ్ఞ చెబుతుంది. విశ్రాంతి దినం మనిషి మేలు కొరకే నియమింపబడిందని యేసు చెప్పాడు.",
+    "references": [
+      {
+        "bookId": "EXO",
+        "chapter": 20,
+        "verseStart": 8,
+        "verseEnd": 11
+      },
+      {
+        "bookId": "MRK",
+        "chapter": 2,
+        "verseStart": 27
+      }
+    ],
+    "keywords": [
+      "sabbath",
+      "rest",
+      "worship",
+      "విశ్రాంతి దినం"
+    ],
+    "reviewStatus": "UNREVIEWED_DRAFT"
+  },
+  {
+    "id": "QA_CMD_006",
+    "topic": "Ten Commandments",
+    "questionEn": "What does coveting mean?",
+    "questionTe": "పొరుగువారిది ఆశించడం (దురాశ) అంటే ఏమిటి?",
+    "romanizedAliases": [
+      "durasha ante enti",
+      "do not covet"
+    ],
+    "answerEn": "The tenth commandment warns against envy and greedy desire for what belongs to someone else. Scripture replaces coveting with gratitude and contentment.",
+    "answerTe": "పదవ ఆజ్ఞ ఇతరుల వస్తువులపై అసూయపడటం, దురాశ పడటాన్ని నిషేధిస్తుంది. దానికి బదులు దేవుడు ఇచ్చినదానితో తృప్తి మరియు కృతజ్ఞతతో ఉండాలని బోధిస్తుంది.",
+    "references": [
+      {
+        "bookId": "EXO",
+        "chapter": 20,
+        "verseStart": 17
+      },
+      {
+        "bookId": "HEB",
+        "chapter": 13,
+        "verseStart": 5
+      }
+    ],
+    "keywords": [
+      "covet",
+      "envy",
+      "contentment",
+      "దురాశ",
+      "అసూయ"
+    ],
+    "reviewStatus": "UNREVIEWED_DRAFT"
+  },
+  {
+    "id": "QA_CMD_007",
+    "topic": "Ten Commandments",
+    "questionEn": "Did Jesus abolish the Ten Commandments?",
+    "questionTe": "యేసు ధర్మశాస్త్రాన్ని రద్దు చేశాడా?",
+    "romanizedAliases": [
+      "yesu dharmashastram",
+      "did jesus abolish law"
+    ],
+    "answerEn": "In Matthew 5:17, Jesus said He did not come to destroy the law, but to fulfill it—revealing its deeper meaning centered on love for God and neighbor.",
+    "answerTe": "మత్తయి 5:17 లో యేసు ధర్మశాస్త్రాన్ని కొట్టివేయడానికి కాక నెరవేర్చడానికే వచ్చానని చెప్పాడు. ఆజ్ఞల అసలు సారాంశం దేవుని, పొరుగువారిని ప్రేమించడమని ఆయన స్పష్టం చేశాడు.",
+    "references": [
+      {
+        "bookId": "MAT",
+        "chapter": 5,
+        "verseStart": 17
+      },
+      {
+        "bookId": "ROM",
+        "chapter": 13,
+        "verseStart": 8,
+        "verseEnd": 10
+      }
+    ],
+    "keywords": [
+      "abolish",
+      "fulfill",
+      "law",
+      "ధర్మశాస్త్రం"
+    ],
+    "reviewStatus": "UNREVIEWED_DRAFT"
+  },
+  {
+    "id": "QA_CMD_008",
+    "topic": "Ten Commandments",
+    "questionEn": "What does the commandment about God's name teach?",
+    "questionTe": "దేవుని నామాన్ని వ్యర్థంగా ఎత్తకూడదు అంటే ఏమిటి?",
+    "romanizedAliases": [
+      "devuni namam vyartham",
+      "lords name in vain"
+    ],
+    "answerEn": "The third commandment teaches reverence for God's name—avoiding careless swearing, hypocrisy, or using God's name for deceit or empty speech.",
+    "answerTe": "మూడవ ఆజ్ఞ దేవుని నామాన్ని గౌరవించాలని, అబద్ధపు ప్రమాణాలు చేయకూడదని, దేవుని నామాన్ని వేషధారణకు లేదా వ్యర్థపు మాటలకు వాడకూడదని బోధిస్తుంది.",
+    "references": [
+      {
+        "bookId": "EXO",
+        "chapter": 20,
+        "verseStart": 7
+      }
+    ],
+    "keywords": [
+      "gods name",
+      "vain",
+      "reverence",
+      "దేవుని నామం"
+    ],
+    "reviewStatus": "UNREVIEWED_DRAFT"
+  },
+  {
+    "id": "QA_MP_001",
+    "topic": "Miracles and Parables",
+    "questionEn": "What was Jesus' first miracle?",
+    "questionTe": "యేసు చేసిన మొదటి అద్భుతం ఏమిటి?",
+    "romanizedAliases": [
+      "yesu modati adbhutam",
+      "first miracle jesus"
+    ],
+    "answerEn": "Recorded in John 2, Jesus' first miracle was turning water into fine wine at a wedding in Cana of Galilee, revealing His glory and prompting His disciples to believe in Him.",
+    "answerTe": "యోహాను 2 ప్రకారం గలిలయలోని కానా వివాహంలో యేసు నీటిని ద్రాక్షారసంగా మార్చడమే ఆయన చేసిన మొదటి అద్భుతం.",
+    "references": [
+      {
+        "bookId": "JHN",
+        "chapter": 2,
+        "verseStart": 1,
+        "verseEnd": 11
+      }
+    ],
+    "keywords": [
+      "first miracle",
+      "cana",
+      "water to wine",
+      "మొదటి అద్భుతం",
+      "కానా"
+    ],
+    "reviewStatus": "UNREVIEWED_DRAFT"
+  },
+  {
+    "id": "QA_MP_002",
+    "topic": "Miracles and Parables",
+    "questionEn": "What is the Parable of the Good Samaritan about?",
+    "questionTe": "మంచి సమరయుని ఉపమానం ఏమి బోధిస్తుంది?",
+    "romanizedAliases": [
+      "manchi samarayudu",
+      "good samaritan"
+    ],
+    "answerEn": "When asked 'Who is my neighbor?', Jesus told of a despised Samaritan who showed costly mercy to an injured stranger—teaching that true love crosses social and ethnic boundaries.",
+    "answerTe": "నా పొరుగువాడు ఎవరు అని అడిగినప్పుడు యేసు చెప్పిన ఉపమానం ఇది. గాయపడిన అపరిచితునిపై దయ చూపిన సమరయుని వలె, మనం కులం, వర్గం చూడకుండా అవసరంలో ఉన్న ప్రతి ఒక్కరినీ ప్రేమించాలని బోధిస్తుంది.",
+    "references": [
+      {
+        "bookId": "LUK",
+        "chapter": 10,
+        "verseStart": 30,
+        "verseEnd": 37
+      }
+    ],
+    "keywords": [
+      "good samaritan",
+      "parable",
+      "neighbor",
+      "మంచి సమరయుడు"
+    ],
+    "reviewStatus": "UNREVIEWED_DRAFT"
+  },
+  {
+    "id": "QA_MP_003",
+    "topic": "Miracles and Parables",
+    "questionEn": "What is the Parable of the Prodigal Son about?",
+    "questionTe": "తప్పిపోయిన కుమారుని ఉపమానం ఏమి బోధిస్తుంది?",
+    "romanizedAliases": [
+      "tappipoyina kumarudu",
+      "prodigal son"
+    ],
+    "answerEn": "Jesus told of a reckless son who wasted his inheritance and returned humbled, only to be welcomed warmly by his forgiving father—illustrating God's joyful grace toward repentant sinners.",
+    "answerTe": "తన ఆస్తిని వ్యర్థం చేసి పశ్చాత్తాపంతో తిరిగి వచ్చిన కుమారుడిని తండ్రి ప్రేమతో హత్తుకున్న కథ ఇది. మారుమనస్సు పొందిన పాపులను దేవుడు ఎంతో సంతోషంతో క్షమించి స్వీకరిస్తాడని ఇది చూపిస్తుంది.",
+    "references": [
+      {
+        "bookId": "LUK",
+        "chapter": 15,
+        "verseStart": 11,
+        "verseEnd": 24
+      }
+    ],
+    "keywords": [
+      "prodigal son",
+      "father",
+      "forgiveness",
+      "తప్పిపోయిన కుమారుడు"
+    ],
+    "reviewStatus": "UNREVIEWED_DRAFT"
+  },
+  {
+    "id": "QA_MP_004",
+    "topic": "Miracles and Parables",
+    "questionEn": "What is the Parable of the Sower?",
+    "questionTe": "విత్తువాని ఉపమానం అంటే ఏమిటి?",
+    "romanizedAliases": [
+      "vittuvani upamanam",
+      "parable of the sower"
+    ],
+    "answerEn": "Jesus compared God's Word to seed falling on four soils: hard, rocky, thorny, and good soil. It invites listeners to cultivate receptive, obedient hearts that bear lasting fruit.",
+    "answerTe": "దేవుని వాక్యమనే విత్తనం నాలుగు రకాల నేలల్లో (త్రోవ పక్క, రాతి నేల, ముళ్లపొదల మధ్య, మంచి నేల) పడినట్లు యేసు బోధించాడు. మంచి నేల వలె వాక్యాన్ని విని ఫలించే హృదయాన్ని కలిగి ఉండాలి.",
+    "references": [
+      {
+        "bookId": "MAT",
+        "chapter": 13,
+        "verseStart": 3,
+        "verseEnd": 9
+      },
+      {
+        "bookId": "MAT",
+        "chapter": 13,
+        "verseStart": 18,
+        "verseEnd": 23
+      }
+    ],
+    "keywords": [
+      "sower",
+      "seed",
+      "soil",
+      "విత్తువాని ఉపమానం"
+    ],
+    "reviewStatus": "UNREVIEWED_DRAFT"
+  },
+  {
+    "id": "QA_MP_005",
+    "topic": "Miracles and Parables",
+    "questionEn": "How did Jesus feed the 5,000?",
+    "questionTe": "యేసు 5,000 మందిని ఎలా పోషించాడు?",
+    "romanizedAliases": [
+      "5000 mandini poshinchi",
+      "feeding 5000"
+    ],
+    "answerEn": "Taking just five barley loaves and two small fish offered by a boy, Jesus gave thanks, multiplied them miraculously to feed 5,000 men plus women and children, with twelve baskets left over.",
+    "answerTe": "ఒక చిన్న బాలుడు ఇచ్చిన ఐదు రొట్టెలు, రెండు చిన్న చేపలను యేసు దీవించి విరిచి 5,000 మంది పురుషులకు, స్త్రీలకు, పిల్లలకు పంచిపెట్టగా పన్నెండు గంపల ముక్కలు మిగిలాయి.",
+    "references": [
+      {
+        "bookId": "JHN",
+        "chapter": 6,
+        "verseStart": 5,
+        "verseEnd": 13
+      },
+      {
+        "bookId": "MAT",
+        "chapter": 14,
+        "verseStart": 19,
+        "verseEnd": 21
+      }
+    ],
+    "keywords": [
+      "feeding 5000",
+      "loaves",
+      "fish",
+      "miracle",
+      "ఐదు రొట్టెలు",
+      "రెండు చేపలు"
+    ],
+    "reviewStatus": "UNREVIEWED_DRAFT"
+  },
+  {
+    "id": "QA_MP_006",
+    "topic": "Miracles and Parables",
+    "questionEn": "What happened when Jesus calmed the storm?",
+    "questionTe": "యేసు తుఫానును ఎలా నిమ్మళింపజేశాడు?",
+    "romanizedAliases": [
+      "thufanu nimmali",
+      "calming the storm"
+    ],
+    "answerEn": "When terrified disciples woke Him during a violent storm on the Sea of Galilee, Jesus rebuked the wind and waves saying 'Peace, be still.' Immediately the sea became calm.",
+    "answerTe": "గలిలయ సముద్రంలో భయంకరమైన తుఫాను వచ్చినప్పుడు శిష్యులు భయపడగా, యేసు గాలిని, సముద్రాన్ని ‘నిమ్మళించు, ఊరకుండు’ అని గద్దించగానే వెంటనే మహా నిమ్మళం కలిగింది.",
+    "references": [
+      {
+        "bookId": "MRK",
+        "chapter": 4,
+        "verseStart": 37,
+        "verseEnd": 41
+      }
+    ],
+    "keywords": [
+      "storm",
+      "calm",
+      "peace be still",
+      "తుఫాను"
+    ],
+    "reviewStatus": "UNREVIEWED_DRAFT"
+  },
+  {
+    "id": "QA_MP_007",
+    "topic": "Miracles and Parables",
+    "questionEn": "Why did Jesus raise Lazarus from the dead?",
+    "questionTe": "యేసు లాజరును ఎందుకు బ్రతికించాడు?",
+    "romanizedAliases": [
+      "lazaru katha",
+      "raising of lazarus"
+    ],
+    "answerEn": "In John 11, Jesus wept with Mary and Martha and called four-days-dead Lazarus out of the tomb—declaring Himself 'the resurrection and the life' and pointing ahead to His own victory over death.",
+    "answerTe": "చనిపోయి నాలుగు రోజులైన లాజరును సమాధి నుండి బయటకు పిలిచి బ్రతికించడం ద్వారా, యేసు తానే పునరుత్థానమును జీవమును అని నిరూపించాడు.",
+    "references": [
+      {
+        "bookId": "JHN",
+        "chapter": 11,
+        "verseStart": 25
+      },
+      {
+        "bookId": "JHN",
+        "chapter": 11,
+        "verseStart": 43,
+        "verseEnd": 44
+      }
+    ],
+    "keywords": [
+      "lazarus",
+      "resurrection",
+      "tomb",
+      "లాజరు"
+    ],
+    "reviewStatus": "UNREVIEWED_DRAFT"
+  },
+  {
+    "id": "QA_MP_008",
+    "topic": "Miracles and Parables",
+    "questionEn": "What does the Parable of the Lost Sheep mean?",
+    "questionTe": "తప్పిపోయిన గొర్రె ఉపమానం అర్థం ఏమిటి?",
+    "romanizedAliases": [
+      "tappipoyina gorre",
+      "lost sheep parable"
+    ],
+    "answerEn": "A shepherd leaves ninety-nine safe sheep to search for one lost sheep and rejoices when finding it. Jesus uses it to show how deeply God values every single soul who turns back to Him.",
+    "answerTe": "99 గొర్రెలను వదిలిపెట్టి తప్పిపోయిన ఒక్క గొర్రెను వెతికి సంతోషించే కాపరి వలె, దేవుడు మారుమనస్సు పొందే ప్రతి ఒక్క ఆత్మను ఎంతో విలువగా ప్రేమిస్తాడు.",
+    "references": [
+      {
+        "bookId": "LUK",
+        "chapter": 15,
+        "verseStart": 4,
+        "verseEnd": 7
+      }
+    ],
+    "keywords": [
+      "lost sheep",
+      "shepherd",
+      "rejoice",
+      "తప్పిపోయిన గొర్రె"
+    ],
+    "reviewStatus": "UNREVIEWED_DRAFT"
+  },
+  {
+    "id": "QA_MP_009",
+    "topic": "Miracles and Parables",
+    "questionEn": "What does the Parable of the Mustard Seed teach?",
+    "questionTe": "ఆవగింజ ఉపమానం ఏమి బోధిస్తుంది?",
+    "romanizedAliases": [
+      "avaginja upamanam",
+      "mustard seed parable"
+    ],
+    "answerEn": "Just as a tiny mustard seed grows into a large tree sheltering birds, God's kingdom starts seemingly small yet grows powerfully across the world.",
+    "answerTe": "ఎంతో చిన్నదైన ఆవగింజ పెద్ద చెట్టుగా ఎదిగినట్లుగా, దేవుని రాజ్యం చిన్నగా ప్రారంభమైనా శక్తివంతంగా లోకమంతటా విస్తరిస్తుందని ఈ ఉపమానం చెబుతుంది.",
+    "references": [
+      {
+        "bookId": "MAT",
+        "chapter": 13,
+        "verseStart": 31,
+        "verseEnd": 32
+      }
+    ],
+    "keywords": [
+      "mustard seed",
+      "kingdom",
+      "growth",
+      "ఆవగింజ"
+    ],
+    "reviewStatus": "UNREVIEWED_DRAFT"
+  },
+  {
+    "id": "QA_MP_010",
+    "topic": "Miracles and Parables",
+    "questionEn": "What is the Parable of the Talents about?",
+    "questionTe": "తలాంతుల ఉపమానం ఏమి బోధిస్తుంది?",
+    "romanizedAliases": [
+      "thalanthula upamanam",
+      "parable of talents"
+    ],
+    "answerEn": "Jesus pictures servants entrusted with varying sums of money (talents). Those who faithfully invest them are commended, while the fearful servant who buries his talent is rebuked—teaching responsible stewardship of God's gifts.",
+    "answerTe": "దేవుడు మనకు ఇచ్చిన సమయం, జ్ఞానం, వనరులను భయంతో దాచిపెట్టకుండా, నమ్మకంతో మరియు బాధ్యతతో ఉపయోగించాలని తలాంతుల ఉపమానం బోధిస్తుంది.",
+    "references": [
+      {
+        "bookId": "MAT",
+        "chapter": 25,
+        "verseStart": 14,
+        "verseEnd": 29
+      }
+    ],
+    "keywords": [
+      "talents",
+      "stewardship",
+      "faithful",
+      "తలాంతులు"
+    ],
+    "reviewStatus": "UNREVIEWED_DRAFT"
+  },
+  {
+    "id": "QA_BOOK_001",
+    "topic": "Bible Books and Historical Context",
+    "questionEn": "How many books are in the Bible?",
+    "questionTe": "బైబిల్‌లో ఎన్ని పుస్తకాలు ఉన్నాయి?",
+    "romanizedAliases": [
+      "bible enni pusthakalu",
+      "how many books in bible"
+    ],
+    "answerEn": "The Protestant Bible used in BibleNova AI contains 66 canonical books: 39 in the Old Testament and 27 in the New Testament, written over roughly 1,500 years by about 40 authors inspired by God.",
+    "answerTe": "బైబిల్‌లో మొత్తం 66 పుస్తకాలు ఉన్నాయి: పాత నిబంధనలో 39 పుస్తకాలు మరియు కొత్త నిబంధనలో 27 పుస్తకాలు.",
+    "references": [
+      {
+        "bookId": "2TI",
+        "chapter": 3,
+        "verseStart": 16,
+        "verseEnd": 17
+      },
+      {
+        "bookId": "2PE",
+        "chapter": 1,
+        "verseStart": 21
+      }
+    ],
+    "keywords": [
+      "66 books",
+      "old testament",
+      "new testament",
+      "బైబిల్ పుస్తకాలు",
+      "66"
+    ],
+    "reviewStatus": "UNREVIEWED_DRAFT"
+  },
+  {
+    "id": "QA_BOOK_002",
+    "topic": "Bible Books and Historical Context",
+    "questionEn": "What is the difference between Old and New Testament?",
+    "questionTe": "పాత నిబంధన మరియు కొత్త నిబంధన మధ్య తేడా ఏమిటి?",
+    "romanizedAliases": [
+      "patha kottha nibandhana",
+      "old vs new testament"
+    ],
+    "answerEn": "The Old Testament prepares the way through creation, Israel's history, law, wisdom, and prophecies of the Messiah. The New Testament reveals the fulfillment of those promises in Jesus Christ and the birth of the Church.",
+    "answerTe": "పాత నిబంధన సృష్టి, ఇశ్రాయేలు చరిత్ర, ధర్మశాస్త్రం మరియు మెస్సీయ రాకడ గురించిన ప్రవచనాలను వివరిస్తుంది. కొత్త నిబంధన ఆ వాగ్దానాలన్నీ యేసు క్రీస్తులో నెరవేరిన విధానాన్ని చూపిస్తుంది.",
+    "references": [
+      {
+        "bookId": "LUK",
+        "chapter": 24,
+        "verseStart": 27
+      },
+      {
+        "bookId": "HEB",
+        "chapter": 8,
+        "verseStart": 6
+      }
+    ],
+    "keywords": [
+      "testament",
+      "covenant",
+      "old",
+      "new",
+      "పాత నిబంధన",
+      "కొత్త నిబంధన"
+    ],
+    "reviewStatus": "UNREVIEWED_DRAFT"
+  },
+  {
+    "id": "QA_BOOK_003",
+    "topic": "Bible Books and Historical Context",
+    "questionEn": "What are the four Gospels?",
+    "questionTe": "నాలుగు సువార్తలు ఏవి?",
+    "romanizedAliases": [
+      "nalugu suvarthalu",
+      "four gospels"
+    ],
+    "answerEn": "The four Gospels are Matthew, Mark, Luke, and John. Each tells the true story of Jesus' life, teachings, miracles, death, and resurrection from a distinct perspective.",
+    "answerTe": "మత్తయి, మార్కు, లూకా, యోహాను అనేవి నాలుగు సువార్తలు. ఇవి యేసు జీవితం, బోధనలు, అద్భుతాలు, సిలువ మరణం మరియు పునరుత్థానాన్ని వివరిస్తాయి.",
+    "references": [
+      {
+        "bookId": "MAT",
+        "chapter": 1,
+        "verseStart": 1
+      },
+      {
+        "bookId": "MRK",
+        "chapter": 1,
+        "verseStart": 1
+      },
+      {
+        "bookId": "LUK",
+        "chapter": 1,
+        "verseStart": 1,
+        "verseEnd": 4
+      },
+      {
+        "bookId": "JHN",
+        "chapter": 20,
+        "verseStart": 30,
+        "verseEnd": 31
+      }
+    ],
+    "keywords": [
+      "gospels",
+      "matthew",
+      "mark",
+      "luke",
+      "john",
+      "సువార్తలు"
+    ],
+    "reviewStatus": "UNREVIEWED_DRAFT"
+  },
+  {
+    "id": "QA_BOOK_004",
+    "topic": "Bible Books and Historical Context",
+    "questionEn": "What is the shortest verse in the Bible?",
+    "questionTe": "బైబిల్‌లో అత్యంత చిన్న వచనం ఏది?",
+    "romanizedAliases": [
+      "chinna vachanam bible",
+      "shortest verse bible"
+    ],
+    "answerEn": "In English (KJV), the shortest verse is John 11:35: 'Jesus wept.' It shows the deep compassion and humanity of Jesus sharing in the sorrow of His friends.",
+    "answerTe": "ఆంగ్ల బైబిల్‌లో అత్యంత చిన్న వచనం యోహాను 11:35: ‘యేసు కన్నీళ్లు విడిచెను.’ ఇది తన మిత్రుల దుఃఖంలో పాలుపంచుకున్న యేసు కరుణను చూపిస్తుంది.",
+    "references": [
+      {
+        "bookId": "JHN",
+        "chapter": 11,
+        "verseStart": 35
+      }
+    ],
+    "keywords": [
+      "shortest verse",
+      "jesus wept",
+      "john 11:35",
+      "చిన్న వచనం",
+      "యేసు కన్నీళ్లు"
+    ],
+    "reviewStatus": "UNREVIEWED_DRAFT"
+  },
+  {
+    "id": "QA_BOOK_005",
+    "topic": "Bible Books and Historical Context",
+    "questionEn": "Who wrote the book of Psalms?",
+    "questionTe": "కీర్తనల గ్రంథాన్ని ఎవరు రాశారు?",
+    "romanizedAliases": [
+      "keertanalu evaru rasaru",
+      "who wrote psalms"
+    ],
+    "answerEn": "King David wrote roughly half of the 150 Psalms. Other authors include Asaph, the sons of Korah, Solomon, Moses (Psalm 90), and several unnamed psalmists.",
+    "answerTe": "150 కీర్తనలలో దావీదు రాజు దాదాపు సగానికి పైగా రాశాడు. ఆసాపు, కోరహు కుమారులు, సొలొమోను మరియు మోషే (కీర్తనలు 90) ఇతర రచయితలు.",
+    "references": [
+      {
+        "bookId": "PSA",
+        "chapter": 90,
+        "verseStart": 1
+      },
+      {
+        "bookId": "2SA",
+        "chapter": 23,
+        "verseStart": 1,
+        "verseEnd": 2
+      }
+    ],
+    "keywords": [
+      "psalms",
+      "david",
+      "authors",
+      "కీర్తనలు"
+    ],
+    "reviewStatus": "UNREVIEWED_DRAFT"
+  },
+  {
+    "id": "QA_BOOK_006",
+    "topic": "Bible Books and Historical Context",
+    "questionEn": "What is the book of Proverbs about?",
+    "questionTe": "సామెతల గ్రంథం దేని గురించి?",
+    "romanizedAliases": [
+      "samethalu grandham",
+      "book of proverbs"
+    ],
+    "answerEn": "Proverbs collects practical wisdom—mostly attributed to King Solomon—about honesty, speech, work, friendship, parenting, and humility, anchored in 'the fear of the Lord is the beginning of knowledge.'",
+    "answerTe": "సొలొమోను రాసిన సామెతలు నిజాయితీ, మాటల నిగ్రహం, పనితనం, స్నేహం, వినయం గురించి ఆచరణాత్మక జ్ఞానాన్ని బోధిస్తాయి. యెహోవా యందు భయభక్తులే జ్ఞానమునకు మూలం.",
+    "references": [
+      {
+        "bookId": "PRO",
+        "chapter": 1,
+        "verseStart": 1
+      },
+      {
+        "bookId": "PRO",
+        "chapter": 1,
+        "verseStart": 7
+      }
+    ],
+    "keywords": [
+      "proverbs",
+      "wisdom",
+      "solomon",
+      "సామెతలు",
+      "జ్ఞానం"
+    ],
+    "reviewStatus": "UNREVIEWED_DRAFT"
+  },
+  {
+    "id": "QA_BOOK_007",
+    "topic": "Bible Books and Historical Context",
+    "questionEn": "Why is the Bible considered inspired by God?",
+    "questionTe": "బైబిల్ దేవుని ప్రేరణతో రాయబడిందని ఎందుకు నమ్ముతారు?",
+    "romanizedAliases": [
+      "bible devuni vakyam",
+      "inspiration of scripture"
+    ],
+    "answerEn": "2 Timothy 3:16 teaches that 'all scripture is given by inspiration of God' (literally God-breathed) and is profitable for teaching, correction, and training in righteousness.",
+    "answerTe": "2 తిమోతి 3:16 ప్రకారం దైవజనుడు సంపూర్ణుడై ప్రతి సత్కార్యానికి సిద్ధంగా ఉండేలా దైవావేశం వలన కలిగిన ప్రతి లేఖనం ఉపదేశానికి, దిద్దుబాటుకు ఉపయోగకరం.",
+    "references": [
+      {
+        "bookId": "2TI",
+        "chapter": 3,
+        "verseStart": 16,
+        "verseEnd": 17
+      },
+      {
+        "bookId": "2PE",
+        "chapter": 1,
+        "verseStart": 21
+      }
+    ],
+    "keywords": [
+      "inspiration",
+      "word of god",
+      "scripture",
+      "దైవావేశం",
+      "వాక్యం"
+    ],
+    "reviewStatus": "UNREVIEWED_DRAFT"
+  },
+  {
+    "id": "QA_BOOK_008",
+    "topic": "Bible Books and Historical Context",
+    "questionEn": "What is the book of Revelation about?",
+    "questionTe": "ప్రకటన గ్రంథం దేని గురించి?",
+    "romanizedAliases": [
+      "prakatana grandham",
+      "book of revelation"
+    ],
+    "answerEn": "Written by the Apostle John on the island of Patmos, Revelation uses vivid apocalyptic symbols to encourage persecuted believers that Jesus reigns over history and will ultimately triumph over evil, bringing a new heaven and earth.",
+    "answerTe": "పత్మొస్ ద్వీపంలో అపొస్తలుడైన యోహాను రాసిన ప్రకటన గ్రంథం, కీడుపై యేసు అంతిమ విజయాన్ని మరియు క్రొత్త ఆకాశం, క్రొత్త భూమిని గురించి విశ్వాసులకు ఆదరణను, నిరీక్షణను ఇస్తుంది.",
+    "references": [
+      {
+        "bookId": "REV",
+        "chapter": 1,
+        "verseStart": 1
+      },
+      {
+        "bookId": "REV",
+        "chapter": 1,
+        "verseStart": 9
+      },
+      {
+        "bookId": "REV",
+        "chapter": 21,
+        "verseStart": 1,
+        "verseEnd": 4
+      }
+    ],
+    "keywords": [
+      "revelation",
+      "patmos",
+      "end times",
+      "new heaven",
+      "ప్రకటన గ్రంథం"
+    ],
+    "reviewStatus": "UNREVIEWED_DRAFT"
+  },
+  {
+    "id": "QA_LIFE_001",
+    "topic": "Christian Life and Spiritual Growth",
+    "questionEn": "How can I grow closer to God daily?",
+    "questionTe": "ప్రతిరోజూ దేవునికి దగ్గరగా ఎలా ఎదగాలి?",
+    "romanizedAliases": [
+      "devuniki daggaraga ela undali",
+      "grow closer to god"
+    ],
+    "answerEn": "Spiritual growth grows through simple daily habits: reading and meditating on Scripture, honest prayer, obeying what you learn, fellowship with other believers, and serving others with humility.",
+    "answerTe": "ప్రతిరోజూ వాక్యం చదవడం, హృదయపూర్వకంగా ప్రార్థించడం, వాక్యాన్ని పాటించడం, విశ్వాసుల సహవాసంలో ఉండటం మరియు ఇతరులకు సేవ చేయడం ద్వారా దేవునికి దగ్గరగా ఎదగవచ్చు.",
+    "references": [
+      {
+        "bookId": "PSA",
+        "chapter": 1,
+        "verseStart": 1,
+        "verseEnd": 3
+      },
+      {
+        "bookId": "JAS",
+        "chapter": 4,
+        "verseStart": 8
+      },
+      {
+        "bookId": "ACT",
+        "chapter": 2,
+        "verseStart": 42
+      }
+    ],
+    "keywords": [
+      "spiritual growth",
+      "daily",
+      "bible reading",
+      "ఆత్మీయ ఎదుగుదల"
+    ],
+    "reviewStatus": "UNREVIEWED_DRAFT"
+  },
+  {
+    "id": "QA_LIFE_002",
+    "topic": "Christian Life and Spiritual Growth",
+    "questionEn": "What is the armor of God?",
+    "questionTe": "దేవుని సర్వాంగ కవచం అంటే ఏమిటి?",
+    "romanizedAliases": [
+      "devuni sarvanga kavacham",
+      "armor of god"
+    ],
+    "answerEn": "In Ephesians 6:10–18, Paul describes spiritual strength through truth, righteousness, the gospel of peace, faith, salvation, the Word of God (sword of the Spirit), and prayer.",
+    "answerTe": "ఎఫెసీయులకు 6:10–18 లో ఆత్మీయ యుద్ధం కొరకు సత్యం, నీతి, సమాధాన సువార్త, విశ్వాసం, రక్షణ, దేవుని వాక్యం మరియు ప్రార్థన అనే సర్వాంగ కవచాన్ని ధరించుకోమని పౌలు బోధిస్తాడు.",
+    "references": [
+      {
+        "bookId": "EPH",
+        "chapter": 6,
+        "verseStart": 10,
+        "verseEnd": 18
+      }
+    ],
+    "keywords": [
+      "armor of god",
+      "spiritual warfare",
+      "ephesians 6",
+      "సర్వాంగ కవచం"
+    ],
+    "reviewStatus": "UNREVIEWED_DRAFT"
+  },
+  {
+    "id": "QA_LIFE_003",
+    "topic": "Christian Life and Spiritual Growth",
+    "questionEn": "What does the Bible say about humility?",
+    "questionTe": "వినయం (తగ్గింపు) గురించి బైబిల్ ఏమి చెబుతుంది?",
+    "romanizedAliases": [
+      "vinayam taggimpu",
+      "humility bible"
+    ],
+    "answerEn": "Scripture teaches that God resists the proud and gives grace to the humble. Following Jesus' example means serving others quietly without seeking selfish honor.",
+    "answerTe": "దేవుడు అహంకారులను ఎదిరించి దీనులకు కృపను అనుగ్రహిస్తాడు. యేసు వలె స్వార్థం లేకుండా వినయంతో ఇతరులకు సేవ చేయాలని బైబిల్ నేర్పిస్తుంది.",
+    "references": [
+      {
+        "bookId": "PHP",
+        "chapter": 2,
+        "verseStart": 3,
+        "verseEnd": 8
+      },
+      {
+        "bookId": "JAS",
+        "chapter": 4,
+        "verseStart": 6
+      },
+      {
+        "bookId": "1PE",
+        "chapter": 5,
+        "verseStart": 5,
+        "verseEnd": 6
+      }
+    ],
+    "keywords": [
+      "humility",
+      "pride",
+      "serve",
+      "వినయం",
+      "తగ్గింపు"
+    ],
+    "reviewStatus": "UNREVIEWED_DRAFT"
+  },
+  {
+    "id": "QA_LIFE_004",
+    "topic": "Christian Life and Spiritual Growth",
+    "questionEn": "How should Christians handle temptation?",
+    "questionTe": "శోధనను ఎలా జయించాలి?",
+    "romanizedAliases": [
+      "shodhananu ela jayinchali",
+      "overcome temptation bible"
+    ],
+    "answerEn": "Temptation itself is not sin—Jesus was tempted without sinning. Scripture advises fleeing harmful situations, standing firm with God's Word, praying, and trusting God's promised way of escape.",
+    "answerTe": "శోధన రావడం పాపం కాదు; దానికి లొంగడమే పాపం. దేవుని వాక్యాన్ని ఆశ్రయించి, ప్రార్థించి, భరించగలిగిన దానికంటే ఎక్కువ శోధన రాకుండా దేవుడు తప్పించుకునే మార్గాన్ని ఇస్తాడని నమ్మాలి.",
+    "references": [
+      {
+        "bookId": "1CO",
+        "chapter": 10,
+        "verseStart": 13
+      },
+      {
+        "bookId": "MAT",
+        "chapter": 26,
+        "verseStart": 41
+      },
+      {
+        "bookId": "JAS",
+        "chapter": 4,
+        "verseStart": 7
+      }
+    ],
+    "keywords": [
+      "temptation",
+      "sin",
+      "escape",
+      "శోధన",
+      "జయం"
+    ],
+    "reviewStatus": "UNREVIEWED_DRAFT"
+  },
+  {
+    "id": "QA_LIFE_005",
+    "topic": "Christian Life and Spiritual Growth",
+    "questionEn": "What does the Bible say about money and greed?",
+    "questionTe": "డబ్బు మరియు ధనాపేక్ష గురించి బైబిల్ ఏమి చెబుతుంది?",
+    "romanizedAliases": [
+      "dabbu dhanapeksha",
+      "money greed bible"
+    ],
+    "answerEn": "Money itself is a neutral tool, not evil. 1 Timothy 6:10 warns that the *love* of money is a root of all kinds of evil, encouraging generosity, honesty, and contentment.",
+    "answerTe": "డబ్బు స్వయంగా చెడ్డది కాదు; కానీ ధనాపేక్ష సమస్త కీడులకు మూలమని 1 తిమోతి 6:10 హెచ్చరిస్తుంది. నిజాయితీ, ఔదార్యం మరియు తృప్తితో ఉండాలి.",
+    "references": [
+      {
+        "bookId": "1TI",
+        "chapter": 6,
+        "verseStart": 10
+      },
+      {
+        "bookId": "MAT",
+        "chapter": 6,
+        "verseStart": 24
+      },
+      {
+        "bookId": "HEB",
+        "chapter": 13,
+        "verseStart": 5
+      }
+    ],
+    "keywords": [
+      "money",
+      "greed",
+      "contentment",
+      "డబ్బు",
+      "ధనాపేక్ష"
+    ],
+    "reviewStatus": "UNREVIEWED_DRAFT"
+  },
+  {
+    "id": "QA_LIFE_006",
+    "topic": "Christian Life and Spiritual Growth",
+    "questionEn": "What is the purpose of church fellowship?",
+    "questionTe": "సంఘ సహవాసం ఎందుకు అవసరం?",
+    "romanizedAliases": [
+      "sangha sahavasam",
+      "why go to church"
+    ],
+    "answerEn": "God designed believers to grow together, not in isolation. Gathering for worship, Scripture teaching, prayer, and mutual encouragement strengthens faith and serves the community.",
+    "answerTe": "దేవుడు విశ్వాసులను ఒంటరిగా కాక సహవాసంలో ఎదిగేలా నియమించాడు. కలిసి ఆరాధించడం, వాక్యం వినడం, ఒకరినొకరు ప్రోత్సహించుకోవడం విశ్వాసాన్ని బలపరుస్తుంది.",
+    "references": [
+      {
+        "bookId": "HEB",
+        "chapter": 10,
+        "verseStart": 24,
+        "verseEnd": 25
+      },
+      {
+        "bookId": "ACT",
+        "chapter": 2,
+        "verseStart": 42
+      }
+    ],
+    "keywords": [
+      "church",
+      "fellowship",
+      "worship",
+      "సంఘం",
+      "సహవాసం"
+    ],
+    "reviewStatus": "UNREVIEWED_DRAFT"
+  },
+  {
+    "id": "QA_LIFE_007",
+    "topic": "Christian Life and Spiritual Growth",
+    "questionEn": "How do I know what is right and wrong?",
+    "questionTe": "సరియైనది మరియు తప్పు ఎలా గుర్తించాలి?",
+    "romanizedAliases": [
+      "manchi chedu ela",
+      "discernment right wrong"
+    ],
+    "answerEn": "Psalm 119:105 calls God's Word a lamp to our feet. Comparing choices against Scripture's teachings on truth, love, justice, and holiness builds wisdom and discernment.",
+    "answerTe": "కీర్తనలు 119:105 దేవుని వాక్యాన్ని మన పాదాలకు దీపంగా పోలుస్తుంది. వాక్య సత్యం, ప్రేమ, నీతి ఆధారంగా మన నిర్ణయాలను పరీక్షించుకోవాలి.",
+    "references": [
+      {
+        "bookId": "PSA",
+        "chapter": 119,
+        "verseStart": 105
+      },
+      {
+        "bookId": "HEB",
+        "chapter": 5,
+        "verseStart": 14
+      }
+    ],
+    "keywords": [
+      "discernment",
+      "wisdom",
+      "word",
+      "వివేకం",
+      "వాక్యం"
+    ],
+    "reviewStatus": "UNREVIEWED_DRAFT"
+  },
+  {
+    "id": "QA_LIFE_008",
+    "topic": "Christian Life and Spiritual Growth",
+    "questionEn": "What does the Bible say about loving your speech and avoiding gossip?",
+    "questionTe": "మాటల విషయంలో బైబిల్ ఏమి చెబుతుంది?",
+    "romanizedAliases": [
+      "matala vishayam",
+      "gossip speech bible"
+    ],
+    "answerEn": "Scripture warns that the tongue holds power for life or harm. Believers are urged to avoid gossip and slander and speak words that build up others with grace and truth.",
+    "answerTe": "నాలుకలో జీవమరణాలు ఉన్నాయని బైబిల్ హెచ్చరిస్తుంది. కొండెములు, చెడ్డ మాటలు మాని, ఇతరులను ప్రోత్సహించే మరియు కృపగల మాటలే మాట్లాడాలి.",
+    "references": [
+      {
+        "bookId": "PRO",
+        "chapter": 18,
+        "verseStart": 21
+      },
+      {
+        "bookId": "EPH",
+        "chapter": 4,
+        "verseStart": 29
+      },
+      {
+        "bookId": "JAS",
+        "chapter": 3,
+        "verseStart": 5,
+        "verseEnd": 6
+      }
+    ],
+    "keywords": [
+      "gossip",
+      "tongue",
+      "words",
+      "speech",
+      "మాటలు",
+      "నాలుక"
+    ],
+    "reviewStatus": "UNREVIEWED_DRAFT"
+  },
+  {
+    "id": "QA_CE_001",
+    "topic": "Christmas and Easter",
+    "questionEn": "What is the true meaning of Christmas?",
+    "questionTe": "క్రిస్మస్ యొక్క నిజమైన అర్థం ఏమిటి?",
+    "romanizedAliases": [
+      "christmas artham",
+      "meaning of christmas"
+    ],
+    "answerEn": "Christmas celebrates the birth of Jesus Christ in Bethlehem—God stepping into human history as Immanuel ('God with us') to bring salvation, peace, and hope to the world.",
+    "answerTe": "క్రిస్మస్ బెత్లెహేములో యేసు క్రీస్తు జన్మదినాన్ని—‘దేవుడు మనతో ఉన్నాడు’ (ఇమ్మానుయేలు) గా లోకానికి రక్షణ, శాంతిని తీసుకువచ్చిన శుభదినాన్ని—స్మరించుకునే పండుగ.",
+    "references": [
+      {
+        "bookId": "LUK",
+        "chapter": 2,
+        "verseStart": 7,
+        "verseEnd": 14
+      },
+      {
+        "bookId": "MAT",
+        "chapter": 1,
+        "verseStart": 21,
+        "verseEnd": 23
+      }
+    ],
+    "keywords": [
+      "christmas",
+      "birth",
+      "bethlehem",
+      "immanuel",
+      "క్రిస్మస్",
+      "జన్మ"
+    ],
+    "reviewStatus": "UNREVIEWED_DRAFT"
+  },
+  {
+    "id": "QA_CE_002",
+    "topic": "Christmas and Easter",
+    "questionEn": "Where was Jesus born?",
+    "questionTe": "యేసు ఎక్కడ జన్మించాడు?",
+    "romanizedAliases": [
+      "yesu ekkada janminchadu",
+      "where was jesus born"
+    ],
+    "answerEn": "Jesus was born in Bethlehem of Judea, fulfilling Micah 5:2, and laid in a manger because there was no room in the inn.",
+    "answerTe": "మీకా 5:2 ప్రవచనాన్ని నెరవేరుస్తూ యేసు యూదయలోని బెత్లెహేములో జన్మించి పశువుల తొట్టెలో పండుకోబెట్టబడ్డాడు.",
+    "references": [
+      {
+        "bookId": "MIC",
+        "chapter": 5,
+        "verseStart": 2
+      },
+      {
+        "bookId": "LUK",
+        "chapter": 2,
+        "verseStart": 4,
+        "verseEnd": 7
+      }
+    ],
+    "keywords": [
+      "bethlehem",
+      "manger",
+      "born",
+      "బెత్లెహేము"
+    ],
+    "reviewStatus": "UNREVIEWED_DRAFT"
+  },
+  {
+    "id": "QA_CE_003",
+    "topic": "Christmas and Easter",
+    "questionEn": "Who were the Wise Men?",
+    "questionTe": "తూర్పు దేశపు జ్ఞానులు ఎవరు?",
+    "romanizedAliases": [
+      "thoorpu jnanulu",
+      "wise men magi"
+    ],
+    "answerEn": "The Wise Men (Magi) were scholars from the east who followed a star to honor the newborn King Jesus, presenting gold, frankincense, and myrrh. Scripture does not actually state there were three.",
+    "answerTe": "తూర్పు దేశం నుండి నక్షత్రాన్ని వెంబడిస్తూ వచ్చిన జ్ఞానులు బాల యేసును పూజించి బంగారం, సాంబ్రాణి, బోళం అర్పించారు. బైబిల్ వారి సంఖ్యను ఖచ్చితంగా ముగ్గురని పేర్కొనలేదు.",
+    "references": [
+      {
+        "bookId": "MAT",
+        "chapter": 2,
+        "verseStart": 1,
+        "verseEnd": 11
+      }
+    ],
+    "keywords": [
+      "wise men",
+      "magi",
+      "star",
+      "gifts",
+      "జ్ఞానులు",
+      "నక్షత్రం"
+    ],
+    "reviewStatus": "UNREVIEWED_DRAFT"
+  },
+  {
+    "id": "QA_CE_004",
+    "topic": "Christmas and Easter",
+    "questionEn": "What is Good Friday?",
+    "questionTe": "గుడ్ ఫ్రైడే (శుభ శుక్రవారం) అంటే ఏమిటి?",
+    "romanizedAliases": [
+      "good friday artham",
+      "shubha shukravaram"
+    ],
+    "answerEn": "Good Friday remembers the crucifixion and sacrificial death of Jesus Christ on the cross. Christians call it 'good' because His sacrifice brought forgiveness and reconciliation with God.",
+    "answerTe": "గుడ్ ఫ్రైడే యేసు క్రీస్తు సిలువపై మన పాపాల కొరకు మరణించిన దినాన్ని స్మరించుకుంటుంది. ఆ త్యాగం ద్వారా మానవులకు రక్షణ, క్షమాపణ కలిగాయి కనుక ఇది శుభప్రదమైన శుక్రవారం.",
+    "references": [
+      {
+        "bookId": "JHN",
+        "chapter": 19,
+        "verseStart": 30
+      },
+      {
+        "bookId": "ISA",
+        "chapter": 53,
+        "verseStart": 5
+      },
+      {
+        "bookId": "ROM",
+        "chapter": 5,
+        "verseStart": 8
+      }
+    ],
+    "keywords": [
+      "good friday",
+      "crucifixion",
+      "cross",
+      "గుడ్ ఫ్రైడే",
+      "సిలువ"
+    ],
+    "reviewStatus": "UNREVIEWED_DRAFT"
+  },
+  {
+    "id": "QA_CE_005",
+    "topic": "Christmas and Easter",
+    "questionEn": "What is the meaning of Easter (Resurrection)?",
+    "questionTe": "ఈస్టర్ (పునరుత్థాన దినం) యొక్క అర్థం ఏమిటి?",
+    "romanizedAliases": [
+      "easter artham",
+      "punarudhanam enti",
+      "meaning of easter"
+    ],
+    "answerEn": "Easter celebrates the bodily resurrection of Jesus Christ on the third day after His crucifixion. His empty tomb confirms victory over sin and death and guarantees hope of eternal life for believers.",
+    "answerTe": "ఈస్టర్ యేసు క్రీస్తు మరణాన్ని జయించి మూడవ రోజున తిరిగి లేచిన పునరుత్థానాన్ని జరుపుకునే పండుగ. ఖాళీ సమాధి మనకు పాపం, మరణంపై విజయం మరియు నిత్యజీవ నిరీక్షణను ఇస్తుంది.",
+    "references": [
+      {
+        "bookId": "MAT",
+        "chapter": 28,
+        "verseStart": 5,
+        "verseEnd": 6
+      },
+      {
+        "bookId": "1CO",
+        "chapter": 15,
+        "verseStart": 3,
+        "verseEnd": 4
+      },
+      {
+        "bookId": "1CO",
+        "chapter": 15,
+        "verseStart": 20
+      }
+    ],
+    "keywords": [
+      "easter",
+      "resurrection",
+      "empty tomb",
+      "ఈస్టర్",
+      "పునరుత్థానం",
+      "punarudhanam"
+    ],
+    "reviewStatus": "UNREVIEWED_DRAFT"
+  },
+  {
+    "id": "QA_CE_006",
+    "topic": "Christmas and Easter",
+    "questionEn": "Why is the resurrection of Jesus essential to Christianity?",
+    "questionTe": "యేసు పునరుత్థానం ఎందుకు ఎంతో ముఖ్యమైనది?",
+    "romanizedAliases": [
+      "yesu punarudhanam mukhyam",
+      "why resurrection matters"
+    ],
+    "answerEn": "In 1 Corinthians 15:14–17, Paul writes that without Christ's resurrection, Christian preaching and faith would be in vain. The resurrection proves Jesus is truly the Son of God and that His sacrifice was accepted.",
+    "answerTe": "1 కొరింథీయులకు 15:14–17 ప్రకారం క్రీస్తు తిరిగి లేవకపోతే మన విశ్వాసం వ్యర్థమైపోతుంది. పునరుత్థానం యేసు నిజంగా దేవుని కుమారుడని మరియు ఆయన బలియాగం దేవునిచే అంగీకరింపబడిందని రుజువు చేస్తుంది.",
+    "references": [
+      {
+        "bookId": "1CO",
+        "chapter": 15,
+        "verseStart": 14,
+        "verseEnd": 17
+      },
+      {
+        "bookId": "ROM",
+        "chapter": 1,
+        "verseStart": 4
+      }
+    ],
+    "keywords": [
+      "resurrection",
+      "essential",
+      "victory",
+      "పునరుత్థానం"
+    ],
+    "reviewStatus": "UNREVIEWED_DRAFT"
+  }
+]

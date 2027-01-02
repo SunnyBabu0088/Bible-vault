@@ -1,16 +1,17 @@
-<?xml version="1.0" encoding="utf-8"?><!--
-   Sample data extraction rules file; uncomment and customize as necessary.
-   See https://developer.android.com/about/versions/12/backup-restore#xml-changes
-   for details.
--->
+<?xml version="1.0" encoding="utf-8"?>
 <data-extraction-rules>
     <cloud-backup>
-        <!-- Specify rules for cloud backup if needed -->
+        <!-- Exclude auth credentials, preferences, and local account-scoped AI DB from cloud backup -->
+        <exclude domain="sharedpref" path="com.google.firebase.auth.api.Store" />
+        <exclude domain="sharedpref" path="com.google.android.gms.signin" />
+        <exclude domain="file" path="datastore/" />
+        <exclude domain="database" path="biblevault_db" />
+        <exclude domain="database" path="biblevault_db-wal" />
+        <exclude domain="database" path="biblevault_db-shm" />
     </cloud-backup>
-    <!--
     <device-transfer>
-        <include .../>
-        <exclude .../>
+        <exclude domain="sharedpref" path="com.google.firebase.auth.api.Store" />
+        <exclude domain="sharedpref" path="com.google.android.gms.signin" />
+        <exclude domain="file" path="datastore/" />
     </device-transfer>
-    -->
 </data-extraction-rules>

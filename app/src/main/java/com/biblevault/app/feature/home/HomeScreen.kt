@@ -559,23 +559,25 @@ fun HomeReader(
         }
     }
 
-    // Persist current reading position when user scrolls or reads
-    LaunchedEffect(listState.firstVisibleItemIndex, book, chapter, mode) {
-        val b = book ?: return@LaunchedEffect
-        val c = chapter ?: return@LaunchedEffect
-        val currentVerse = if (mode == ReadingMode.BILINGUAL) {
-            parallelVerses.getOrNull(listState.firstVisibleItemIndex)?.verseNumber ?: 1
-        } else {
-            verses.getOrNull(listState.firstVisibleItemIndex)?.verseNumber ?: 1
+    // Persist current reading position when user scrolls or reads (uses snapshotFlow to avoid scroll recomposition)
+    LaunchedEffect(book, chapter, mode) {
+        snapshotFlow { listState.firstVisibleItemIndex }.collect { firstVisibleIndex ->
+            val b = book ?: return@collect
+            val c = chapter ?: return@collect
+            val currentVerse = if (mode == ReadingMode.BILINGUAL) {
+                parallelVerses.getOrNull(firstVisibleIndex)?.verseNumber ?: 1
+            } else {
+                verses.getOrNull(firstVisibleIndex)?.verseNumber ?: 1
+            }
+            viewModel.updateReadingPosition(
+                bookId = b.id,
+                bookName = b.englishName,
+                chapterId = c.id,
+                chapterNumber = c.number,
+                verseNumber = currentVerse,
+                scrollOffset = listState.firstVisibleItemScrollOffset
+            )
         }
-        viewModel.updateReadingPosition(
-            bookId = b.id,
-            bookName = b.englishName,
-            chapterId = c.id,
-            chapterNumber = c.number,
-            verseNumber = currentVerse,
-            scrollOffset = listState.firstVisibleItemScrollOffset
-        )
     }
 
     val highlightColor = BibleVaultThemeTokens.highlightYellow
@@ -742,7 +744,9 @@ fun HomeReader(
                     val currentBookName = book?.englishName ?: book?.teluguName
                     val currentChapterNumber = chapter?.number ?: verses.firstOrNull()?.chapterNumber ?: parallelVerses.firstOrNull()?.chapterNumber ?: 1
                     val isChapterOne = currentChapterNumber == 1
-                    val isScrolledAway = listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 24
+                    val isScrolledAway by remember {
+                        derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 24 }
+                    }
                     val isMetadataVisible = isChapterOne && !isScrolledAway
 
                     AnimatedVisibility(

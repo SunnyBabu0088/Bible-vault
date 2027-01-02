@@ -67,7 +67,8 @@ fun AskNativeAdSection(
         return
     }
 
-    if (!isEligible || AdManager.isProUser || !AdConfig.isNativeAdConfigured()) {
+    val isProUser by AdManager.isProUserFlow.collectAsState()
+    if (!isEligible || isProUser || AdManager.isProUser || !AdConfig.isNativeAdConfigured()) {
         return
     }
 
@@ -85,8 +86,8 @@ fun AskNativeAdSection(
     val isFailed by AdManager.nativeAdFailed.collectAsState()
 
     // Request or reuse cached native ad (throttled internally to >= 60s by AdManager)
-    LaunchedEffect(isEligible, hasConsent) {
-        if (isEligible && hasConsent && !AdManager.isProUser) {
+    LaunchedEffect(isEligible, hasConsent, isProUser) {
+        if (isEligible && hasConsent && !isProUser && !AdManager.isProUser) {
             AdManager.loadNativeAdIfNeeded(context)
         }
     }
