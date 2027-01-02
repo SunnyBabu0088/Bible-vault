@@ -102,6 +102,41 @@ const corsOptions = {
 };
 
 app.use(helmet());
+
+// Android App Links for the signed direct-install APK. Add the Play app signing
+// certificate only after checking the actual fingerprint in Play Console.
+app.get('/.well-known/assetlinks.json', (_req, res) => {
+    res.set('Cache-Control', 'public, max-age=300').json([
+        {
+            "relation": [
+                "delegate_permission/common.handle_all_urls"
+            ],
+            "target": {
+                "namespace": "android_app",
+                "package_name": "com.biblevault.app",
+                "sha256_cert_fingerprints": [
+                    "3F:53:E7:0B:2F:9B:D3:58:E0:70:9C:F0:37:D4:60:2D:C3:49:4E:0E:B9:A2:3E:0F:70:39:44:6D:0D:9B:97:E9"
+                ]
+            }
+        }
+    ]);
+});
+
+// The Android app alone handles the token fragment. Never reflect a URL or
+// process a token here. Remove the fragment if the browser kept the redirect.
+app.get('/agekey/callback', (_req, res) => {
+    const nonce = require('node:crypto').randomBytes(18).toString('base64');
+    res.set({
+        'Cache-Control': 'no-store',
+        'Referrer-Policy': 'no-referrer',
+        'Content-Security-Policy': `default-src 'none'; script-src 'nonce-${nonce}'; base-uri 'none'; frame-ancestors 'none'`
+    }).type('html').send(`<!doctype html><html lang="en"><meta charset="utf-8">
+        <meta name="viewport" content="width=device-width,initial-scale=1">
+        <title>BibleNovaAI age verification</title>
+        <script nonce="${nonce}">history.replaceState(null,'','/agekey/callback')</script>
+        <h1>Return to BibleNovaAI</h1>
+        <p>Verification did not open in the app. Enable Open supported links for BibleNovaAI in Android settings, then retry in the app.</p></html>`);
+});
 app.use(cors(corsOptions));
 app.options('*', cors(corsOptions));
 app.use(express.json({ limit: '10mb' }));
