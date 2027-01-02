@@ -35,13 +35,13 @@ class AgeKeyCallbackActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         handleAndClearIntent(intent)
-        finishAndRemoveTask()
+        if (isTaskRoot) finishAndRemoveTask() else finish()
     }
 
     override fun onNewIntent(intent: Intent?) {
         super.onNewIntent(intent)
         handleAndClearIntent(intent)
-        finishAndRemoveTask()
+        if (isTaskRoot) finishAndRemoveTask() else finish()
     }
 
     private fun handleAndClearIntent(incoming: Intent?) {
